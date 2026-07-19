@@ -1,0 +1,72 @@
+# OpenFallout Roadmap — toward a fully playable Fallout: New Vegas
+
+This fork drives OpenMW toward running Fallout: New Vegas natively. This file
+is the single progress tracker: every merged feature updates its area's
+checklist and percentage, and links its report under
+[`docs/openfallout/reports/`](reports/). Percentages are honest engineering
+estimates of *player-visible* completeness, not lines of code.
+
+**Overall progress: ~20%**
+
+`██████░░░░░░░░░░░░░░░░░░░░░░░░` (foundation and rendering strong, gameplay
+simulation largely unstarted)
+
+## Foundation
+
+- [x] **Data formats — 90%**: ESM4 record loading, BSA v104 archives,
+  NIF 20.2.0.7 meshes, DDS textures (upstream OpenMW work plus fork fixes).
+  Remaining: less-common record types as gameplay systems start needing them.
+- [x] **World rendering — 75%**: interior and exterior cells render with
+  statics, lighting, and FO3-era BSShader materials (skin/hair shader fixes:
+  see [reports/facegen](reports/facegen/facegen.md) and the NPC milestone).
+  Remaining: distant LOD/terrain polish, weather/imagespace effects, water.
+- [x] **Physics & collision — 70%**: native bhk Havok→Bullet collision with
+  layer filtering (`feature/bhk-collision`). Remaining:
+  `animateCollisionShapes` support, navmesh generation from bhk convex hulls
+  (currently AI-only warnings).
+
+## Characters
+
+- [x] **NPC appearance — 85%**: full FNV NPC assembly (skeleton, body/head
+  parts, armor with biped flags, gore-cap suppression) and FaceGen identity
+  (geometry morphs, texture tint bakes, facial hair, eyebrows, eye and hair
+  style textures, hair colour) — Doc Mitchell is recognisably Doc Mitchell.
+  Reports: [facegen](reports/facegen/facegen.md). Remaining: the `_hl` hair
+  highlight-mask shader, female head-list fallback edge case, FO3_Hat rigid
+  armor placement.
+- [ ] **Animation — 0%**: NPCs T-pose. Needs the Gamebryo/kf animation
+  pipeline for FNV skeletons, idle/locomotion graphs, furniture-use
+  animations (why Doc currently stands through his chair).
+- [ ] **Creatures — 0%**: creature records load but render nothing.
+
+## Simulation
+
+- [ ] **AI — 0%**: AI packages (schedules, travel, sit/sandbox), furniture
+  markers, detection/aggro, combat AI.
+- [ ] **Dialogue & quests — 0%**: topic/dialogue UI, quest stages,
+  objectives, reputation-gated branches.
+- [ ] **Scripting — 0%**: Obsidian's script bytecode/functions (the engine
+  behind every scripted door, trigger, and quest beat).
+- [ ] **Gameplay systems — 0%**: SPECIAL, skills, perks, leveling, karma,
+  factions, disposition.
+- [ ] **Combat — 0%**: weapon records to usable weapons, projectiles,
+  damage/DT, death (dismemberment partitions already render-ready), VATS.
+- [ ] **Items & economy — 5%**: item records load into stores; no pickup,
+  inventory UI, containers, barter, or crafting yet.
+
+## Presentation
+
+- [ ] **UI/HUD — 0%**: Pip-Boy, FNV HUD, menus, loading screens (Morrowind
+  UI currently shows through).
+- [ ] **Audio — 5%**: ambient SOUN records partially wired; no radio, voice
+  acting playback, or music sets.
+- [ ] **Hardcore/DLC — 0%**: hardcore-mode needs, DLC ESM/BSA content
+  passes.
+
+## Process
+
+Each feature follows: design spec → implementation plan → TDD implementation
+→ in-engine verification → report with screenshots
+(`docs/openfallout/reports/<feature>/<feature>.md`) → joint review
+(quality + measured performance) → merge to main with the report and a
+roadmap update. Conventions: see [CLAUDE.md](../../CLAUDE.md).
