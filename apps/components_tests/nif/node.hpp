@@ -3,6 +3,7 @@
 
 #include <components/nif/data.hpp>
 #include <components/nif/node.hpp>
+#include <components/nif/physics.hpp>
 
 namespace Nif::Testing
 {
@@ -28,6 +29,7 @@ namespace Nif::Testing
         init(static_cast<NiObjectNET&>(value));
         value.mFlags = 0;
         init(value.mTransform);
+        value.mCollision = NiCollisionObjectPtr(nullptr);
     }
 
     inline void init(NiGeometry& value)
@@ -65,6 +67,30 @@ namespace Nif::Testing
         value.mTimeStart = 0;
         value.mTimeStop = 0;
         value.mTarget = NiObjectNETPtr(nullptr);
+    }
+
+    inline void init(bhkCollisionObject& value)
+    {
+        value.mRecordType = RC_bhkCollisionObject;
+        value.mTarget = NiAVObjectPtr(nullptr);
+        value.mFlags = 0;
+        value.mBody = bhkWorldObjectPtr(nullptr);
+    }
+
+    inline void init(bhkWorldObject& value)
+    {
+        value.mShape = bhkShapePtr(nullptr);
+        value.mHavokFilter = HavokFilter{};
+        value.mWorldObjectInfo = bhkWorldObjectCInfo{};
+    }
+
+    inline void init(bhkRigidBody& value)
+    {
+        init(static_cast<bhkWorldObject&>(value));
+        value.mRecordType = RC_bhkRigidBody;
+        value.mInfo = bhkRigidBodyCInfo{};
+        value.mConstraints.clear();
+        value.mBodyFlags = 0;
     }
 }
 

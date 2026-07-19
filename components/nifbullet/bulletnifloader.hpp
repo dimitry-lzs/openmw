@@ -26,6 +26,7 @@ namespace Nif
     struct NiNode;
     struct NiGeometry;
     struct Parent;
+    struct bhkCollisionObject;
 }
 
 namespace NifBullet
@@ -56,6 +57,7 @@ namespace NifBullet
             bool mHasTriMarkers{ false };
             bool mAnimated{ false };
             bool mGenerateCollision{ false };
+            bool mUseHavokData{ false };
             bool mAvoid{ false };
             const Nif::NiNode* mCollisionNode{ nullptr };
         };
@@ -63,6 +65,9 @@ namespace NifBullet
         void handleRoot(Nif::FileView nif, const Nif::NiAVObject& node, HandleNodeArgs args);
         void handleNode(const Nif::NiAVObject& node, const Nif::Parent* parent, HandleNodeArgs args);
         void handleGeometry(const Nif::NiGeometry& nifNode, const Nif::Parent* parent, HandleNodeArgs args);
+
+        void handleBhkCollisionObject(const Nif::NiAVObject& node, const Nif::bhkCollisionObject& collision,
+            const Nif::Parent* parent, const HandleNodeArgs& args);
 
         std::unique_ptr<btCompoundShape, Resource::DeleteCollisionShape> mCompoundShape;
         std::unique_ptr<btCompoundShape, Resource::DeleteCollisionShape> mAvoidCompoundShape;
