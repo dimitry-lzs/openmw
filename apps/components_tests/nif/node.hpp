@@ -192,6 +192,17 @@ namespace Nif::Testing
         value.mVertices.clear();
         value.mSubshapes.clear();
     }
+
+    inline void init(bhkNiTriStripsShape& value)
+    {
+        value.mRecordType = RC_bhkNiTriStripsShape;
+        value.mHavokMaterial = HavokMaterial{};
+        value.mRadius = 0;
+        value.mGrowBy = 0;
+        value.mScale = osg::Vec4f(1, 1, 1, 0);
+        value.mData = NiTriStripsDataList();
+        value.mHavokFilters.clear();
+    }
 }
 
 #endif

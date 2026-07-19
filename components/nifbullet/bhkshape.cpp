@@ -170,6 +170,52 @@ namespace NifBullet
                     return nullptr;
                 return std::make_unique<Resource::TriangleMeshShape>(mesh.release(), true);
             }
+            case Nif::RC_bhkNiTriStripsShape:
+            {
+                const auto& strips = static_cast<const Nif::bhkNiTriStripsShape&>(*shape);
+                // Unlike other bhk shapes this reuses render-style NiTriStripsData:
+                // vertices are in game units, scaled by the record's own factor.
+                const osg::Vec3f scale(strips.mScale.x(), strips.mScale.y(), strips.mScale.z());
+                auto mesh = std::make_unique<btTriangleMesh>(false);
+                for (const auto& dataPtr : strips.mData)
+                {
+                    if (dataPtr.empty())
+                        continue;
+                    const Nif::NiTriStripsData& data = *dataPtr.getPtr();
+                    for (const std::vector<unsigned short>& strip : data.mStrips)
+                    {
+                        if (strip.size() < 3)
+                            continue;
+                        unsigned short a;
+                        unsigned short b = strip[0];
+                        unsigned short c = strip[1];
+                        for (std::size_t i = 2; i < strip.size(); ++i)
+                        {
+                            a = b;
+                            b = c;
+                            c = strip[i];
+                            if (a == b || b == c || a == c)
+                                continue;
+                            if (a >= data.mVertices.size() || b >= data.mVertices.size()
+                                || c >= data.mVertices.size())
+                                continue;
+                            const btVector3 v0
+                                = Misc::Convert::toBullet(osg::componentMultiply(data.mVertices[a], scale));
+                            const btVector3 v1
+                                = Misc::Convert::toBullet(osg::componentMultiply(data.mVertices[b], scale));
+                            const btVector3 v2
+                                = Misc::Convert::toBullet(osg::componentMultiply(data.mVertices[c], scale));
+                            if (i % 2 == 0)
+                                mesh->addTriangle(v0, v1, v2);
+                            else
+                                mesh->addTriangle(v0, v2, v1);
+                        }
+                    }
+                }
+                if (mesh->getNumTriangles() == 0)
+                    return nullptr;
+                return std::make_unique<Resource::TriangleMeshShape>(mesh.release(), true);
+            }
             default:
                 return nullptr;
         }

@@ -435,6 +435,7 @@ namespace
         Nif::bhkMoppBvTreeShape mBhkMoppBvTreeShape;
         Nif::bhkPackedNiTriStripsShape mBhkPackedNiTriStripsShape;
         Nif::hkPackedNiTriStripsData mHkPackedNiTriStripsData;
+        Nif::bhkNiTriStripsShape mBhkNiTriStripsShape;
         btTransform mTransform{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(1, 2, 3) };
         btTransform mTransformScale2{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(2, 4, 6) };
         btTransform mTransformScale3{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(3, 6, 9) };
@@ -469,6 +470,7 @@ namespace
             init(mBhkMoppBvTreeShape);
             init(mBhkPackedNiTriStripsShape);
             init(mHkPackedNiTriStripsData);
+            init(mBhkNiTriStripsShape);
             mBhkCompressedMeshShape.mRecordType = Nif::RC_bhkCompressedMeshShape;
 
             mNiTriShapeData.mRecordType = Nif::RC_NiTriShapeData;
@@ -2196,5 +2198,38 @@ namespace
 
         // all triangles skipped -> untranslated -> autogen fallback -> no geometry -> null shape
         EXPECT_EQ(result->mCollisionShape, nullptr);
+    }
+
+    TEST_F(TestBulletNifLoader, bhk_ni_tri_strips_shape_should_use_game_units_and_record_scale)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkNiTriStripsShape.mScale = osg::Vec4f(2, 2, 2, 0);
+        mBhkNiTriStripsShape.mData
+            = Nif::NiTriStripsDataList{ Nif::RecordPtrT<Nif::NiTriStripsData>(&mNiTriStripsData) };
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkNiTriStripsShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        std::unique_ptr<btTriangleMesh> triangles(new btTriangleMesh(false));
+        triangles->addTriangle(btVector3(0, 0, 0), btVector3(2, 0, 0), btVector3(2, 2, 0));
+        triangles->addTriangle(btVector3(2, 0, 0), btVector3(0, 2, 0), btVector3(2, 2, 0));
+        std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
+        compound->addChildShape(
+            btTransform::getIdentity(), new Resource::TriangleMeshShape(triangles.release(), true));
+
+        Resource::BulletShape expected;
+        expected.mCollisionShape.reset(compound.release());
+
+        EXPECT_EQ(*result, expected);
     }
 }
