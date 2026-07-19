@@ -16,7 +16,7 @@
 
 namespace
 {
-    [[maybe_unused]] std::unique_ptr<btCompoundShape> wrapShape(
+    std::unique_ptr<btCompoundShape> wrapShape(
         std::unique_ptr<btCollisionShape> shape, const btTransform& transform)
     {
         auto compound = std::make_unique<btCompoundShape>();
@@ -62,6 +62,39 @@ namespace NifBullet
                 }
                 return std::make_unique<btMultiSphereShape>(
                     positions.data(), radii.data(), static_cast<int>(radii.size()));
+            }
+            case Nif::RC_bhkCapsuleShape:
+            {
+                const auto& capsule = static_cast<const Nif::bhkCapsuleShape&>(*shape);
+                if (capsule.mRadius <= 0)
+                    return nullptr;
+                const btVector3 point1 = Misc::Convert::toBullet(capsule.mPoint1) * sHavokScale;
+                const btVector3 point2 = Misc::Convert::toBullet(capsule.mPoint2) * sHavokScale;
+                const btScalar radius = capsule.mRadius * sHavokScale;
+                const btVector3 axis = point2 - point1;
+                const btScalar height = axis.length();
+                if (height < SIMD_EPSILON)
+                    return wrapShape(std::make_unique<btSphereShape>(radius),
+                        btTransform(btQuaternion::getIdentity(), point1));
+                return wrapShape(std::make_unique<btCapsuleShapeZ>(radius, height),
+                    btTransform(shortestArcQuat(btVector3(0, 0, 1), axis / height), (point1 + point2) * 0.5f));
+            }
+            case Nif::RC_bhkCylinderShape:
+            {
+                const auto& cylinder = static_cast<const Nif::bhkCylinderShape&>(*shape);
+                if (cylinder.mCylinderRadius <= 0)
+                    return nullptr;
+                const btVector3 pointA(cylinder.mVertexA.x() * sHavokScale, cylinder.mVertexA.y() * sHavokScale,
+                    cylinder.mVertexA.z() * sHavokScale);
+                const btVector3 pointB(cylinder.mVertexB.x() * sHavokScale, cylinder.mVertexB.y() * sHavokScale,
+                    cylinder.mVertexB.z() * sHavokScale);
+                const btScalar radius = cylinder.mCylinderRadius * sHavokScale;
+                const btVector3 axis = pointB - pointA;
+                const btScalar height = axis.length();
+                if (height < SIMD_EPSILON)
+                    return nullptr;
+                return wrapShape(std::make_unique<btCylinderShapeZ>(btVector3(radius, radius, height * 0.5f)),
+                    btTransform(shortestArcQuat(btVector3(0, 0, 1), axis / height), (pointA + pointB) * 0.5f));
             }
             default:
                 return nullptr;

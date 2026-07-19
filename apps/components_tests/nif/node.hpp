@@ -115,6 +115,27 @@ namespace Nif::Testing
         value.mShapeProperty = bhkWorldObjCInfoProperty{};
         value.mSpheres.clear();
     }
+
+    inline void init(bhkCapsuleShape& value)
+    {
+        value.mRecordType = RC_bhkCapsuleShape;
+        value.mHavokMaterial = HavokMaterial{};
+        value.mRadius = 0;
+        value.mPoint1 = osg::Vec3f();
+        value.mPoint2 = osg::Vec3f();
+        value.mRadius1 = 0;
+        value.mRadius2 = 0;
+    }
+
+    inline void init(bhkCylinderShape& value)
+    {
+        value.mRecordType = RC_bhkCylinderShape;
+        value.mHavokMaterial = HavokMaterial{};
+        value.mRadius = 0;
+        value.mVertexA = osg::Vec4f();
+        value.mVertexB = osg::Vec4f();
+        value.mCylinderRadius = 0;
+    }
 }
 
 #endif
