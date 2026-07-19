@@ -153,7 +153,7 @@ add_component_dir (nifosg
     )
 
 add_component_dir (nifbullet
-    bulletnifloader
+    bulletnifloader bhkshape
     )
 
 add_component_dir (toutf8
