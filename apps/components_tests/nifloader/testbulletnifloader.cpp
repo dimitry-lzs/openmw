@@ -432,6 +432,9 @@ namespace
         Nif::bhkConvexTransformShape mBhkConvexTransformShape;
         Nif::bhkListShape mBhkListShape;
         Nif::bhkBoxShape mBhkBoxShape2;
+        Nif::bhkMoppBvTreeShape mBhkMoppBvTreeShape;
+        Nif::bhkPackedNiTriStripsShape mBhkPackedNiTriStripsShape;
+        Nif::hkPackedNiTriStripsData mHkPackedNiTriStripsData;
         btTransform mTransform{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(1, 2, 3) };
         btTransform mTransformScale2{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(2, 4, 6) };
         btTransform mTransformScale3{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(3, 6, 9) };
@@ -463,6 +466,9 @@ namespace
             init(mBhkConvexTransformShape);
             init(mBhkListShape);
             init(mBhkBoxShape2);
+            init(mBhkMoppBvTreeShape);
+            init(mBhkPackedNiTriStripsShape);
+            init(mHkPackedNiTriStripsData);
             mBhkCompressedMeshShape.mRecordType = Nif::RC_bhkCompressedMeshShape;
 
             mNiTriShapeData.mRecordType = Nif::RC_NiTriShapeData;
@@ -2125,5 +2131,70 @@ namespace
         expected.mCollisionShape.reset(compound.release());
 
         EXPECT_EQ(*result, expected);
+    }
+
+    TEST_F(TestBulletNifLoader, bhk_packed_tri_strips_under_mopp_should_produce_scaled_triangle_mesh)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mHkPackedNiTriStripsData.mVertices = { osg::Vec3f(0, 0, 0), osg::Vec3f(1, 0, 0), osg::Vec3f(1, 1, 0) };
+        Nif::TriangleData triangle;
+        triangle.mTriangle = { 0, 1, 2 };
+        triangle.mWeldingInfo = 0;
+        triangle.mNormal = osg::Vec3f(0, 0, 1);
+        mHkPackedNiTriStripsData.mTriangles = { triangle };
+        mBhkPackedNiTriStripsShape.mData = Nif::hkPackedNiTriStripsDataPtr(&mHkPackedNiTriStripsData);
+        mBhkMoppBvTreeShape.mShape = Nif::bhkShapePtr(&mBhkPackedNiTriStripsShape);
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkMoppBvTreeShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        std::unique_ptr<btTriangleMesh> triangles(new btTriangleMesh(false));
+        triangles->addTriangle(btVector3(0, 0, 0), btVector3(7, 0, 0), btVector3(7, 7, 0));
+        std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
+        compound->addChildShape(
+            btTransform::getIdentity(), new Resource::TriangleMeshShape(triangles.release(), true));
+
+        Resource::BulletShape expected;
+        expected.mCollisionShape.reset(compound.release());
+
+        EXPECT_EQ(*result, expected);
+    }
+
+    TEST_F(TestBulletNifLoader, bhk_packed_tri_strips_with_out_of_range_index_should_skip_triangle)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mHkPackedNiTriStripsData.mVertices = { osg::Vec3f(0, 0, 0), osg::Vec3f(1, 0, 0) };
+        Nif::TriangleData triangle;
+        triangle.mTriangle = { 0, 1, 9 }; // 9 out of range
+        triangle.mWeldingInfo = 0;
+        triangle.mNormal = osg::Vec3f(0, 0, 1);
+        mHkPackedNiTriStripsData.mTriangles = { triangle };
+        mBhkPackedNiTriStripsShape.mData = Nif::hkPackedNiTriStripsDataPtr(&mHkPackedNiTriStripsData);
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkPackedNiTriStripsShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        // all triangles skipped -> untranslated -> autogen fallback -> no geometry -> null shape
+        EXPECT_EQ(result->mCollisionShape, nullptr);
     }
 }

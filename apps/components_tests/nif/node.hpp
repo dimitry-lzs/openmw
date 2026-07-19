@@ -166,6 +166,32 @@ namespace Nif::Testing
         value.mChildFilterProperty = bhkWorldObjCInfoProperty{};
         value.mHavokFilters.clear();
     }
+
+    inline void init(bhkMoppBvTreeShape& value)
+    {
+        value.mRecordType = RC_bhkMoppBvTreeShape;
+        value.mShape = bhkShapePtr(nullptr);
+        value.mScale = 0;
+        value.mMopp = hkpMoppCode{};
+    }
+
+    inline void init(bhkPackedNiTriStripsShape& value)
+    {
+        value.mRecordType = RC_bhkPackedNiTriStripsShape;
+        value.mSubshapes.clear();
+        value.mUserData = 0;
+        value.mRadius = 0;
+        value.mScale = osg::Vec4f(1, 1, 1, 0);
+        value.mData = hkPackedNiTriStripsDataPtr(nullptr);
+    }
+
+    inline void init(hkPackedNiTriStripsData& value)
+    {
+        value.mRecordType = RC_hkPackedNiTriStripsData;
+        value.mTriangles.clear();
+        value.mVertices.clear();
+        value.mSubshapes.clear();
+    }
 }
 
 #endif

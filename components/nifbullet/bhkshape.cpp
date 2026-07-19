@@ -139,6 +139,37 @@ namespace NifBullet
                     return nullptr;
                 return compound;
             }
+            case Nif::RC_bhkMoppBvTreeShape:
+            {
+                // The MOPP acceleration structure is Havok-specific; Bullet builds its own BVH.
+                const auto& mopp = static_cast<const Nif::bhkMoppBvTreeShape&>(*shape);
+                if (mopp.mShape.empty())
+                    return nullptr;
+                return makeBhkShape(mopp.mShape.getPtr());
+            }
+            case Nif::RC_bhkPackedNiTriStripsShape:
+            {
+                const auto& packed = static_cast<const Nif::bhkPackedNiTriStripsShape&>(*shape);
+                if (packed.mData.empty())
+                    return nullptr;
+                const Nif::hkPackedNiTriStripsData& data = *packed.mData.getPtr();
+                if (data.mTriangles.empty() || data.mVertices.empty())
+                    return nullptr;
+                auto mesh = std::make_unique<btTriangleMesh>(false);
+                for (const Nif::TriangleData& triangle : data.mTriangles)
+                {
+                    if (triangle.mTriangle[0] >= data.mVertices.size()
+                        || triangle.mTriangle[1] >= data.mVertices.size()
+                        || triangle.mTriangle[2] >= data.mVertices.size())
+                        continue;
+                    mesh->addTriangle(Misc::Convert::toBullet(data.mVertices[triangle.mTriangle[0]]) * sHavokScale,
+                        Misc::Convert::toBullet(data.mVertices[triangle.mTriangle[1]]) * sHavokScale,
+                        Misc::Convert::toBullet(data.mVertices[triangle.mTriangle[2]]) * sHavokScale);
+                }
+                if (mesh->getNumTriangles() == 0)
+                    return nullptr;
+                return std::make_unique<Resource::TriangleMeshShape>(mesh.release(), true);
+            }
             default:
                 return nullptr;
         }
