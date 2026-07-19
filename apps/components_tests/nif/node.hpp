@@ -136,6 +136,17 @@ namespace Nif::Testing
         value.mVertexB = osg::Vec4f();
         value.mCylinderRadius = 0;
     }
+
+    inline void init(bhkConvexVerticesShape& value)
+    {
+        value.mRecordType = RC_bhkConvexVerticesShape;
+        value.mHavokMaterial = HavokMaterial{};
+        value.mRadius = 0;
+        value.mVerticesProperty = bhkWorldObjCInfoProperty{};
+        value.mNormalsProperty = bhkWorldObjCInfoProperty{};
+        value.mVertices.clear();
+        value.mNormals.clear();
+    }
 }
 
 #endif

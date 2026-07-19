@@ -10,6 +10,7 @@
 #include <BulletCollision/CollisionShapes/btBoxShape.h>
 #include <BulletCollision/CollisionShapes/btCapsuleShape.h>
 #include <BulletCollision/CollisionShapes/btCompoundShape.h>
+#include <BulletCollision/CollisionShapes/btConvexHullShape.h>
 #include <BulletCollision/CollisionShapes/btCylinderShape.h>
 #include <BulletCollision/CollisionShapes/btMultiSphereShape.h>
 #include <BulletCollision/CollisionShapes/btSphereShape.h>
@@ -156,6 +157,14 @@ static std::ostream& operator<<(std::ostream& stream, const btCylinderShape& val
                   << ", halfExtents=" << value.getHalfExtentsWithoutMargin() << "}";
 }
 
+static std::ostream& operator<<(std::ostream& stream, const btConvexHullShape& value)
+{
+    stream << "btConvexHullShape {" << value.getLocalScaling() << ", {";
+    for (int i = 0; i < value.getNumPoints(); ++i)
+        stream << value.getUnscaledPoints()[i] << ", ";
+    return stream << "}}";
+}
+
 namespace Resource
 {
 
@@ -209,6 +218,8 @@ static std::ostream& operator<<(std::ostream& stream, const btCollisionShape& va
             return stream << static_cast<const btCapsuleShape&>(value);
         case CYLINDER_SHAPE_PROXYTYPE:
             return stream << static_cast<const btCylinderShape&>(value);
+        case CONVEX_HULL_SHAPE_PROXYTYPE:
+            return stream << static_cast<const btConvexHullShape&>(value);
         case TRIANGLE_MESH_SHAPE_PROXYTYPE:
             if (const auto casted = dynamic_cast<const Resource::TriangleMeshShape*>(&value))
                 return stream << *casted;
@@ -318,6 +329,14 @@ static bool operator==(const btCylinderShape& lhs, const btCylinderShape& rhs)
         && isNear(lhs.getHalfExtentsWithoutMargin(), rhs.getHalfExtentsWithoutMargin());
 }
 
+static bool operator==(const btConvexHullShape& lhs, const btConvexHullShape& rhs)
+{
+    if (lhs.getNumPoints() != rhs.getNumPoints() || !isNear(lhs.getLocalScaling(), rhs.getLocalScaling()))
+        return false;
+    return std::equal(lhs.getUnscaledPoints(), lhs.getUnscaledPoints() + lhs.getNumPoints(), rhs.getUnscaledPoints(),
+        [](const btVector3& l, const btVector3& r) { return isNear(l, r); });
+}
+
 static bool operator==(const btBvhTriangleMeshShape& lhs, const btBvhTriangleMeshShape& rhs)
 {
     return isNear(lhs.getLocalScaling(), rhs.getLocalScaling())
@@ -349,6 +368,8 @@ static bool operator==(const btCollisionShape& lhs, const btCollisionShape& rhs)
             return static_cast<const btCapsuleShape&>(lhs) == static_cast<const btCapsuleShape&>(rhs);
         case CYLINDER_SHAPE_PROXYTYPE:
             return static_cast<const btCylinderShape&>(lhs) == static_cast<const btCylinderShape&>(rhs);
+        case CONVEX_HULL_SHAPE_PROXYTYPE:
+            return static_cast<const btConvexHullShape&>(lhs) == static_cast<const btConvexHullShape&>(rhs);
         case TRIANGLE_MESH_SHAPE_PROXYTYPE:
             if (const auto lhsCasted = dynamic_cast<const Resource::TriangleMeshShape*>(&lhs))
                 if (const auto rhsCasted = dynamic_cast<const Resource::TriangleMeshShape*>(&rhs))
@@ -407,6 +428,7 @@ namespace
         Nif::bhkMultiSphereShape mBhkMultiSphereShape;
         Nif::bhkCapsuleShape mBhkCapsuleShape;
         Nif::bhkCylinderShape mBhkCylinderShape;
+        Nif::bhkConvexVerticesShape mBhkConvexVerticesShape;
         btTransform mTransform{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(1, 2, 3) };
         btTransform mTransformScale2{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(2, 4, 6) };
         btTransform mTransformScale3{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(3, 6, 9) };
@@ -434,6 +456,7 @@ namespace
             init(mBhkMultiSphereShape);
             init(mBhkCapsuleShape);
             init(mBhkCylinderShape);
+            init(mBhkConvexVerticesShape);
             mBhkCompressedMeshShape.mRecordType = Nif::RC_bhkCompressedMeshShape;
 
             mNiTriShapeData.mRecordType = Nif::RC_NiTriShapeData;
@@ -1992,6 +2015,40 @@ namespace
             new btCylinderShapeZ(btVector3(3.5f, 3.5f, 7.f)));
         std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
         compound->addChildShape(btTransform::getIdentity(), inner.release());
+
+        Resource::BulletShape expected;
+        expected.mCollisionShape.reset(compound.release());
+
+        EXPECT_EQ(*result, expected);
+    }
+
+    TEST_F(TestBulletNifLoader, bhk_convex_vertices_shape_should_produce_bt_convex_hull)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkConvexVerticesShape.mVertices
+            = { osg::Vec4f(0, 0, 0, 0), osg::Vec4f(1, 0, 0, 0), osg::Vec4f(0, 1, 0, 0), osg::Vec4f(0, 0, 1, 0) };
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkConvexVerticesShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        auto hull = std::make_unique<btConvexHullShape>();
+        hull->addPoint(btVector3(0, 0, 0), false);
+        hull->addPoint(btVector3(7, 0, 0), false);
+        hull->addPoint(btVector3(0, 7, 0), false);
+        hull->addPoint(btVector3(0, 0, 7), false);
+        hull->recalcLocalAabb();
+        std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
+        compound->addChildShape(btTransform::getIdentity(), hull.release());
 
         Resource::BulletShape expected;
         expected.mCollisionShape.reset(compound.release());

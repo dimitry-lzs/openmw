@@ -96,6 +96,17 @@ namespace NifBullet
                 return wrapShape(std::make_unique<btCylinderShapeZ>(btVector3(radius, radius, height * 0.5f)),
                     btTransform(shortestArcQuat(btVector3(0, 0, 1), axis / height), (pointA + pointB) * 0.5f));
             }
+            case Nif::RC_bhkConvexVerticesShape:
+            {
+                const auto& convex = static_cast<const Nif::bhkConvexVerticesShape&>(*shape);
+                if (convex.mVertices.empty())
+                    return nullptr;
+                auto hull = std::make_unique<btConvexHullShape>();
+                for (const osg::Vec4f& vertex : convex.mVertices)
+                    hull->addPoint(btVector3(vertex.x(), vertex.y(), vertex.z()) * sHavokScale, false);
+                hull->recalcLocalAabb();
+                return hull;
+            }
             default:
                 return nullptr;
         }
