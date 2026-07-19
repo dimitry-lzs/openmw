@@ -429,6 +429,9 @@ namespace
         Nif::bhkCapsuleShape mBhkCapsuleShape;
         Nif::bhkCylinderShape mBhkCylinderShape;
         Nif::bhkConvexVerticesShape mBhkConvexVerticesShape;
+        Nif::bhkConvexTransformShape mBhkConvexTransformShape;
+        Nif::bhkListShape mBhkListShape;
+        Nif::bhkBoxShape mBhkBoxShape2;
         btTransform mTransform{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(1, 2, 3) };
         btTransform mTransformScale2{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(2, 4, 6) };
         btTransform mTransformScale3{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(3, 6, 9) };
@@ -457,6 +460,9 @@ namespace
             init(mBhkCapsuleShape);
             init(mBhkCylinderShape);
             init(mBhkConvexVerticesShape);
+            init(mBhkConvexTransformShape);
+            init(mBhkListShape);
+            init(mBhkBoxShape2);
             mBhkCompressedMeshShape.mRecordType = Nif::RC_bhkCompressedMeshShape;
 
             mNiTriShapeData.mRecordType = Nif::RC_NiTriShapeData;
@@ -2049,6 +2055,71 @@ namespace
         hull->recalcLocalAabb();
         std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
         compound->addChildShape(btTransform::getIdentity(), hull.release());
+
+        Resource::BulletShape expected;
+        expected.mCollisionShape.reset(compound.release());
+
+        EXPECT_EQ(*result, expected);
+    }
+
+    TEST_F(TestBulletNifLoader, bhk_convex_transform_shape_should_apply_scaled_transform)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkBoxShape.mExtents = osg::Vec3f(1, 1, 1);
+        mBhkConvexTransformShape.mShape = Nif::bhkShapePtr(&mBhkBoxShape);
+        mBhkConvexTransformShape.mTransform.setTrans(1, 2, 3); // Havok units
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkConvexTransformShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        std::unique_ptr<btCompoundShape> inner(new btCompoundShape);
+        inner->addChildShape(
+            btTransform(btQuaternion::getIdentity(), btVector3(7, 14, 21)), new btBoxShape(btVector3(7, 7, 7)));
+        std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
+        compound->addChildShape(btTransform::getIdentity(), inner.release());
+
+        Resource::BulletShape expected;
+        expected.mCollisionShape.reset(compound.release());
+
+        EXPECT_EQ(*result, expected);
+    }
+
+    TEST_F(TestBulletNifLoader, bhk_list_shape_should_produce_bt_compound_of_children)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkBoxShape.mExtents = osg::Vec3f(1, 1, 1);
+        mBhkBoxShape2.mExtents = osg::Vec3f(2, 2, 2);
+        mBhkListShape.mSubshapes
+            = Nif::bhkShapeList{ Nif::bhkShapePtr(&mBhkBoxShape), Nif::bhkShapePtr(&mBhkBoxShape2) };
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkListShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        std::unique_ptr<btCompoundShape> inner(new btCompoundShape);
+        inner->addChildShape(btTransform::getIdentity(), new btBoxShape(btVector3(7, 7, 7)));
+        inner->addChildShape(btTransform::getIdentity(), new btBoxShape(btVector3(14, 14, 14)));
+        std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
+        compound->addChildShape(btTransform::getIdentity(), inner.release());
 
         Resource::BulletShape expected;
         expected.mCollisionShape.reset(compound.release());

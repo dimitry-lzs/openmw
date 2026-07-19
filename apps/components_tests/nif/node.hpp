@@ -147,6 +147,25 @@ namespace Nif::Testing
         value.mVertices.clear();
         value.mNormals.clear();
     }
+
+    inline void init(bhkConvexTransformShape& value)
+    {
+        value.mRecordType = RC_bhkConvexTransformShape;
+        value.mShape = bhkShapePtr(nullptr);
+        value.mHavokMaterial = HavokMaterial{};
+        value.mRadius = 0;
+        value.mTransform.makeIdentity();
+    }
+
+    inline void init(bhkListShape& value)
+    {
+        value.mRecordType = RC_bhkListShape;
+        value.mSubshapes = bhkShapeList();
+        value.mHavokMaterial = HavokMaterial{};
+        value.mChildShapeProperty = bhkWorldObjCInfoProperty{};
+        value.mChildFilterProperty = bhkWorldObjCInfoProperty{};
+        value.mHavokFilters.clear();
+    }
 }
 
 #endif

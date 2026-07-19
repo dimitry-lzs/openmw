@@ -107,6 +107,38 @@ namespace NifBullet
                 hull->recalcLocalAabb();
                 return hull;
             }
+            case Nif::RC_bhkConvexTransformShape:
+            {
+                // Also covers bhkTransformShape: both parse into bhkConvexTransformShape.
+                const auto& transformShape = static_cast<const Nif::bhkConvexTransformShape&>(*shape);
+                if (transformShape.mShape.empty())
+                    return nullptr;
+                std::unique_ptr<btCollisionShape> child = makeBhkShape(transformShape.mShape.getPtr());
+                if (child == nullptr)
+                    return nullptr;
+                const osg::Matrixf& matrix = transformShape.mTransform;
+                btTransform transform;
+                transform.setOrigin(Misc::Convert::toBullet(matrix.getTrans()) * sHavokScale);
+                for (int row = 0; row < 3; ++row)
+                    for (int column = 0; column < 3; ++column)
+                        transform.getBasis()[row][column] = matrix(column, row);
+                return wrapShape(std::move(child), transform);
+            }
+            case Nif::RC_bhkListShape:
+            {
+                const auto& list = static_cast<const Nif::bhkListShape&>(*shape);
+                auto compound = std::make_unique<btCompoundShape>();
+                for (const auto& subShape : list.mSubshapes)
+                {
+                    if (subShape.empty())
+                        continue;
+                    if (std::unique_ptr<btCollisionShape> child = makeBhkShape(subShape.getPtr()))
+                        compound->addChildShape(btTransform::getIdentity(), child.release());
+                }
+                if (compound->getNumChildShapes() == 0)
+                    return nullptr;
+                return compound;
+            }
             default:
                 return nullptr;
         }
