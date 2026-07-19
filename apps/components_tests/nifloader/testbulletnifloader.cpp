@@ -2232,4 +2232,29 @@ namespace
 
         EXPECT_EQ(*result, expected);
     }
+
+    TEST_F(TestBulletNifLoader, animated_bhk_collision_should_register_animated_shape_by_target_node)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+        mNiNode.mRecordIndex = 42;
+
+        mBhkBoxShape.mExtents = osg::Vec3f(1, 1, 1);
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkBoxShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(xtestNif); // x-prefix => animated
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        const std::map<int, int> expectedAnimated{ { 42, 0 } };
+        EXPECT_EQ(result->mAnimatedShapes, expectedAnimated);
+        ASSERT_NE(result->mCollisionShape, nullptr);
+        EXPECT_EQ(static_cast<const btCompoundShape&>(*result->mCollisionShape).getNumChildShapes(), 1);
+    }
 }
