@@ -1,5 +1,7 @@
 #include "esm4npcanimation.hpp"
 
+#include <algorithm>
+
 #include <components/esm4/loadarma.hpp>
 #include <components/esm4/loadarmo.hpp>
 #include <components/esm4/loadclot.hpp>
@@ -36,9 +38,7 @@ namespace MWRender
         if (traits->mIsTES4)
             updatePartsTES4(*traits);
         else if (traits->mIsFONV)
-        {
-            // Not implemented yet
-        }
+            updatePartsFONV(*traits);
         else
         {
             // There is no easy way to distinguish TES5 and FO3.
@@ -48,12 +48,13 @@ namespace MWRender
         }
     }
 
-    void ESM4NpcAnimation::insertPart(std::string_view model)
+    void ESM4NpcAnimation::insertPart(std::string_view model, osg::Group* parent)
     {
         if (model.empty())
             return;
         mResourceSystem->getSceneManager()->getInstance(
-            Misc::ResourceHelpers::correctMeshPath(VFS::Path::Normalized(model)), mObjectRoot.get());
+            Misc::ResourceHelpers::correctMeshPath(VFS::Path::Normalized(model)),
+            parent != nullptr ? parent : mObjectRoot.get());
     }
 
     template <class Record>
@@ -91,6 +92,68 @@ namespace MWRender
             insertPart(chooseTes4EquipmentModel(armor, isFemale));
         for (const ESM4::Clothing* clothing : MWClass::ESM4Npc::getEquippedClothing(mPtr))
             insertPart(chooseTes4EquipmentModel(clothing, isFemale));
+    }
+
+    void ESM4NpcAnimation::updatePartsFONV(const ESM4::Npc& traits)
+    {
+        const ESM4::Race* race = MWClass::ESM4Npc::getRace(mPtr);
+        bool isFemale = MWClass::ESM4Npc::isFemale(mPtr);
+
+        // TODO: Body and head parts are placed incorrectly, need to attach to bones
+
+        std::uint32_t coveredFlags = 0;
+        for (const ESM4::Armor* armor : MWClass::ESM4Npc::getEquippedArmor(mPtr))
+        {
+            coveredFlags |= armor->mArmorFlags;
+            insertPart(chooseTes4EquipmentModel(armor, isFemale));
+        }
+
+        // FO3/FNV body part slots: 0 = upper body, 1 = left hand, 2 = right hand,
+        // 3 = upper body texture (a FaceGen .egt file in the model field, not a mesh)
+        const std::vector<ESM4::Race::BodyPart>& bodyParts = isFemale ? race->mBodyPartsFemale : race->mBodyPartsMale;
+        for (std::size_t i = 0; i < bodyParts.size() && i < 3; ++i)
+        {
+            if (i == 0 && (coveredFlags & ESM4::Armor::FO3_UpperBody) != 0)
+                continue;
+            if (i == 1 && (coveredFlags & ESM4::Armor::FO3_LeftHand) != 0)
+                continue;
+            if (i == 2 && (coveredFlags & ESM4::Armor::FO3_RightHand) != 0)
+                continue;
+            insertPart(bodyParts[i].mesh);
+        }
+
+        // Unlike the skinned body parts, FO3/FNV head part and hair meshes are modeled
+        // in head-local space and expect to be attached to the head bone.
+        osg::Group* headNode = mObjectRoot->asGroup();
+        auto found = getNodeMap().find("Bip01 Head");
+        if (found != getNodeMap().end())
+            headNode = found->second.get();
+        else
+            Log(Debug::Warning) << "Bip01 Head not found in skeleton of " << mPtr.getCellRef().getRefId();
+
+        // FO3/FNV head part slots: 0 = head, then ears/mouth/teeth/tongue/eyes.
+        // Some races author meshes only for one sex; fall back to the male list.
+        const std::vector<ESM4::Race::BodyPart>* headParts = isFemale ? &race->mHeadPartsFemale : &race->mHeadParts;
+        if (std::none_of(headParts->begin(), headParts->end(),
+                [](const ESM4::Race::BodyPart& part) { return !part.mesh.empty(); }))
+            headParts = &race->mHeadParts;
+        for (std::size_t i = 0; i < headParts->size(); ++i)
+        {
+            if (i == 0 && (coveredFlags & ESM4::Armor::FO3_Head) != 0)
+                continue;
+            insertPart((*headParts)[i].mesh, headNode);
+        }
+
+        // Hats occupy the hair slot in FO3/FNV, which is why equipping one removes hair.
+        if (!traits.mHair.isZeroOrUnset()
+            && (coveredFlags & (ESM4::Armor::FO3_Hair | ESM4::Armor::FO3_Hat)) == 0)
+        {
+            const MWWorld::ESMStore* store = MWBase::Environment::get().getESMStore();
+            if (const ESM4::Hair* hair = store->get<ESM4::Hair>().search(traits.mHair))
+                insertPart(hair->mModel.getOriginal(), headNode);
+            else
+                Log(Debug::Error) << "Hair not found: " << ESM::RefId(traits.mHair);
+        }
     }
 
     void ESM4NpcAnimation::insertHeadParts(
