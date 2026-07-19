@@ -17,7 +17,7 @@ namespace MWRender
             const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem);
 
     private:
-        void insertPart(std::string_view model, osg::Group* parent = nullptr);
+        osg::ref_ptr<osg::Node> insertPart(std::string_view model, osg::Group* rigidParent = nullptr);
 
         // Works for FO3/FONV/TES5
         void insertHeadParts(const std::vector<ESM::FormId>& partIds, std::set<uint32_t>& usedHeadPartTypes);

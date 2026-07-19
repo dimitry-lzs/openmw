@@ -13,6 +13,8 @@
 #include <components/misc/resourcehelpers.hpp>
 #include <components/resource/resourcesystem.hpp>
 #include <components/resource/scenemanager.hpp>
+#include <components/sceneutil/attach.hpp>
+#include <components/sceneutil/visitor.hpp>
 
 #include "../mwbase/environment.hpp"
 #include "../mwclass/esm4npc.hpp"
@@ -48,13 +50,17 @@ namespace MWRender
         }
     }
 
-    void ESM4NpcAnimation::insertPart(std::string_view model, osg::Group* parent)
+    osg::ref_ptr<osg::Node> ESM4NpcAnimation::insertPart(std::string_view model, osg::Group* rigidParent)
     {
         if (model.empty())
-            return;
-        mResourceSystem->getSceneManager()->getInstance(
-            Misc::ResourceHelpers::correctMeshPath(VFS::Path::Normalized(model)),
-            parent != nullptr ? parent : mObjectRoot.get());
+            return nullptr;
+        const VFS::Path::Normalized path = Misc::ResourceHelpers::correctMeshPath(VFS::Path::Normalized(model));
+        Resource::SceneManager* sceneManager = mResourceSystem->getSceneManager();
+        if (rigidParent == nullptr)
+            return sceneManager->getInstance(path, mObjectRoot->asGroup());
+        // Skinned meshes bind to the skeleton like body parts do, while rigid meshes
+        // (FO3/FNV mouths, teeth, eyes, hair) hang off the given bone.
+        return SceneUtil::attach(sceneManager->getTemplate(path), mObjectRoot.get(), {}, rigidParent, sceneManager);
     }
 
     template <class Record>
@@ -122,12 +128,25 @@ namespace MWRender
             insertPart(bodyParts[i].mesh);
         }
 
-        // Unlike the skinned body parts, FO3/FNV head part and hair meshes are modeled
-        // in head-local space and expect to be attached to the head bone.
+        // Rigid head part and hair meshes are modeled in head-local space and expect to
+        // be attached to the head bone; skinned ones bind to the skeleton via insertPart.
+        // The meshes are authored with world-aligned axes, so cancel out the bind
+        // rotation of the bone (Bip01 bones point their X axis along the bone).
         osg::Group* headNode = mObjectRoot->asGroup();
         auto found = getNodeMap().find("Bip01 Head");
         if (found != getNodeMap().end())
-            headNode = found->second.get();
+        {
+            osg::Matrix boneToRoot = osg::Matrix::identity();
+            for (osg::Node* node = found->second.get(); node != nullptr && node != mObjectRoot.get();
+                node = node->getNumParents() > 0 ? node->getParent(0) : nullptr)
+                if (osg::Transform* transform = node->asTransform())
+                    if (osg::MatrixTransform* matrixTransform = transform->asMatrixTransform())
+                        boneToRoot = boneToRoot * matrixTransform->getMatrix();
+            osg::ref_ptr<osg::MatrixTransform> rigidAttach
+                = new osg::MatrixTransform(osg::Matrix::rotate(boneToRoot.getRotate().inverse()));
+            found->second->addChild(rigidAttach);
+            headNode = rigidAttach;
+        }
         else
             Log(Debug::Warning) << "Bip01 Head not found in skeleton of " << mPtr.getCellRef().getRefId();
 
@@ -150,7 +169,17 @@ namespace MWRender
         {
             const MWWorld::ESMStore* store = MWBase::Environment::get().getESMStore();
             if (const ESM4::Hair* hair = store->get<ESM4::Hair>().search(traits.mHair))
-                insertPart(hair->mModel.getOriginal(), headNode);
+            {
+                // Hair meshes carry both a "NoHat" and a "Hat" variant; without headgear
+                // only the former should be visible.
+                if (osg::ref_ptr<osg::Node> hairNode = insertPart(hair->mModel.getOriginal(), headNode))
+                {
+                    SceneUtil::FindByNameVisitor findHat("Hat");
+                    hairNode->accept(findHat);
+                    if (findHat.mFoundNode != nullptr)
+                        findHat.mFoundNode->setNodeMask(0);
+                }
+            }
             else
                 Log(Debug::Error) << "Hair not found: " << ESM::RefId(traits.mHair);
         }
