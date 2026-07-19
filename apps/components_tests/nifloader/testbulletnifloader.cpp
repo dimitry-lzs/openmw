@@ -2257,4 +2257,40 @@ namespace
         ASSERT_NE(result->mCollisionShape, nullptr);
         EXPECT_EQ(static_cast<const btCompoundShape&>(*result->mCollisionShape).getNumChildShapes(), 1);
     }
+
+    TEST_F(TestBulletNifLoader, bhk_primitive_shapes_should_survive_instance_duplication)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkBoxShape.mExtents = osg::Vec3f(1, 1, 1);
+        mBhkSphereShape.mRadius = 0.5f;
+        mBhkCapsuleShape.mPoint1 = osg::Vec3f(-1, 0, 0);
+        mBhkCapsuleShape.mPoint2 = osg::Vec3f(1, 0, 0);
+        mBhkCapsuleShape.mRadius = 0.5f;
+        mBhkCylinderShape.mVertexA = osg::Vec4f(0, 0, 1, 0);
+        mBhkCylinderShape.mVertexB = osg::Vec4f(0, 0, 2, 0);
+        mBhkCylinderShape.mCylinderRadius = 0.5f;
+        mBhkConvexVerticesShape.mVertices
+            = { osg::Vec4f(0, 0, 0, 0), osg::Vec4f(1, 0, 0, 0), osg::Vec4f(0, 1, 0, 0), osg::Vec4f(0, 0, 1, 0) };
+        mBhkMultiSphereShape.mSpheres = { osg::BoundingSpheref(osg::Vec3f(0, 0, 0), 1.f) };
+        mBhkListShape.mSubshapes = Nif::bhkShapeList{ Nif::bhkShapePtr(&mBhkBoxShape),
+            Nif::bhkShapePtr(&mBhkSphereShape), Nif::bhkShapePtr(&mBhkCapsuleShape),
+            Nif::bhkShapePtr(&mBhkCylinderShape), Nif::bhkShapePtr(&mBhkConvexVerticesShape),
+            Nif::bhkShapePtr(&mBhkMultiSphereShape) };
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkListShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const osg::ref_ptr<const Resource::BulletShape> result = mLoader.load(file);
+
+        const osg::ref_ptr<Resource::BulletShapeInstance> instance = Resource::makeInstance(result);
+        EXPECT_EQ(*instance, *result);
+    }
 }
