@@ -39,6 +39,8 @@ namespace NifBullet
 
         mCompoundShape.reset();
         mAvoidCompoundShape.reset();
+        mBethVersion = nif.getBethVersion();
+        mSkippedAuthoredCollision = false;
 
         mShape->mFileHash = nif.getHash();
 
@@ -138,7 +140,8 @@ namespace NifBullet
             args.mUseHavokData = true;
             handleNode(node, nullptr, args);
 
-            if (mCompoundShape == nullptr || mCompoundShape->getNumChildShapes() == 0)
+            if ((mCompoundShape == nullptr || mCompoundShape->getNumChildShapes() == 0)
+                && !mSkippedAuthoredCollision)
             {
                 args.mUseHavokData = false;
                 args.mGenerateCollision = true;
@@ -352,6 +355,14 @@ namespace NifBullet
         const Nif::bhkWorldObject& body = *collision.mBody.getPtr();
         if (body.mShape.empty())
             return;
+
+        // Authored non-colliding bodies (foliage, debris, ...) contribute no
+        // world collision, and must not trigger the autogen fallback either.
+        if (!isCollidableHavokLayer(body.mHavokFilter.mLayer, mBethVersion))
+        {
+            mSkippedAuthoredCollision = true;
+            return;
+        }
 
         std::unique_ptr<btCollisionShape> shape = makeBhkShape(body.mShape.getPtr());
         if (shape == nullptr)

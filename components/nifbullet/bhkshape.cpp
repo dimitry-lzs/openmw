@@ -11,6 +11,7 @@
 
 #include <components/misc/convert.hpp>
 #include <components/nif/data.hpp>
+#include <components/nif/niffile.hpp>
 #include <components/nif/physics.hpp>
 #include <components/resource/bulletshape.hpp>
 
@@ -27,6 +28,40 @@ namespace
 
 namespace NifBullet
 {
+    bool isCollidableHavokLayer(std::uint8_t layer, std::uint32_t bethVersion)
+    {
+        // Layer semantics per the GECK wiki ("Collision layer") and niftools
+        // nif.xml enums. Values up to 15 mean the same in Oblivion and FO3/FNV;
+        // higher values diverge between OblivionLayer and Fallout3Layer.
+        switch (layer)
+        {
+            case 3: // OL/FOL_TRANSPARENT: "Actors can pass through this layer"
+            case 8: // OL/FOL_BIPED: actor ragdoll bodies, not world collision
+            case 11: // OL/FOL_WATER
+            case 12: // OL/FOL_TRIGGER
+            case 15: // OL/FOL_NONCOLLIDABLE: "Nothing collides with this"
+                return false;
+            default:
+                break;
+        }
+        if (bethVersion >= Nif::NIFFile::BethVersion::BETHVER_FO3)
+        {
+            switch (layer)
+            {
+                case 19: // FOL_DEBRIS_SMALL
+                case 20: // FOL_DEBRIS_LARGE
+                case 25: // FOL_SHELLCASING
+                case 26: // FOL_TRANSPARENT_SMALL: same as TRANSPARENT for actors
+                case 28: // FOL_TRANSPARENT_SMALL_ANIM
+                case 29: // FOL_DEADBIP
+                    return false;
+                default:
+                    break;
+            }
+        }
+        return true;
+    }
+
     std::unique_ptr<btCollisionShape> makeBhkShape(const Nif::bhkShape* shape)
     {
         if (shape == nullptr)

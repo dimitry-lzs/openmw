@@ -73,6 +73,11 @@ namespace NifBullet
         std::unique_ptr<btCompoundShape, Resource::DeleteCollisionShape> mAvoidCompoundShape;
 
         osg::ref_ptr<Resource::BulletShape> mShape;
+
+        std::uint32_t mBethVersion{ 0 };
+        // Set when a bhk body was deliberately dropped because its Havok layer
+        // does not collide with actors; suppresses the autogen fallback.
+        bool mSkippedAuthoredCollision{ false };
     };
 
 }

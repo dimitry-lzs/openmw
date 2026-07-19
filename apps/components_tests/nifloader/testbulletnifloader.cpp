@@ -2293,4 +2293,85 @@ namespace
         const osg::ref_ptr<Resource::BulletShapeInstance> instance = Resource::makeInstance(result);
         EXPECT_EQ(*instance, *result);
     }
+
+    TEST_F(TestBulletNifLoader, noncollidable_layer_body_should_produce_no_collision_and_no_autogen)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkBoxShape.mExtents = osg::Vec3f(1, 1, 1);
+        mBhkRigidBody.mHavokFilter.mLayer = 15; // FOL_NONCOLLIDABLE: "Nothing collides with this"
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkBoxShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        mNiTriShape.mParents.push_back(&mNiNode);
+        mNiNode.mChildren = Nif::NiAVObjectList{ Nif::NiAVObjectPtr(&mNiTriShape) };
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+        file.mBethVersion = Nif::NIFFile::BethVersion::BETHVER_FO3;
+
+        const auto result = mLoader.load(file);
+
+        EXPECT_EQ(result->mCollisionShape, nullptr);
+    }
+
+    TEST_F(TestBulletNifLoader, transparent_layer_body_should_produce_no_collision_and_no_autogen)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkBoxShape.mExtents = osg::Vec3f(1, 1, 1);
+        mBhkRigidBody.mHavokFilter.mLayer = 3; // FOL_TRANSPARENT: "Actors can pass through this layer"
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkBoxShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        mNiTriShape.mParents.push_back(&mNiNode);
+        mNiNode.mChildren = Nif::NiAVObjectList{ Nif::NiAVObjectPtr(&mNiTriShape) };
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+        file.mBethVersion = Nif::NIFFile::BethVersion::BETHVER_FO3;
+
+        const auto result = mLoader.load(file);
+
+        EXPECT_EQ(result->mCollisionShape, nullptr);
+    }
+
+    TEST_F(TestBulletNifLoader, fo3_only_noncollidable_layers_should_still_collide_for_oblivion)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkBoxShape.mExtents = osg::Vec3f(1, 1, 1);
+        mBhkRigidBody.mHavokFilter.mLayer = 19; // FO3: FOL_DEBRIS_SMALL, but Oblivion: OL_STAIRS (solid)
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkBoxShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+        file.mBethVersion = 11; // Oblivion
+
+        const auto result = mLoader.load(file);
+
+        std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
+        compound->addChildShape(btTransform::getIdentity(), new btBoxShape(btVector3(7, 7, 7)));
+
+        Resource::BulletShape expected;
+        expected.mCollisionShape.reset(compound.release());
+
+        EXPECT_EQ(*result, expected);
+    }
 }
