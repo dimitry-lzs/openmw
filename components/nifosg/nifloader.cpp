@@ -1534,16 +1534,18 @@ namespace NifOsg
                 hasPartitions = partitions != nullptr;
                 if (hasPartitions)
                 {
-                    // FO3 meshes bundle dismemberment gore caps as extra partitions (body part
-                    // types >= 100) that should only appear when the limb is severed.
+                    // FO3 meshes bundle dismemberment gore caps as extra partitions (section caps
+                    // 101-113, torso caps 201-213) that should only appear when the limb is
+                    // severed. Types >= 1000 are torso sections: regular visible geometry that
+                    // merely marks which piece detaches, so they must stay.
                     const Nif::BSDismemberSkinInstance* dismember = nullptr;
                     if (mBethVersion <= Nif::NIFFile::BethVersion::BETHVER_FO3
                         && skin->mRecordType == Nif::RC_BSDismemberSkinInstance)
                         dismember = static_cast<const Nif::BSDismemberSkinInstance*>(skin);
                     for (std::size_t i = 0; i < partitions->mPartitions.size(); ++i)
                     {
-                        if (dismember != nullptr && i < dismember->mParts.size()
-                            && dismember->mParts[i].mType >= 100)
+                        if (dismember != nullptr && i < dismember->mParts.size() && dismember->mParts[i].mType >= 100
+                            && dismember->mParts[i].mType < 1000)
                             continue;
                         const Nif::NiSkinPartition::Partition& partition = partitions->mPartitions[i];
                         const std::vector<unsigned short>& trueTriangles = partition.mTrueTriangles;
