@@ -26,6 +26,7 @@ namespace Nif
     struct NiNode;
     struct NiGeometry;
     struct Parent;
+    struct bhkCollisionObject;
 }
 
 namespace NifBullet
@@ -56,6 +57,7 @@ namespace NifBullet
             bool mHasTriMarkers{ false };
             bool mAnimated{ false };
             bool mGenerateCollision{ false };
+            bool mUseHavokData{ false };
             bool mAvoid{ false };
             const Nif::NiNode* mCollisionNode{ nullptr };
         };
@@ -64,10 +66,18 @@ namespace NifBullet
         void handleNode(const Nif::NiAVObject& node, const Nif::Parent* parent, HandleNodeArgs args);
         void handleGeometry(const Nif::NiGeometry& nifNode, const Nif::Parent* parent, HandleNodeArgs args);
 
+        void handleBhkCollisionObject(const Nif::NiAVObject& node, const Nif::bhkCollisionObject& collision,
+            const Nif::Parent* parent, const HandleNodeArgs& args);
+
         std::unique_ptr<btCompoundShape, Resource::DeleteCollisionShape> mCompoundShape;
         std::unique_ptr<btCompoundShape, Resource::DeleteCollisionShape> mAvoidCompoundShape;
 
         osg::ref_ptr<Resource::BulletShape> mShape;
+
+        std::uint32_t mBethVersion{ 0 };
+        // Set when a bhk body was deliberately dropped because its Havok layer
+        // does not collide with actors; suppresses the autogen fallback.
+        bool mSkippedAuthoredCollision{ false };
     };
 
 }

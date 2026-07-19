@@ -8,6 +8,9 @@ file(GLOB UNITTEST_SRC_FILES
     esm/testrefid.cpp
     esm/variant.cpp
 
+    facegen/testegmfile.cpp
+    facegen/testegtfile.cpp
+
     lua/testasync.cpp
     lua/testconfiguration.cpp
     lua/testinputactions.cpp
@@ -28,6 +31,7 @@ file(GLOB UNITTEST_SRC_FILES
     misc/teststringops.cpp
 
     nifloader/testbulletnifloader.cpp
+    nifloader/testbhkscratch.cpp
 
     detournavigator/navigator.cpp
     detournavigator/settingsutils.cpp

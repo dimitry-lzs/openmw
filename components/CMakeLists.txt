@@ -129,7 +129,7 @@ add_component_dir (vfs
 
 add_component_dir (resource
     scenemanager keyframemanager imagemanager animblendrulesmanager bulletshapemanager bulletshape niffilemanager objectcache multiobjectcache resourcesystem
-    resourcemanager stats animation foreachbulletobject errormarker selectionmarker cachestats bgsmfilemanager
+    resourcemanager stats animation foreachbulletobject errormarker selectionmarker cachestats bgsmfilemanager facegenfilemanager
     )
 
 add_component_dir (shader
@@ -153,7 +153,7 @@ add_component_dir (nifosg
     )
 
 add_component_dir (nifbullet
-    bulletnifloader
+    bulletnifloader bhkshape
     )
 
 add_component_dir (toutf8
@@ -195,6 +195,11 @@ add_component_dir (esm3
 add_component_dir (esmterrain
     gridsampling
     storage
+    )
+
+add_component_dir (facegen
+    egmfile
+    egtfile
     )
 
 add_component_dir (esm4

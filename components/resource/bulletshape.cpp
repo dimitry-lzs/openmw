@@ -4,9 +4,14 @@
 #include <string>
 
 #include <BulletCollision/CollisionShapes/btBoxShape.h>
+#include <BulletCollision/CollisionShapes/btCapsuleShape.h>
 #include <BulletCollision/CollisionShapes/btCompoundShape.h>
+#include <BulletCollision/CollisionShapes/btConvexHullShape.h>
+#include <BulletCollision/CollisionShapes/btCylinderShape.h>
 #include <BulletCollision/CollisionShapes/btHeightfieldTerrainShape.h>
+#include <BulletCollision/CollisionShapes/btMultiSphereShape.h>
 #include <BulletCollision/CollisionShapes/btScaledBvhTriangleMeshShape.h>
+#include <BulletCollision/CollisionShapes/btSphereShape.h>
 
 namespace Resource
 {
@@ -55,6 +60,43 @@ namespace Resource
             if (shape->getShapeType() == TERRAIN_SHAPE_PROXYTYPE)
                 return CollisionShapePtr(
                     new btHeightfieldTerrainShape(static_cast<const btHeightfieldTerrainShape&>(*shape)));
+
+            if (shape->getShapeType() == SPHERE_SHAPE_PROXYTYPE)
+                return CollisionShapePtr(new btSphereShape(static_cast<const btSphereShape&>(*shape)));
+
+            if (shape->getShapeType() == MULTI_SPHERE_SHAPE_PROXYTYPE)
+                return CollisionShapePtr(new btMultiSphereShape(static_cast<const btMultiSphereShape&>(*shape)));
+
+            if (shape->getShapeType() == CONVEX_HULL_SHAPE_PROXYTYPE)
+                return CollisionShapePtr(new btConvexHullShape(static_cast<const btConvexHullShape&>(*shape)));
+
+            if (shape->getShapeType() == CAPSULE_SHAPE_PROXYTYPE)
+            {
+                const btCapsuleShape& capsule = static_cast<const btCapsuleShape&>(*shape);
+                switch (capsule.getUpAxis())
+                {
+                    case 0:
+                        return CollisionShapePtr(new btCapsuleShapeX(static_cast<const btCapsuleShapeX&>(capsule)));
+                    case 1:
+                        return CollisionShapePtr(new btCapsuleShape(capsule));
+                    case 2:
+                        return CollisionShapePtr(new btCapsuleShapeZ(static_cast<const btCapsuleShapeZ&>(capsule)));
+                }
+            }
+
+            if (shape->getShapeType() == CYLINDER_SHAPE_PROXYTYPE)
+            {
+                const btCylinderShape& cylinder = static_cast<const btCylinderShape&>(*shape);
+                switch (cylinder.getUpAxis())
+                {
+                    case 0:
+                        return CollisionShapePtr(new btCylinderShapeX(static_cast<const btCylinderShapeX&>(cylinder)));
+                    case 1:
+                        return CollisionShapePtr(new btCylinderShape(cylinder));
+                    case 2:
+                        return CollisionShapePtr(new btCylinderShapeZ(static_cast<const btCylinderShapeZ&>(cylinder)));
+                }
+            }
 
             throw std::logic_error(std::string("Unhandled Bullet shape duplication: ") + shape->getName());
         }

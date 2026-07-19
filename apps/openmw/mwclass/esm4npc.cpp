@@ -180,7 +180,8 @@ namespace MWClass
         const ESM4NpcCustomData& data = getCustomData(ptr);
         if (data.mTraits == nullptr)
             return {};
-        if (data.mTraits->mIsTES4)
+        // FNV keeps the skeleton model on the NPC record; race models are empty.
+        if (data.mTraits->mIsTES4 || data.mTraits->mIsFONV)
             return data.mTraits->mModel.getNormalized();
         return data.mIsFemale ? data.mRace->mModelFemale.getNormalized() : data.mRace->mModelMale.getNormalized();
     }

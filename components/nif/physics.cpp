@@ -13,6 +13,15 @@ namespace Nif
         {
             stream.readVectorOfRecords<uint32_t>(value);
         }
+
+        // Havok quaternions (hkQuaternion) are stored in x,y,z,w order,
+        // unlike NiQuaternions which are stored in w,x,y,z order.
+        void readHkQuaternion(NIFStream& nif, osg::Quat& quat)
+        {
+            std::array<float, 4> data;
+            nif.readArray(data);
+            quat.set(data[0], data[1], data[2], data[3]);
+        }
     }
 
     /// Non-record data types
@@ -88,7 +97,7 @@ namespace Nif
     void bhkQsTransform::read(NIFStream* nif)
     {
         nif->read(mTranslation);
-        nif->read(mRotation);
+        readHkQuaternion(*nif, mRotation);
     }
 
     void bhkCMSBigTri::read(NIFStream* nif)
@@ -129,7 +138,7 @@ namespace Nif
         if (nif->getBethVersion() < 83)
             nif->skip(4); // Unused
         nif->read(mTranslation);
-        nif->read(mRotation);
+        readHkQuaternion(*nif, mRotation);
         nif->read(mLinearVelocity);
         nif->read(mAngularVelocity);
         // A bit hacky, but this is the only instance where a 3x3 matrix has padding.
@@ -974,7 +983,7 @@ namespace Nif
     void bhkPoseArray::BoneTransform::read(NIFStream* nif)
     {
         nif->read(mTranslation);
-        nif->read(mRotation);
+        readHkQuaternion(*nif, mRotation);
         nif->read(mScale);
     }
 
