@@ -197,6 +197,11 @@ add_component_dir (esmterrain
     storage
     )
 
+add_component_dir (facegen
+    egmfile
+    egtfile
+    )
+
 add_component_dir (esm4
     actor
     cellgrid

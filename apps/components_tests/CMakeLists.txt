@@ -8,6 +8,9 @@ file(GLOB UNITTEST_SRC_FILES
     esm/testrefid.cpp
     esm/variant.cpp
 
+    facegen/testegmfile.cpp
+    facegen/testegtfile.cpp
+
     lua/testasync.cpp
     lua/testconfiguration.cpp
     lua/testinputactions.cpp
