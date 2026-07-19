@@ -193,7 +193,7 @@ namespace ESM4
         std::vector<ESM::FormId> mHeadParts; // FO3/FONV/TES5
 
         float mHairLength;
-        HairColour mHairColour; // TES4/FO3/FONV
+        HairColour mHairColour = {}; // TES4/FO3/FONV
         ESM::FormId mHairColourId; // TES5
         ESM::FormId mBeardColourId; // FO4
 

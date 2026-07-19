@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include <osg/Material>
+
 #include <components/esm4/loadarma.hpp>
 #include <components/esm4/loadarmo.hpp>
 #include <components/esm4/loadclot.hpp>
@@ -178,6 +180,15 @@ namespace MWRender
                     hairNode->accept(findHat);
                     if (findHat.mFoundNode != nullptr)
                         findHat.mFoundNode->setNodeMask(0);
+
+                    // Hair meshes are grayscale and meant to be tinted with the NPC's hair colour.
+                    const osg::Vec4f colour(traits.mHairColour.red / 255.f, traits.mHairColour.green / 255.f,
+                        traits.mHairColour.blue / 255.f, 1.f);
+                    osg::ref_ptr<osg::Material> material = new osg::Material;
+                    material->setDiffuse(osg::Material::FRONT_AND_BACK, colour);
+                    material->setAmbient(osg::Material::FRONT_AND_BACK, colour);
+                    hairNode->getOrCreateStateSet()->setAttributeAndModes(
+                        material, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
                 }
             }
             else
