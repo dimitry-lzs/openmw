@@ -9,6 +9,8 @@
 
 #include <BulletCollision/CollisionShapes/btBoxShape.h>
 #include <BulletCollision/CollisionShapes/btCompoundShape.h>
+#include <BulletCollision/CollisionShapes/btMultiSphereShape.h>
+#include <BulletCollision/CollisionShapes/btSphereShape.h>
 #include <BulletCollision/CollisionShapes/btTriangleMesh.h>
 
 #include <gmock/gmock.h>
@@ -127,6 +129,19 @@ static std::ostream& operator<<(std::ostream& stream, const btBoxShape& value)
     return stream << "btBoxShape {" << value.getLocalScaling() << ", " << value.getHalfExtentsWithoutMargin() << "}";
 }
 
+static std::ostream& operator<<(std::ostream& stream, const btSphereShape& value)
+{
+    return stream << "btSphereShape {" << value.getLocalScaling() << ", " << value.getRadius() << "}";
+}
+
+static std::ostream& operator<<(std::ostream& stream, const btMultiSphereShape& value)
+{
+    stream << "btMultiSphereShape {" << value.getLocalScaling() << ", {";
+    for (int i = 0; i < value.getSphereCount(); ++i)
+        stream << "{" << value.getSpherePosition(i) << ", " << value.getSphereRadius(i) << "}, ";
+    return stream << "}}";
+}
+
 namespace Resource
 {
 
@@ -172,6 +187,10 @@ static std::ostream& operator<<(std::ostream& stream, const btCollisionShape& va
             return stream << static_cast<const btCompoundShape&>(value);
         case BOX_SHAPE_PROXYTYPE:
             return stream << static_cast<const btBoxShape&>(value);
+        case SPHERE_SHAPE_PROXYTYPE:
+            return stream << static_cast<const btSphereShape&>(value);
+        case MULTI_SPHERE_SHAPE_PROXYTYPE:
+            return stream << static_cast<const btMultiSphereShape&>(value);
         case TRIANGLE_MESH_SHAPE_PROXYTYPE:
             if (const auto casted = dynamic_cast<const Resource::TriangleMeshShape*>(&value))
                 return stream << *casted;
@@ -253,6 +272,22 @@ static bool operator==(const btBoxShape& lhs, const btBoxShape& rhs)
         && lhs.getHalfExtentsWithoutMargin() == rhs.getHalfExtentsWithoutMargin();
 }
 
+static bool operator==(const btSphereShape& lhs, const btSphereShape& rhs)
+{
+    return isNear(lhs.getLocalScaling(), rhs.getLocalScaling()) && isNear(lhs.getRadius(), rhs.getRadius());
+}
+
+static bool operator==(const btMultiSphereShape& lhs, const btMultiSphereShape& rhs)
+{
+    if (lhs.getSphereCount() != rhs.getSphereCount() || !isNear(lhs.getLocalScaling(), rhs.getLocalScaling()))
+        return false;
+    for (int i = 0; i < lhs.getSphereCount(); ++i)
+        if (!isNear(lhs.getSpherePosition(i), rhs.getSpherePosition(i))
+            || !isNear(lhs.getSphereRadius(i), rhs.getSphereRadius(i)))
+            return false;
+    return true;
+}
+
 static bool operator==(const btBvhTriangleMeshShape& lhs, const btBvhTriangleMeshShape& rhs)
 {
     return isNear(lhs.getLocalScaling(), rhs.getLocalScaling())
@@ -276,6 +311,10 @@ static bool operator==(const btCollisionShape& lhs, const btCollisionShape& rhs)
             return static_cast<const btCompoundShape&>(lhs) == static_cast<const btCompoundShape&>(rhs);
         case BOX_SHAPE_PROXYTYPE:
             return static_cast<const btBoxShape&>(lhs) == static_cast<const btBoxShape&>(rhs);
+        case SPHERE_SHAPE_PROXYTYPE:
+            return static_cast<const btSphereShape&>(lhs) == static_cast<const btSphereShape&>(rhs);
+        case MULTI_SPHERE_SHAPE_PROXYTYPE:
+            return static_cast<const btMultiSphereShape&>(lhs) == static_cast<const btMultiSphereShape&>(rhs);
         case TRIANGLE_MESH_SHAPE_PROXYTYPE:
             if (const auto lhsCasted = dynamic_cast<const Resource::TriangleMeshShape*>(&lhs))
                 if (const auto rhsCasted = dynamic_cast<const Resource::TriangleMeshShape*>(&rhs))
@@ -330,6 +369,8 @@ namespace
         Nif::bhkRigidBody mBhkRigidBody;
         Nif::bhkCompressedMeshShape mBhkCompressedMeshShape;
         Nif::bhkBoxShape mBhkBoxShape;
+        Nif::bhkSphereShape mBhkSphereShape;
+        Nif::bhkMultiSphereShape mBhkMultiSphereShape;
         btTransform mTransform{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(1, 2, 3) };
         btTransform mTransformScale2{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(2, 4, 6) };
         btTransform mTransformScale3{ btMatrix3x3(btQuaternion(btVector3(1, 0, 0), 0.5f)), btVector3(3, 6, 9) };
@@ -353,6 +394,8 @@ namespace
             init(mBhkCollisionObject);
             init(mBhkRigidBody);
             init(mBhkBoxShape);
+            init(mBhkSphereShape);
+            init(mBhkMultiSphereShape);
             mBhkCompressedMeshShape.mRecordType = Nif::RC_bhkCompressedMeshShape;
 
             mNiTriShapeData.mRecordType = Nif::RC_NiTriShapeData;
@@ -1756,6 +1799,64 @@ namespace
         std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
         compound->addChildShape(
             btTransform(btQuaternion::getIdentity(), btVector3(11, 21, 31)), new btBoxShape(btVector3(7, 7, 7)));
+
+        Resource::BulletShape expected;
+        expected.mCollisionShape.reset(compound.release());
+
+        EXPECT_EQ(*result, expected);
+    }
+
+    TEST_F(TestBulletNifLoader, bhk_sphere_shape_should_produce_bt_sphere_shape)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkSphereShape.mRadius = 0.5f;
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkSphereShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
+        compound->addChildShape(btTransform::getIdentity(), new btSphereShape(3.5f));
+
+        Resource::BulletShape expected;
+        expected.mCollisionShape.reset(compound.release());
+
+        EXPECT_EQ(*result, expected);
+    }
+
+    TEST_F(TestBulletNifLoader, bhk_multi_sphere_shape_should_produce_bt_multi_sphere_shape)
+    {
+        mNiIntegerExtraData.mData = 2;
+        mNiIntegerExtraData.mRecordType = Nif::RC_BSXFlags;
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mNiIntegerExtraData));
+
+        mBhkMultiSphereShape.mSpheres = { osg::BoundingSpheref(osg::Vec3f(0, 0, 0), 1.f),
+            osg::BoundingSpheref(osg::Vec3f(0, 0, 2), 0.5f) };
+        mBhkRigidBody.mShape = Nif::bhkShapePtr(&mBhkMultiSphereShape);
+        mBhkCollisionObject.mBody = Nif::bhkWorldObjectPtr(&mBhkRigidBody);
+        mNiNode.mCollision = Nif::NiCollisionObjectPtr(&mBhkCollisionObject);
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        const std::vector<btVector3> positions{ btVector3(0, 0, 0), btVector3(0, 0, 14) };
+        const std::vector<btScalar> radii{ 7.f, 3.5f };
+        std::unique_ptr<btCompoundShape> compound(new btCompoundShape);
+        compound->addChildShape(
+            btTransform::getIdentity(), new btMultiSphereShape(positions.data(), radii.data(), 2));
 
         Resource::BulletShape expected;
         expected.mCollisionShape.reset(compound.release());

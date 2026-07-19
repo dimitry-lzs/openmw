@@ -100,6 +100,21 @@ namespace Nif::Testing
         value.mRadius = 0;
         value.mExtents = osg::Vec3f();
     }
+
+    inline void init(bhkSphereShape& value)
+    {
+        value.mRecordType = RC_bhkSphereShape;
+        value.mHavokMaterial = HavokMaterial{};
+        value.mRadius = 0;
+    }
+
+    inline void init(bhkMultiSphereShape& value)
+    {
+        value.mRecordType = RC_bhkMultiSphereShape;
+        value.mHavokMaterial = HavokMaterial{};
+        value.mShapeProperty = bhkWorldObjCInfoProperty{};
+        value.mSpheres.clear();
+    }
 }
 
 #endif

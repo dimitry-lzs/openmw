@@ -39,6 +39,30 @@ namespace NifBullet
                 const auto& box = static_cast<const Nif::bhkBoxShape&>(*shape);
                 return std::make_unique<btBoxShape>(Misc::Convert::toBullet(box.mExtents) * sHavokScale);
             }
+            case Nif::RC_bhkSphereShape:
+            {
+                const auto& sphere = static_cast<const Nif::bhkSphereShape&>(*shape);
+                if (sphere.mRadius <= 0)
+                    return nullptr;
+                return std::make_unique<btSphereShape>(sphere.mRadius * sHavokScale);
+            }
+            case Nif::RC_bhkMultiSphereShape:
+            {
+                const auto& multiSphere = static_cast<const Nif::bhkMultiSphereShape&>(*shape);
+                if (multiSphere.mSpheres.empty())
+                    return nullptr;
+                std::vector<btVector3> positions;
+                std::vector<btScalar> radii;
+                positions.reserve(multiSphere.mSpheres.size());
+                radii.reserve(multiSphere.mSpheres.size());
+                for (const osg::BoundingSpheref& sphere : multiSphere.mSpheres)
+                {
+                    positions.push_back(Misc::Convert::toBullet(sphere.center()) * sHavokScale);
+                    radii.push_back(sphere.radius() * sHavokScale);
+                }
+                return std::make_unique<btMultiSphereShape>(
+                    positions.data(), radii.data(), static_cast<int>(radii.size()));
+            }
             default:
                 return nullptr;
         }
