@@ -4,6 +4,7 @@
 
 #include "animblendrulesmanager.hpp"
 #include "bgsmfilemanager.hpp"
+#include "facegenfilemanager.hpp"
 #include "imagemanager.hpp"
 #include "keyframemanager.hpp"
 #include "niffilemanager.hpp"
@@ -23,8 +24,10 @@ namespace Resource
             vfs, mImageManager.get(), mNifFileManager.get(), mBgsmFileManager.get(), expiryDelay);
         mKeyframeManager = std::make_unique<KeyframeManager>(vfs, mSceneManager.get(), expiryDelay, encoder);
         mAnimBlendRulesManager = std::make_unique<AnimBlendRulesManager>(vfs, expiryDelay);
+        mFaceGenFileManager = std::make_unique<FaceGenFileManager>(vfs, expiryDelay);
 
         addResourceManager(mNifFileManager.get());
+        addResourceManager(mFaceGenFileManager.get());
         addResourceManager(mBgsmFileManager.get());
         addResourceManager(mKeyframeManager.get());
         // note, scene references images so add images afterwards for correct implementation of updateCache()
@@ -68,6 +71,11 @@ namespace Resource
     AnimBlendRulesManager* ResourceSystem::getAnimBlendRulesManager()
     {
         return mAnimBlendRulesManager.get();
+    }
+
+    FaceGenFileManager* ResourceSystem::getFaceGenFileManager()
+    {
+        return mFaceGenFileManager.get();
     }
 
     void ResourceSystem::setExpiryDelay(double expiryDelay)

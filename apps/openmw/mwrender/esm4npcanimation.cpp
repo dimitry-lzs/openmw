@@ -2,21 +2,31 @@
 
 #include <algorithm>
 
-#include <osg/Material>
+#include <osg/Texture2D>
+#include <osg/TriangleIndexFunctor>
+
+#include <components/debug/debuglog.hpp>
 
 #include <components/esm4/loadarma.hpp>
 #include <components/esm4/loadarmo.hpp>
 #include <components/esm4/loadclot.hpp>
+#include <components/esm4/loadeyes.hpp>
 #include <components/esm4/loadhair.hpp>
 #include <components/esm4/loadhdpt.hpp>
 #include <components/esm4/loadnpc.hpp>
 #include <components/esm4/loadrace.hpp>
 
+#include <components/facegen/egmfile.hpp>
+#include <components/facegen/egtfile.hpp>
 #include <components/misc/resourcehelpers.hpp>
+#include <components/resource/facegenfilemanager.hpp>
+#include <components/resource/imagemanager.hpp>
 #include <components/resource/resourcesystem.hpp>
 #include <components/resource/scenemanager.hpp>
 #include <components/sceneutil/attach.hpp>
+#include <components/sceneutil/riggeometry.hpp>
 #include <components/sceneutil/visitor.hpp>
+#include <components/vfs/manager.hpp>
 
 #include "../mwbase/environment.hpp"
 #include "../mwclass/esm4npc.hpp"
@@ -49,6 +59,385 @@ namespace MWRender
             // In case of FO3 the function shouldn't crash the game and will
             // only lead to the NPC not being rendered.
             updatePartsTES5(*traits);
+        }
+    }
+
+    namespace
+    {
+        struct AccumulateFaceNormals
+        {
+            const osg::Vec3Array* mVerts = nullptr;
+            osg::Vec3Array* mNormals = nullptr;
+
+            void operator()(unsigned int a, unsigned int b, unsigned int c)
+            {
+                if (a == b || b == c || a == c)
+                    return;
+                // Cross product length is twice the triangle area, giving area weighting.
+                const osg::Vec3f normal = ((*mVerts)[b] - (*mVerts)[a]) ^ ((*mVerts)[c] - (*mVerts)[a]);
+                (*mNormals)[a] += normal;
+                (*mNormals)[b] += normal;
+                (*mNormals)[c] += normal;
+            }
+        };
+
+        // FaceGen morphs displace vertices, so lighting needs refreshed normals; the
+        // FO3/FNV head meshes have no UV seam splits, making per-vertex recomputation
+        // artifact-free. Falls back to the source normal for degenerate vertices.
+        void recomputeNormals(osg::Geometry& geometry, const osg::Vec3Array& verts, const osg::Vec3Array& sourceNormals,
+            osg::Vec3Array& normals)
+        {
+            osg::TriangleIndexFunctor<AccumulateFaceNormals> functor;
+            functor.mVerts = &verts;
+            functor.mNormals = &normals;
+            geometry.accept(functor);
+            for (std::size_t i = 0; i < normals.size(); ++i)
+            {
+                if (normals[i].normalize() == 0.f)
+                    normals[i] = sourceNormals[i];
+            }
+        }
+
+        // Base for visitors that swap shared template drawables for per-instance
+        // clones. Plain (non-rig) drawables are shared with the cached template, so
+        // they can't be modified, only replaced — and only under the parent on the
+        // visitor's own traversal path; other parents belong to the template.
+        class ReplaceDrawablesVisitor : public osg::NodeVisitor
+        {
+        public:
+            ReplaceDrawablesVisitor()
+                : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
+            {
+            }
+
+            // Drawables can't be replaced mid-traversal; call after accept().
+            void finish()
+            {
+                for (const auto& [parent, oldGeometry, newGeometry] : mReplacements)
+                    parent->replaceChild(oldGeometry, newGeometry);
+                mReplacements.clear();
+            }
+
+        protected:
+            void recordReplacement(osg::Geometry* oldGeometry, osg::ref_ptr<osg::Geometry> newGeometry)
+            {
+                if (osg::Group* parent
+                    = getNodePath().size() >= 2 ? (*(getNodePath().rbegin() + 1))->asGroup() : nullptr)
+                    mReplacements.emplace_back(parent, oldGeometry, std::move(newGeometry));
+            }
+
+        private:
+            std::vector<std::tuple<osg::Group*, osg::ref_ptr<osg::Geometry>, osg::ref_ptr<osg::Geometry>>>
+                mReplacements;
+        };
+
+        // Replaces geometry vertex data with FaceGen-morphed copies. Template
+        // drawables are shared between instances, so this always swaps in a fresh
+        // copy owned by the current instance, like SceneUtil::RigGeometry does:
+        // shallow-copy the geometry and give replaced arrays their own buffer
+        // object (the template outlives the instance, keeping shared arrays valid).
+        class ApplyFaceGenMorphsVisitor : public ReplaceDrawablesVisitor
+        {
+        public:
+            ApplyFaceGenMorphsVisitor(
+                const FaceGen::EgmFile& egm, std::span<const float> sym, std::span<const float> asym)
+                : mEgm(egm)
+                , mSym(sym)
+                , mAsym(asym)
+            {
+            }
+
+            void apply(osg::Drawable& drawable) override
+            {
+                if (auto* rig = dynamic_cast<SceneUtil::RigGeometry*>(&drawable))
+                {
+                    if (osg::ref_ptr<osg::Geometry> morphed = morph(rig->getSourceGeometry()))
+                        rig->setSourceGeometry(morphed);
+                }
+                else if (auto* geometry = dynamic_cast<osg::Geometry*>(&drawable))
+                {
+                    if (osg::ref_ptr<osg::Geometry> morphed = morph(geometry))
+                        recordReplacement(geometry, std::move(morphed));
+                }
+            }
+
+        private:
+            osg::ref_ptr<osg::Geometry> morph(osg::Geometry* source) const
+            {
+                if (source == nullptr)
+                    return nullptr;
+                const auto* verts = dynamic_cast<const osg::Vec3Array*>(source->getVertexArray());
+                if (verts == nullptr)
+                    return nullptr;
+                if (verts->size() > mEgm.getVertexCount())
+                {
+                    Log(Debug::Warning) << "FaceGen basis has " << mEgm.getVertexCount()
+                                        << " vertices but the mesh has " << verts->size() << "; not morphing";
+                    return nullptr;
+                }
+                osg::ref_ptr<osg::Geometry> morphed = new osg::Geometry(*source, osg::CopyOp::SHALLOW_COPY);
+                osg::ref_ptr<osg::VertexBufferObject> vbo = new osg::VertexBufferObject;
+                osg::ref_ptr<osg::Vec3Array> newVerts = new osg::Vec3Array(*verts, osg::CopyOp::DEEP_COPY_ALL);
+                newVerts->setVertexBufferObject(vbo);
+                mEgm.applyDeltas(*newVerts, mSym, mAsym);
+                morphed->setVertexArray(newVerts);
+                if (const auto* normals = dynamic_cast<const osg::Vec3Array*>(source->getNormalArray());
+                    normals != nullptr && normals->size() == newVerts->size())
+                {
+                    osg::ref_ptr<osg::Vec3Array> newNormals = new osg::Vec3Array(normals->size());
+                    recomputeNormals(*morphed, *newVerts, *normals, *newNormals);
+                    newNormals->setVertexBufferObject(vbo);
+                    morphed->setNormalArray(newNormals, osg::Array::BIND_PER_VERTEX);
+                }
+                morphed->dirtyBound();
+                return morphed;
+            }
+
+            const FaceGen::EgmFile& mEgm;
+            std::span<const float> mSym;
+            std::span<const float> mAsym;
+        };
+
+        bool hasNonZero(const std::vector<float>& values)
+        {
+            return std::any_of(values.begin(), values.end(), [](float v) { return v != 0.f; });
+        }
+
+        // Inserts a suffix before the extension: "a/b.dds" + "_n" -> "a/b_n.dds".
+        VFS::Path::Normalized textureVariant(const VFS::Path::Normalized& texture, std::string_view suffix)
+        {
+            std::string value{ texture.value() };
+            const std::size_t pos = value.rfind('.');
+            if (pos == std::string::npos)
+                return {};
+            value.insert(pos, suffix);
+            return VFS::Path::Normalized(value);
+        }
+
+        // FO3/FNV hair and eye meshes are shared between styles; the hair/eyes
+        // record's texture carries the style (for hair its alpha channel masks the
+        // visible regions out of the generic mesh). Swap the mesh's stock texture
+        // set for the record's on a per-instance stateset copy.
+        class ReplacePartTexturesVisitor : public ReplaceDrawablesVisitor
+        {
+        public:
+            ReplacePartTexturesVisitor(Resource::ResourceSystem& resourceSystem, VFS::Path::NormalizedView diffuse)
+                : mResourceSystem(resourceSystem)
+                , mDiffuse(diffuse)
+            {
+            }
+
+            // The texture stateset may sit on the shape's parent node rather than
+            // the drawable itself, so both are inspected. Attach() deep-copies
+            // nodes per instance, making node statesets safe to swap here.
+            void apply(osg::Node& node) override
+            {
+                if (osg::ref_ptr<osg::StateSet> replaced = replaceTextures(node.getStateSet()))
+                    node.setStateSet(replaced);
+                traverse(node);
+            }
+
+            void apply(osg::Drawable& drawable) override
+            {
+                osg::ref_ptr<osg::StateSet> replaced = replaceTextures(drawable.getStateSet());
+                if (replaced == nullptr)
+                    return;
+                // RigGeometry drawables are per-instance copies, but plain drawables
+                // are shared with the cached template: swap in a clone instead.
+                if (dynamic_cast<SceneUtil::RigGeometry*>(&drawable) != nullptr)
+                {
+                    drawable.setStateSet(replaced);
+                    return;
+                }
+                auto* geometry = dynamic_cast<osg::Geometry*>(&drawable);
+                if (geometry == nullptr)
+                    return;
+                osg::ref_ptr<osg::Geometry> clone = new osg::Geometry(*geometry, osg::CopyOp::SHALLOW_COPY);
+                clone->setStateSet(replaced);
+                recordReplacement(geometry, std::move(clone));
+            }
+
+        private:
+            osg::ref_ptr<osg::StateSet> replaceTextures(const osg::StateSet* stateset) const
+            {
+                if (stateset == nullptr)
+                    return nullptr;
+                osg::ref_ptr<osg::StateSet> newStateset;
+                const unsigned int units = static_cast<unsigned int>(stateset->getTextureAttributeList().size());
+                for (unsigned int unit = 0; unit < units; ++unit)
+                {
+                    const auto* texture = dynamic_cast<const osg::Texture2D*>(
+                        stateset->getTextureAttribute(unit, osg::StateAttribute::TEXTURE));
+                    if (texture == nullptr || texture->getImage() == nullptr)
+                        continue;
+                    const std::string& current = texture->getImage()->getFileName();
+                    VFS::Path::Normalized replacement = mDiffuse;
+                    for (std::string_view suffix : { "_n", "_hl" })
+                        if (current.find(std::string(suffix) + ".") != std::string::npos)
+                            replacement = textureVariant(mDiffuse, suffix);
+                    if (replacement.value().empty() || !mResourceSystem.getVFS()->exists(replacement))
+                        continue;
+                    osg::ref_ptr<osg::Texture2D> newTexture = new osg::Texture2D(*texture, osg::CopyOp::SHALLOW_COPY);
+                    newTexture->setImage(mResourceSystem.getImageManager()->getImage(replacement));
+                    if (newStateset == nullptr)
+                        newStateset = new osg::StateSet(*stateset, osg::CopyOp::SHALLOW_COPY);
+                    newStateset->setTextureAttributeAndModes(unit, newTexture, osg::StateAttribute::ON);
+                }
+                return newStateset;
+            }
+
+            Resource::ResourceSystem& mResourceSystem;
+            VFS::Path::Normalized mDiffuse;
+        };
+
+        // FO3/FNV hair meshes carry a vertex-colour array the shaders multiply into
+        // the diffuse (it bakes greenish shading), which is why a material override
+        // can't recolour them. Vanilla's hair shader ignores it and modulates the
+        // grayscale texture with the NPC's hair colour instead; emulate that by
+        // rebuilding a per-instance copy holding the hair colour flat.
+        class TintVertexColoursVisitor : public ReplaceDrawablesVisitor
+        {
+        public:
+            explicit TintVertexColoursVisitor(const osg::Vec3f& colour)
+                : mColour(colour)
+            {
+            }
+
+            void apply(osg::Drawable& drawable) override
+            {
+                if (auto* rig = dynamic_cast<SceneUtil::RigGeometry*>(&drawable))
+                {
+                    if (osg::ref_ptr<osg::Geometry> tinted = tint(rig->getSourceGeometry()))
+                        rig->setSourceGeometry(tinted);
+                }
+                else if (auto* geometry = dynamic_cast<osg::Geometry*>(&drawable))
+                {
+                    if (osg::ref_ptr<osg::Geometry> tinted = tint(geometry))
+                        recordReplacement(geometry, std::move(tinted));
+                }
+            }
+
+        private:
+            osg::ref_ptr<osg::Geometry> tint(osg::Geometry* source) const
+            {
+                if (source == nullptr)
+                    return nullptr;
+                const auto* colours = dynamic_cast<const osg::Vec4Array*>(source->getColorArray());
+                if (colours == nullptr)
+                    return nullptr;
+                osg::ref_ptr<osg::Geometry> tinted = new osg::Geometry(*source, osg::CopyOp::SHALLOW_COPY);
+                osg::ref_ptr<osg::Vec4Array> newColours = new osg::Vec4Array(*colours, osg::CopyOp::DEEP_COPY_ALL);
+                newColours->setVertexBufferObject(new osg::VertexBufferObject);
+                for (osg::Vec4f& colour : *newColours)
+                {
+                    colour.x() = mColour.x();
+                    colour.y() = mColour.y();
+                    colour.z() = mColour.z();
+                }
+                tinted->setColorArray(newColours, osg::Array::BIND_PER_VERTEX);
+                return tinted;
+            }
+
+            osg::Vec3f mColour;
+        };
+
+        // Bakes the FaceGen texture tint (FGTS) into a copy of the part's diffuse
+        // texture. Statesets sit on per-instance nodes or RigGeometry drawables,
+        // which can be updated in place; plain drawables are shared with the
+        // template and get swapped for a clone carrying the baked stateset.
+        class ApplyFaceGenTintVisitor : public ReplaceDrawablesVisitor
+        {
+        public:
+            ApplyFaceGenTintVisitor(const FaceGen::EgtFile& egt, std::span<const float> coefficients)
+                : mEgt(egt)
+                , mCoefficients(coefficients)
+            {
+            }
+
+            void apply(osg::Node& node) override
+            {
+                if (osg::ref_ptr<osg::StateSet> baked = bake(node.getStateSet()))
+                    node.setStateSet(baked);
+                traverse(node);
+            }
+
+            void apply(osg::Drawable& drawable) override
+            {
+                osg::ref_ptr<osg::StateSet> baked = bake(drawable.getStateSet());
+                if (baked == nullptr)
+                    return;
+                if (dynamic_cast<SceneUtil::RigGeometry*>(&drawable) != nullptr)
+                {
+                    drawable.setStateSet(baked);
+                    return;
+                }
+                auto* geometry = dynamic_cast<osg::Geometry*>(&drawable);
+                if (geometry == nullptr)
+                    return;
+                osg::ref_ptr<osg::Geometry> replaced = new osg::Geometry(*geometry, osg::CopyOp::SHALLOW_COPY);
+                replaced->setStateSet(baked);
+                recordReplacement(geometry, std::move(replaced));
+            }
+
+        private:
+            osg::ref_ptr<osg::StateSet> bake(const osg::StateSet* stateset) const
+            {
+                if (stateset == nullptr)
+                    return nullptr;
+                const auto* texture = dynamic_cast<const osg::Texture2D*>(
+                    stateset->getTextureAttribute(0, osg::StateAttribute::TEXTURE));
+                if (texture == nullptr || texture->getImage() == nullptr)
+                    return nullptr;
+                osg::ref_ptr<osg::Image> baked = mEgt.apply(*texture->getImage(), mCoefficients);
+                if (baked == nullptr)
+                {
+                    Log(Debug::Warning) << "Could not bake FaceGen tint for " << texture->getImage()->getFileName();
+                    return nullptr;
+                }
+                osg::ref_ptr<osg::Texture2D> newTexture = new osg::Texture2D(*texture, osg::CopyOp::SHALLOW_COPY);
+                newTexture->setImage(baked);
+                osg::ref_ptr<osg::StateSet> newStateset = new osg::StateSet(*stateset, osg::CopyOp::SHALLOW_COPY);
+                newStateset->setTextureAttributeAndModes(0, newTexture, osg::StateAttribute::ON);
+                return newStateset;
+            }
+
+            const FaceGen::EgtFile& mEgt;
+            std::span<const float> mCoefficients;
+        };
+    }
+
+    void ESM4NpcAnimation::applyFaceGenMorphs(osg::Node* partNode, std::string_view model, const ESM4::Npc& traits)
+    {
+        const VFS::Path::Normalized meshPath = Misc::ResourceHelpers::correctMeshPath(VFS::Path::Normalized(model));
+        Resource::FaceGenFileManager* manager = mResourceSystem->getFaceGenFileManager();
+
+        // With all shape coefficients zero the morph is an identity; skip the
+        // vertex copies and normal recomputation and keep the authored mesh.
+        if (hasNonZero(traits.mSymShapeModeCoefficients) || hasNonZero(traits.mAsymShapeModeCoefficients))
+        {
+            VFS::Path::Normalized egmPath = meshPath;
+            if (egmPath.changeExtension(VFS::Path::ExtensionView("egm")))
+            {
+                if (std::shared_ptr<const FaceGen::EgmFile> egm = manager->getEgm(egmPath))
+                {
+                    ApplyFaceGenMorphsVisitor visitor(
+                        *egm, traits.mSymShapeModeCoefficients, traits.mAsymShapeModeCoefficients);
+                    partNode->accept(visitor);
+                    visitor.finish();
+                }
+            }
+        }
+
+        if (!hasNonZero(traits.mSymTextureModeCoefficients))
+            return;
+        VFS::Path::Normalized egtPath = meshPath;
+        if (!egtPath.changeExtension(VFS::Path::ExtensionView("egt")))
+            return;
+        if (std::shared_ptr<const FaceGen::EgtFile> egt = manager->getEgt(egtPath))
+        {
+            ApplyFaceGenTintVisitor tintVisitor(*egt, traits.mSymTextureModeCoefficients);
+            partNode->accept(tintVisitor);
+            tintVisitor.finish();
         }
     }
 
@@ -158,18 +547,73 @@ namespace MWRender
         if (std::none_of(headParts->begin(), headParts->end(),
                 [](const ESM4::Race::BodyPart& part) { return !part.mesh.empty(); }))
             headParts = &race->mHeadParts;
+        const bool hasFaceGen = hasNonZero(traits.mSymShapeModeCoefficients)
+            || hasNonZero(traits.mAsymShapeModeCoefficients) || hasNonZero(traits.mSymTextureModeCoefficients);
+        const MWWorld::ESMStore* store = MWBase::Environment::get().getESMStore();
+
+        // Eye meshes are grayscale; vanilla binds the NPC's eye texture over them.
+        VFS::Path::Normalized eyeIcon;
+        if (!traits.mEyes.isZeroOrUnset())
+        {
+            if (const ESM4::Eyes* eyes = store->get<ESM4::Eyes>().search(traits.mEyes))
+            {
+                if (!eyes->mIcon.empty())
+                    eyeIcon = Misc::ResourceHelpers::correctTexturePath(
+                        VFS::Path::Normalized(eyes->mIcon), *mResourceSystem->getVFS());
+            }
+            else
+                Log(Debug::Error) << "Eyes not found: " << ESM::RefId(traits.mEyes);
+        }
+
         for (std::size_t i = 0; i < headParts->size(); ++i)
         {
             if (i == 0 && (coveredFlags & ESM4::Armor::FO3_Head) != 0)
                 continue;
-            insertPart((*headParts)[i].mesh, headNode);
+            osg::ref_ptr<osg::Node> partNode = insertPart((*headParts)[i].mesh, headNode);
+            if (partNode == nullptr)
+                continue;
+            if (hasFaceGen)
+                applyFaceGenMorphs(partNode, (*headParts)[i].mesh, traits);
+            // Slots 6 and 7 are the left and right eye.
+            if ((i == 6 || i == 7) && !eyeIcon.value().empty())
+            {
+                ReplacePartTexturesVisitor replaceTextures(*mResourceSystem, eyeIcon);
+                partNode->accept(replaceTextures);
+                replaceTextures.finish();
+            }
+        }
+
+        const osg::Vec3f hairColour(
+            traits.mHairColour.red / 255.f, traits.mHairColour.green / 255.f, traits.mHairColour.blue / 255.f);
+
+        // FNV NPCs carry personal head parts on top of the race's: facial hair and
+        // eyebrows, which attach to the head and tint with the hair colour.
+        if ((coveredFlags & ESM4::Armor::FO3_Head) == 0)
+        {
+            for (ESM::FormId partId : traits.mHeadParts)
+            {
+                if (partId.isZeroOrUnset())
+                    continue;
+                const ESM4::HeadPart* part = store->get<ESM4::HeadPart>().search(partId);
+                if (part == nullptr)
+                {
+                    Log(Debug::Error) << "Head part not found: " << ESM::RefId(partId);
+                    continue;
+                }
+                if (osg::ref_ptr<osg::Node> partNode = insertPart(part->mModel.getOriginal(), headNode))
+                {
+                    if (hasFaceGen)
+                        applyFaceGenMorphs(partNode, part->mModel.getOriginal(), traits);
+                    TintVertexColoursVisitor tint(hairColour);
+                    partNode->accept(tint);
+                    tint.finish();
+                }
+            }
         }
 
         // Hats occupy the hair slot in FO3/FNV, which is why equipping one removes hair.
-        if (!traits.mHair.isZeroOrUnset()
-            && (coveredFlags & (ESM4::Armor::FO3_Hair | ESM4::Armor::FO3_Hat)) == 0)
+        if (!traits.mHair.isZeroOrUnset() && (coveredFlags & (ESM4::Armor::FO3_Hair | ESM4::Armor::FO3_Hat)) == 0)
         {
-            const MWWorld::ESMStore* store = MWBase::Environment::get().getESMStore();
             if (const ESM4::Hair* hair = store->get<ESM4::Hair>().search(traits.mHair))
             {
                 // Hair meshes carry both a "NoHat" and a "Hat" variant; without headgear
@@ -181,14 +625,23 @@ namespace MWRender
                     if (findHat.mFoundNode != nullptr)
                         findHat.mFoundNode->setNodeMask(0);
 
+                    // Hair ships .egm files too, so it conforms to the morphed skull.
+                    if (hasFaceGen)
+                        applyFaceGenMorphs(hairNode, hair->mModel.getOriginal(), traits);
+
+                    if (!hair->mIcon.empty())
+                    {
+                        const VFS::Path::Normalized icon = Misc::ResourceHelpers::correctTexturePath(
+                            VFS::Path::Normalized(hair->mIcon), *mResourceSystem->getVFS());
+                        ReplacePartTexturesVisitor replaceTextures(*mResourceSystem, icon);
+                        hairNode->accept(replaceTextures);
+                        replaceTextures.finish();
+                    }
+
                     // Hair meshes are grayscale and meant to be tinted with the NPC's hair colour.
-                    const osg::Vec4f colour(traits.mHairColour.red / 255.f, traits.mHairColour.green / 255.f,
-                        traits.mHairColour.blue / 255.f, 1.f);
-                    osg::ref_ptr<osg::Material> material = new osg::Material;
-                    material->setDiffuse(osg::Material::FRONT_AND_BACK, colour);
-                    material->setAmbient(osg::Material::FRONT_AND_BACK, colour);
-                    hairNode->getOrCreateStateSet()->setAttributeAndModes(
-                        material, osg::StateAttribute::ON | osg::StateAttribute::OVERRIDE);
+                    TintVertexColoursVisitor tint(hairColour);
+                    hairNode->accept(tint);
+                    tint.finish();
                 }
             }
             else

@@ -18,6 +18,7 @@ namespace MWRender
 
     private:
         osg::ref_ptr<osg::Node> insertPart(std::string_view model, osg::Group* rigidParent = nullptr);
+        void applyFaceGenMorphs(osg::Node* partNode, std::string_view model, const ESM4::Npc& traits);
 
         // Works for FO3/FONV/TES5
         void insertHeadParts(const std::vector<ESM::FormId>& partIds, std::set<uint32_t>& usedHeadPartTypes);
