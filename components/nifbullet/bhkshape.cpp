@@ -34,6 +34,11 @@ namespace NifBullet
 
         switch (shape->mRecordType)
         {
+            case Nif::RC_bhkBoxShape:
+            {
+                const auto& box = static_cast<const Nif::bhkBoxShape&>(*shape);
+                return std::make_unique<btBoxShape>(Misc::Convert::toBullet(box.mExtents) * sHavokScale);
+            }
             default:
                 return nullptr;
         }

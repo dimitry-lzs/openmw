@@ -92,6 +92,14 @@ namespace Nif::Testing
         value.mConstraints.clear();
         value.mBodyFlags = 0;
     }
+
+    inline void init(bhkBoxShape& value)
+    {
+        value.mRecordType = RC_bhkBoxShape;
+        value.mHavokMaterial = HavokMaterial{};
+        value.mRadius = 0;
+        value.mExtents = osg::Vec3f();
+    }
 }
 
 #endif
