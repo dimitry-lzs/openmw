@@ -2350,7 +2350,7 @@ namespace NifOsg
             }
         }
 
-        void handleTextureSet(const Nif::BSShaderTextureSet* textureSet, bool wrapS, bool wrapT,
+        void handleTextureSet(const Nif::BSShaderTextureSet* textureSet, bool wrapS, bool wrapT, bool useGlow,
             const std::string& nodeName, osg::StateSet* stateset, std::vector<unsigned int>& boundTextures) const
         {
             const unsigned int uvSet = 0;
@@ -2370,6 +2370,10 @@ namespace NifOsg
                             wrapT, uvSet, stateset, boundTextures);
                         break;
                     case Nif::BSShaderTextureSet::TextureType::Glow:
+                        // For skin shaders this slot is a subsurface map and for hair shaders a tint
+                        // mask, neither of which should glow.
+                        if (!useGlow)
+                            continue;
                         attachExternalTexture("emissiveMap", VFS::Path::toNormalized(textureSet->mTextures[i]), wrapS,
                             wrapT, uvSet, stateset, boundTextures);
                         break;
@@ -2388,12 +2392,13 @@ namespace NifOsg
             switch (static_cast<Nif::BSShaderType>(type))
             {
                 case Nif::BSShaderType::ShaderType_Default:
+                // Subsurface scattering is not implemented, treat skin as diffuse+normal shading
+                case Nif::BSShaderType::ShaderType_Skin:
                     return "bs/default";
                 case Nif::BSShaderType::ShaderType_NoLighting:
                     return "bs/nolighting";
                 case Nif::BSShaderType::ShaderType_TallGrass:
                 case Nif::BSShaderType::ShaderType_Sky:
-                case Nif::BSShaderType::ShaderType_Skin:
                 case Nif::BSShaderType::ShaderType_Water:
                 case Nif::BSShaderType::ShaderType_Lighting30:
                 case Nif::BSShaderType::ShaderType_Tile:
@@ -2532,8 +2537,11 @@ namespace NifOsg
                     node->setUserValue("shaderPrefix", std::string(getBSShaderPrefix(texprop->mType)));
                     osg::StateSet* stateset = node->getOrCreateStateSet();
                     clearBoundTextures(stateset, boundTextures);
+                    const bool useGlow
+                        = static_cast<Nif::BSShaderType>(texprop->mType) != Nif::BSShaderType::ShaderType_Skin
+                        && !texprop->hair();
                     if (!texprop->mTextureSet.empty())
-                        handleTextureSet(texprop->mTextureSet.getPtr(), texprop->wrapS(), texprop->wrapT(),
+                        handleTextureSet(texprop->mTextureSet.getPtr(), texprop->wrapS(), texprop->wrapT(), useGlow,
                             node->getName(), stateset, boundTextures);
                     handleTextureControllers(texprop, composite, stateset, animflags);
                     if (texprop->refraction())
@@ -2576,7 +2584,7 @@ namespace NifOsg
                         break;
                     }
                     if (!texprop->mTextureSet.empty())
-                        handleTextureSet(texprop->mTextureSet.getPtr(), texprop->wrapS(), texprop->wrapT(),
+                        handleTextureSet(texprop->mTextureSet.getPtr(), texprop->wrapS(), texprop->wrapT(), true,
                             node->getName(), stateset, boundTextures);
                     handleTextureControllers(texprop, composite, stateset, animflags);
                     if (texprop->doubleSided())
