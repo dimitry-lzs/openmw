@@ -28,6 +28,7 @@ file(GLOB UNITTEST_SRC_FILES
     misc/teststringops.cpp
 
     nifloader/testbulletnifloader.cpp
+    nifloader/testbhkscratch.cpp
 
     detournavigator/navigator.cpp
     detournavigator/settingsutils.cpp
