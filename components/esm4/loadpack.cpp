@@ -47,16 +47,23 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
                 break;
             case ESM::fourCC("PKDT"):
             {
-                if (subHdr.dataSize != sizeof(PKDT) && subHdr.dataSize == 4)
+                if (subHdr.dataSize == sizeof(PKDT)) // TES4: flags u4, type i4
+                    reader.get(mData);
+                else if (subHdr.dataSize == 12) // FO3/FNV: flags u4, type u1, pad u1,
+                {                               // fallout behavior flags u2, type-specific flags u4
+                    reader.get(mData.flags);
+                    std::uint8_t type = 0;
+                    reader.get(type);
+                    mData.type = type;
+                    reader.skipSubRecordData(7);
+                }
+                else if (subHdr.dataSize == 4)
                 {
-                    // std::cout << "skip fallout" << mEditorId << std::endl; // FIXME
                     reader.get(mData.flags);
                     mData.type = 0; // FIXME
                 }
-                else if (subHdr.dataSize != sizeof(mData))
-                    reader.skipSubRecordData(); // FIXME: FO3
                 else
-                    reader.get(mData);
+                    reader.skipSubRecordData();
 
                 break;
             }
