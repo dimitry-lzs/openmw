@@ -116,14 +116,30 @@ namespace NifBullet
         // Gamebryo/Bethbryo meshes
         if (nif.getVersion() >= Nif::NIFStream::generateVersion(10, 0, 1, 0))
         {
-            // Handle BSXFlags
+            // Handle BSXFlags and BSBound
             const Nif::NiIntegerExtraData* bsxFlags = nullptr;
             for (const auto& e : node.getExtraList())
             {
-                if (!e.empty() && e->mRecordType == Nif::RC_BSXFlags)
-                {
+                if (e.empty())
+                    continue;
+                if (e->mRecordType == Nif::RC_BSXFlags)
                     bsxFlags = static_cast<const Nif::NiIntegerExtraData*>(e.getPtr());
-                    break;
+                else if (e->mRecordType == Nif::RC_BSBound)
+                {
+                    // Bethesda actor meshes carry their collision half-extents in a BSBound
+                    // record instead of a Morrowind-style "Bounding Box" node. Read it even
+                    // when the BSXFlags collision bit is unset: actor bounds are not gated
+                    // on scene collision (e.g. FNV skeleton.nif has no bhk shapes at all).
+                    auto bound = static_cast<const Nif::BSBound*>(e.getPtr());
+                    if (std::ranges::all_of(bound->mExtents._v, [](float extent) { return extent > 0.f; }))
+                    {
+                        mShape->mCollisionBox.mExtents = bound->mExtents;
+                        mShape->mCollisionBox.mCenter = bound->mCenter;
+                    }
+                    else
+                    {
+                        warn("Invalid BSBound extents in file " + mShape->mFileName.value());
+                    }
                 }
             }
 

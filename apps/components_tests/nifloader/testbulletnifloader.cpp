@@ -419,6 +419,7 @@ namespace
         Nif::NiStringExtraData mNiStringExtraData;
         Nif::NiStringExtraData mNiStringExtraData2;
         Nif::NiIntegerExtraData mNiIntegerExtraData;
+        Nif::BSBound mBSBound;
         Nif::NiTimeController mController;
         Nif::bhkCollisionObject mBhkCollisionObject;
         Nif::bhkRigidBody mBhkRigidBody;
@@ -455,6 +456,7 @@ namespace
             init(mNiSkinInstance);
             init(mNiStringExtraData);
             init(mNiStringExtraData2);
+            init(mBSBound);
             init(mController);
             init(mBhkCollisionObject);
             init(mBhkRigidBody);
@@ -1324,6 +1326,42 @@ namespace
         Resource::BulletShape expected;
 
         EXPECT_EQ(*result, expected);
+    }
+
+    TEST_F(TestBulletNifLoader, for_gamebryo_root_with_bsbound_should_fill_collision_box)
+    {
+        mBSBound.mRecordType = Nif::RC_BSBound;
+        mBSBound.mCenter = osg::Vec3f(0, 0, 66.22f);
+        mBSBound.mExtents = osg::Vec3f(23.098f, 17.645f, 66.22f);
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mBSBound));
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        EXPECT_EQ(result->mCollisionBox.mCenter, osg::Vec3f(0, 0, 66.22f));
+        EXPECT_EQ(result->mCollisionBox.mExtents, osg::Vec3f(23.098f, 17.645f, 66.22f));
+    }
+
+    TEST_F(TestBulletNifLoader, for_gamebryo_root_with_degenerate_bsbound_should_leave_collision_box_empty)
+    {
+        mBSBound.mRecordType = Nif::RC_BSBound;
+        mBSBound.mCenter = osg::Vec3f(0, 0, 66.22f);
+        mBSBound.mExtents = osg::Vec3f(23.098f, 0, 66.22f);
+        mNiNode.mExtraList.push_back(Nif::ExtraPtr(&mBSBound));
+
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&mNiNode);
+        file.mHash = mHash;
+        file.mVersion = Nif::NIFStream::generateVersion(10, 0, 1, 0);
+
+        const auto result = mLoader.load(file);
+
+        EXPECT_EQ(result->mCollisionBox.mCenter, osg::Vec3f());
+        EXPECT_EQ(result->mCollisionBox.mExtents, osg::Vec3f());
     }
 
     TEST_F(TestBulletNifLoader, mrk_editor_marker_flag_disables_collision_for_markers)
