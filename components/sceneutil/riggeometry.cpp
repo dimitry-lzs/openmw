@@ -1,5 +1,7 @@
 #include "riggeometry.hpp"
 
+#include <cmath>
+
 #include <osg/MatrixTransform>
 
 #include <osgUtil/CullVisitor>
@@ -331,6 +333,12 @@ namespace SceneUtil
         mData->mBones = std::move(bones);
     }
 
+    const std::vector<RigGeometry::BoneInfo>& RigGeometry::getBoneInfo() const
+    {
+        static const std::vector<BoneInfo> sEmpty;
+        return mData != nullptr ? mData->mBones : sEmpty;
+    }
+
     void RigGeometry::setInfluences(const std::vector<BoneWeights>& influences)
     {
         if (!mData)
@@ -352,11 +360,108 @@ namespace SceneUtil
         mData->mTransform = transform;
     }
 
+    const osg::Matrixf& RigGeometry::getTransform() const
+    {
+        static const osg::Matrixf sIdentity;
+        return mData != nullptr ? mData->mTransform : sIdentity;
+    }
+
+    namespace
+    {
+        // Identity up to export float noise (seen up to ~2e-7 in FNV assets),
+        // far below any authored skin offset.
+        bool isNearIdentity(const osg::Matrixf& matrix)
+        {
+            constexpr float epsilon = 1e-4f;
+            const osg::Matrixf identity;
+            for (int i = 0; i < 4; ++i)
+                for (int j = 0; j < 4; ++j)
+                    if (std::abs(matrix(i, j) - identity(i, j)) > epsilon)
+                        return false;
+            return true;
+        }
+
+        osg::ref_ptr<osg::Vec3Array> transformedDirections(const osg::Vec3Array& source, const osg::Matrixf& matrix)
+        {
+            osg::ref_ptr<osg::Vec3Array> result = new osg::Vec3Array(source.size());
+            for (std::size_t i = 0; i < source.size(); ++i)
+            {
+                osg::Vec3f direction = osg::Matrixf::transform3x3(source[i], matrix);
+                if (direction.normalize() == 0.f)
+                    direction = source[i];
+                (*result)[i] = direction;
+            }
+            return result;
+        }
+    }
+
+    void RigGeometry::normalizeSkinTransform()
+    {
+        if (mData == nullptr || mSourceGeometry == nullptr)
+            return;
+        if (isNearIdentity(mData->mTransform))
+            return;
+        const auto* verts = dynamic_cast<const osg::Vec3Array*>(mSourceGeometry->getVertexArray());
+        if (verts == nullptr)
+            return;
+
+        const osg::Matrixf skinToModel = osg::Matrixf::inverse(mData->mTransform);
+
+        osg::ref_ptr<InfluenceData> data = new InfluenceData(*mData);
+        for (BoneInfo& info : data->mBones)
+            info.mInvBindMatrix = mData->mTransform * info.mInvBindMatrix;
+        data->mTransform.makeIdentity();
+
+        osg::ref_ptr<osg::Geometry> baked = new osg::Geometry(*mSourceGeometry, osg::CopyOp::SHALLOW_COPY);
+        osg::ref_ptr<osg::VertexBufferObject> vbo = new osg::VertexBufferObject;
+
+        osg::ref_ptr<osg::Vec3Array> newVerts = new osg::Vec3Array(verts->size());
+        for (std::size_t i = 0; i < verts->size(); ++i)
+            (*newVerts)[i] = skinToModel.preMult((*verts)[i]);
+        newVerts->setVertexBufferObject(vbo);
+        baked->setVertexArray(newVerts);
+
+        if (const auto* normals = dynamic_cast<const osg::Vec3Array*>(mSourceGeometry->getNormalArray()))
+        {
+            osg::ref_ptr<osg::Vec3Array> newNormals = transformedDirections(*normals, skinToModel);
+            newNormals->setVertexBufferObject(vbo);
+            baked->setNormalArray(newNormals, osg::Array::BIND_PER_VERTEX);
+        }
+
+        if (const auto* tangents = dynamic_cast<const osg::Vec4Array*>(mSourceGeometry->getTexCoordArray(7)))
+        {
+            osg::ref_ptr<osg::Vec4Array> newTangents = new osg::Vec4Array(tangents->size());
+            for (std::size_t i = 0; i < tangents->size(); ++i)
+            {
+                const osg::Vec4f& tangent = (*tangents)[i];
+                osg::Vec3f direction
+                    = osg::Matrixf::transform3x3(osg::Vec3f(tangent.x(), tangent.y(), tangent.z()), skinToModel);
+                if (direction.normalize() == 0.f)
+                    direction = osg::Vec3f(tangent.x(), tangent.y(), tangent.z());
+                (*newTangents)[i] = osg::Vec4f(direction, tangent.w());
+            }
+            newTangents->setVertexBufferObject(vbo);
+            baked->setTexCoordArray(7, newTangents, osg::Array::BIND_PER_VERTEX);
+        }
+
+        baked->dirtyBound();
+
+        mData = std::move(data);
+        setSourceGeometry(baked);
+    }
+
     void RigGeometry::setRootBone(std::string_view name)
     {
         if (!mData)
             mData = new InfluenceData;
         mData->mRootBone = name;
+    }
+
+    std::string_view RigGeometry::getRootBone() const
+    {
+        if (!mData)
+            return {};
+        return mData->mRootBone;
     }
 
     void RigGeometry::accept(osg::NodeVisitor& nv)
