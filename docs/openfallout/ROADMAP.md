@@ -34,9 +34,14 @@ simulation largely unstarted)
   Reports: [facegen](reports/facegen/facegen.md). Remaining: the `_hl` hair
   highlight-mask shader, female head-list fallback edge case, FO3_Hat rigid
   armor placement.
-- [ ] **Animation — 0%**: NPCs T-pose. Needs the Gamebryo/kf animation
-  pipeline for FNV skeletons, idle/locomotion graphs, furniture-use
-  animations (why Doc currently stands through his chair).
+- [ ] **Animation — 30%**: the Gamebryo/kf pipeline exists (NiControllerSequence
+  loading, compact B-spline track sampling, accumulation-root pinning, the
+  root-relative→model-space skin rewrite) and every FNV NPC plays the
+  vanilla standing idle, grounded, with FaceGen identity intact
+  ([reports/fnv-animations](reports/fnv-animations/fnv-animations.md)).
+  Remaining: locomotion with real root accumulation, weapon-stance idles,
+  furniture-use animations (why Doc still stands through his chair),
+  dialogue talk/head-track, vis/morph controller tracks.
 - [ ] **Creatures — 0%**: creature records load but render nothing.
 
 ## Simulation
