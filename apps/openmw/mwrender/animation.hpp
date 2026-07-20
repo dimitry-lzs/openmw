@@ -295,7 +295,11 @@ namespace MWRender
          * @param baseModel The filename of the mObjectRoot, only used for error messages.
          */
         void addAnimSource(std::string_view model, const std::string& baseModel);
-        std::shared_ptr<AnimSource> addSingleAnimSource(VFS::Path::NormalizedView kfname, const std::string& baseModel);
+        /// @param groupRenames optional map applied to the source's text key group
+        ///     names (e.g. FNV sequence name "forward" -> "walkforward"); the
+        ///     shared keyframe cache is not modified.
+        std::shared_ptr<AnimSource> addSingleAnimSource(VFS::Path::NormalizedView kfname, const std::string& baseModel,
+            const std::map<std::string, std::string, std::less<>>* groupRenames = nullptr);
 
         /** Adds an additional light to the given node using the specified ESM record. */
         void addExtraLight(osg::ref_ptr<osg::Group> parent, const SceneUtil::LightCommon& light);
