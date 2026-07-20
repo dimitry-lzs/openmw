@@ -6,7 +6,9 @@
 #include <BulletCollision/CollisionDispatch/btCollisionObject.h>
 #include <BulletCollision/CollisionShapes/btBoxShape.h>
 #include <BulletCollision/CollisionShapes/btBvhTriangleMeshShape.h>
+#include <BulletCollision/CollisionShapes/btCapsuleShape.h>
 #include <BulletCollision/CollisionShapes/btCompoundShape.h>
+#include <BulletCollision/CollisionShapes/btConvexHullShape.h>
 #include <BulletCollision/CollisionShapes/btHeightfieldTerrainShape.h>
 #include <BulletCollision/CollisionShapes/btTriangleMesh.h>
 
@@ -171,6 +173,77 @@ namespace
             }))
             << recastMesh->getMesh().getIndices();
         EXPECT_EQ(recastMesh->getMesh().getAreaTypes(), std::vector<AreaType>(12, AreaType_ground));
+    }
+
+    TEST_F(DetourNavigatorRecastMeshBuilderTest, add_convex_hull_shape_should_produce_outward_facing_hull)
+    {
+        const std::array<btVector3, 8> points{ {
+            btVector3(-1, -1, -2),
+            btVector3(-1, -1, 2),
+            btVector3(-1, 1, -2),
+            btVector3(-1, 1, 2),
+            btVector3(1, -1, -2),
+            btVector3(1, -1, 2),
+            btVector3(1, 1, -2),
+            btVector3(1, 1, 2),
+        } };
+        btConvexHullShape shape(&points[0].x(), static_cast<int>(points.size()), sizeof(btVector3));
+        shape.setMargin(0);
+        RecastMeshBuilder builder(mBounds);
+        builder.addObject(static_cast<const btCollisionShape&>(shape), btTransform::getIdentity(), AreaType_ground,
+            mSource, mObjectTransform);
+        const auto recastMesh = std::move(builder).create(mVersion);
+        EXPECT_EQ(recastMesh->getMesh().getVertices(),
+            std::vector<float>({
+                -1, -1, -2, // vertex 0
+                -1, -1, 2, // vertex 1
+                -1, 1, -2, // vertex 2
+                -1, 1, 2, // vertex 3
+                1, -1, -2, // vertex 4
+                1, -1, 2, // vertex 5
+                1, 1, -2, // vertex 6
+                1, 1, 2, // vertex 7
+            }))
+            << recastMesh->getMesh().getVertices();
+        const std::vector<int>& indices = recastMesh->getMesh().getIndices();
+        ASSERT_EQ(indices.size(), 36u);
+        // Winding matters: Recast derives walkability from triangle normals,
+        // so every triangle of a convex solid centered at the origin must
+        // face outward.
+        const std::vector<float>& vertices = recastMesh->getMesh().getVertices();
+        for (std::size_t i = 0; i < indices.size(); i += 3)
+        {
+            std::array<osg::Vec3f, 3> triangle;
+            for (std::size_t j = 0; j < 3; ++j)
+                triangle[j] = osg::Vec3f(vertices[indices[i + j] * 3], vertices[indices[i + j] * 3 + 1],
+                    vertices[indices[i + j] * 3 + 2]);
+            const osg::Vec3f normal = (triangle[1] - triangle[0]) ^ (triangle[2] - triangle[0]);
+            const osg::Vec3f centroid = (triangle[0] + triangle[1] + triangle[2]) / 3.f;
+            EXPECT_GT(normal * centroid, 0.f) << "inward-facing triangle at index " << i;
+        }
+        EXPECT_EQ(recastMesh->getMesh().getAreaTypes(), std::vector<AreaType>(12, AreaType_ground));
+    }
+
+    TEST_F(DetourNavigatorRecastMeshBuilderTest, add_capsule_shape_should_produce_outward_facing_hull)
+    {
+        btCapsuleShapeZ shape(10, 20);
+        RecastMeshBuilder builder(mBounds);
+        builder.addObject(static_cast<const btCollisionShape&>(shape), btTransform::getIdentity(), AreaType_ground,
+            mSource, mObjectTransform);
+        const auto recastMesh = std::move(builder).create(mVersion);
+        const std::vector<int>& indices = recastMesh->getMesh().getIndices();
+        ASSERT_GT(indices.size(), 0u);
+        const std::vector<float>& vertices = recastMesh->getMesh().getVertices();
+        for (std::size_t i = 0; i < indices.size(); i += 3)
+        {
+            std::array<osg::Vec3f, 3> triangle;
+            for (std::size_t j = 0; j < 3; ++j)
+                triangle[j] = osg::Vec3f(vertices[indices[i + j] * 3], vertices[indices[i + j] * 3 + 1],
+                    vertices[indices[i + j] * 3 + 2]);
+            const osg::Vec3f normal = (triangle[1] - triangle[0]) ^ (triangle[2] - triangle[0]);
+            const osg::Vec3f centroid = (triangle[0] + triangle[1] + triangle[2]) / 3.f;
+            EXPECT_GT(normal * centroid, 0.f) << "inward-facing triangle at index " << i;
+        }
     }
 
     TEST_F(DetourNavigatorRecastMeshBuilderTest, add_compound_shape)

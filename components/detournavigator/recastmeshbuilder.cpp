@@ -9,7 +9,9 @@
 #include <BulletCollision/CollisionShapes/btBoxShape.h>
 #include <BulletCollision/CollisionShapes/btCompoundShape.h>
 #include <BulletCollision/CollisionShapes/btConcaveShape.h>
+#include <BulletCollision/CollisionShapes/btConvexShape.h>
 #include <BulletCollision/CollisionShapes/btHeightfieldTerrainShape.h>
+#include <BulletCollision/CollisionShapes/btShapeHull.h>
 #include <LinearMath/btAabbUtil2.h>
 #include <LinearMath/btTransform.h>
 
@@ -156,6 +158,8 @@ namespace DetourNavigator
             return addObject(static_cast<const btConcaveShape&>(shape), transform, areaType);
         else if (shape.getShapeType() == BOX_SHAPE_PROXYTYPE)
             return addObject(static_cast<const btBoxShape&>(shape), transform, areaType);
+        else if (shape.isConvex())
+            return addObject(static_cast<const btConvexShape&>(shape), transform, areaType);
         std::ostringstream message;
         message << "Unsupported shape type: " << BroadphaseNativeTypes(shape.getShapeType());
         throw InvalidArgument(message.str());
@@ -213,6 +217,25 @@ namespace DetourNavigator
                 vertices[j] = transform(position);
             }
             mTriangles.emplace_back(makeRecastMeshTriangle(vertices.data(), areaType));
+        }
+    }
+
+    void RecastMeshBuilder::addObject(
+        const btConvexShape& shape, const btTransform& transform, const AreaType areaType)
+    {
+        // Generic convex shapes (bhk convex hulls, capsules, cylinders,
+        // spheres from Bethesda Havok data) are triangulated via their hull.
+        btShapeHull hull(&shape);
+        if (!hull.buildHull(shape.getMargin()))
+            return;
+        const btVector3* vertices = hull.getVertexPointer();
+        const unsigned int* indices = hull.getIndexPointer();
+        for (int i = 0; i < hull.numTriangles(); ++i)
+        {
+            std::array<btVector3, 3> triangle;
+            for (int j = 0; j < 3; ++j)
+                triangle[static_cast<std::size_t>(j)] = transform(vertices[indices[i * 3 + j]]);
+            mTriangles.emplace_back(makeRecastMeshTriangle(triangle.data(), areaType));
         }
     }
 
