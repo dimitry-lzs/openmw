@@ -119,19 +119,42 @@ namespace MWRender
         updateParts();
 
         if (isFonv)
+            addFonvAnimSources(model.value());
+    }
+
+    void ESM4NpcAnimation::addFonvAnimSources(const std::string& baseModel)
+    {
+        // Stance-neutral idle and turns: their sequences are named Idle/
+        // TurnLeft/TurnRight, which lowercase straight to valid group tokens.
+        // Weapon-stance variants come with the combat milestone.
+        constexpr VFS::Path::NormalizedView locomotion("meshes/characters/_male/locomotion");
+        for (std::string_view name : { "mtidle.kf", "mtturnleft.kf", "mtturnright.kf" })
         {
-            // The stance-neutral standing idle; its sequence is named plain
-            // "Idle", so the object-mode CharacterController picks it up and
-            // loops it. Weapon-stance variants come with the combat milestone.
-            constexpr VFS::Path::NormalizedView idleKf("meshes/characters/_male/locomotion/mtidle.kf");
-            if (addSingleAnimSource(idleKf, model.value()) != nullptr && mSkeleton != nullptr)
-            {
-                // Mechanics actors toggle their skeleton's active state by
-                // distance; the object path never does, and an inactive
-                // skeleton prunes the update traversal that runs the bone
-                // controllers (the pose would freeze after the first frame).
-                mSkeleton->setActive(SceneUtil::Skeleton::Active);
-            }
+            VFS::Path::Normalized path(locomotion);
+            path /= name;
+            addSingleAnimSource(path, baseModel);
+        }
+
+        // Gait files live in per-sex subdirectories and reuse the sequence
+        // names Forward/FastForward/..., which must be mapped onto the group
+        // tokens the CharacterController requests.
+        static const std::pair<std::string_view, std::map<std::string, std::string, std::less<>>> gaits[] = {
+            { "mtforward.kf", { { "forward", "walkforward" } } },
+            { "mtbackward.kf", { { "backward", "walkback" } } },
+            { "mtleft.kf", { { "left", "walkleft" } } },
+            { "mtright.kf", { { "right", "walkright" } } },
+            { "mtfastforward.kf", { { "fastforward", "runforward" } } },
+            { "mtfastbackward.kf", { { "fastbackward", "runback" } } },
+            { "mtfastleft.kf", { { "fastleft", "runleft" } } },
+            { "mtfastright.kf", { { "fastright", "runright" } } },
+        };
+        const std::string_view sexDir = MWClass::ESM4Npc::isFemale(mPtr) ? "female" : "male";
+        for (const auto& [name, renames] : gaits)
+        {
+            VFS::Path::Normalized path(locomotion);
+            path /= sexDir;
+            path /= name;
+            addSingleAnimSource(path, baseModel, &renames);
         }
     }
 
