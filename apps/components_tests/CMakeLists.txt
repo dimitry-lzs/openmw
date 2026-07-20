@@ -83,6 +83,8 @@ file(GLOB UNITTEST_SRC_FILES
     esm3/testinfoorder.cpp
     esm3/testcstringids.cpp
 
+    nifosg/testbspline.cpp
+    nifosg/testkeyframeloader.cpp
     nifosg/testnifloader.cpp
 
     esmterrain/testgridsampling.cpp
@@ -93,6 +95,7 @@ file(GLOB UNITTEST_SRC_FILES
     vfs/testpathutil.cpp
 
     sceneutil/osgacontroller.cpp
+    sceneutil/riggeometry.cpp
 
     bsa/testbsafile.cpp
     bsa/testcompressedbsafile.cpp
