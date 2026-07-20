@@ -673,31 +673,11 @@ namespace MWRender
 
         // TODO: Body and head parts are placed incorrectly, need to attach to bones
 
-        std::uint32_t coveredFlags = 0;
-        for (const ESM4::Armor* armor : MWClass::ESM4Npc::getEquippedArmor(mPtr))
-        {
-            coveredFlags |= armor->mArmorFlags;
-            insertPart(chooseTes4EquipmentModel(armor, isFemale));
-        }
-
-        // FO3/FNV body part slots: 0 = upper body, 1 = left hand, 2 = right hand,
-        // 3 = upper body texture (a FaceGen .egt file in the model field, not a mesh)
-        const std::vector<ESM4::Race::BodyPart>& bodyParts = isFemale ? race->mBodyPartsFemale : race->mBodyPartsMale;
-        for (std::size_t i = 0; i < bodyParts.size() && i < 3; ++i)
-        {
-            if (i == 0 && (coveredFlags & ESM4::Armor::FO3_UpperBody) != 0)
-                continue;
-            if (i == 1 && (coveredFlags & ESM4::Armor::FO3_LeftHand) != 0)
-                continue;
-            if (i == 2 && (coveredFlags & ESM4::Armor::FO3_RightHand) != 0)
-                continue;
-            insertPart(bodyParts[i].mesh);
-        }
-
-        // Rigid head part and hair meshes are modeled in head-local space and expect to
-        // be attached to the head bone; skinned ones bind to the skeleton via insertPart.
-        // The meshes are authored with world-aligned axes, so cancel out the bind
-        // rotation of the bone (Bip01 bones point their X axis along the bone).
+        // Rigid head part, hair, and head-accessory meshes are modeled in head-local
+        // space and expect to be attached to the head bone; skinned ones bind to the
+        // skeleton via insertPart. The meshes are authored with world-aligned axes,
+        // so cancel out the bind rotation of the bone (Bip01 bones point their X axis
+        // along the bone).
         osg::Group* headNode = mObjectRoot->asGroup();
         auto found = getNodeMap().find("Bip01 Head");
         if (found != getNodeMap().end())
@@ -716,14 +696,49 @@ namespace MWRender
         else
             Log(Debug::Warning) << "Bip01 Head not found in skeleton of " << mPtr.getCellRef().getRefId();
 
+        const bool hasFaceGen = hasNonZero(traits.mSymShapeModeCoefficients)
+            || hasNonZero(traits.mAsymShapeModeCoefficients) || hasNonZero(traits.mSymTextureModeCoefficients);
+
+        // Head accessories (hats, glasses, masks) are rigid meshes authored in
+        // head-local space: attach them to the head bone and conform them to the
+        // FaceGen skull (they ship .egm files like hair does).
+        constexpr std::uint32_t headAccessorySlots = ESM4::Armor::FO3_Head | ESM4::Armor::FO3_Hair
+            | ESM4::Armor::FO3_Hat | ESM4::Armor::FO3_Headband | ESM4::Armor::FO3_EyeGlasses
+            | ESM4::Armor::FO3_NoseRing | ESM4::Armor::FO3_Earrings | ESM4::Armor::FO3_Mask
+            | ESM4::Armor::FO3_MouthObject;
+
+        std::uint32_t coveredFlags = 0;
+        for (const ESM4::Armor* armor : MWClass::ESM4Npc::getEquippedArmor(mPtr))
+        {
+            coveredFlags |= armor->mArmorFlags;
+            const bool headAccessory = (armor->mArmorFlags & headAccessorySlots) != 0
+                && (armor->mArmorFlags & ESM4::Armor::FO3_UpperBody) == 0;
+            const std::string_view model = chooseTes4EquipmentModel(armor, isFemale);
+            osg::ref_ptr<osg::Node> partNode = insertPart(model, headAccessory ? headNode : nullptr);
+            if (partNode != nullptr && headAccessory && hasFaceGen)
+                applyFaceGenMorphs(partNode, model, traits);
+        }
+
+        // FO3/FNV body part slots: 0 = upper body, 1 = left hand, 2 = right hand,
+        // 3 = upper body texture (a FaceGen .egt file in the model field, not a mesh)
+        const std::vector<ESM4::Race::BodyPart>& bodyParts = isFemale ? race->mBodyPartsFemale : race->mBodyPartsMale;
+        for (std::size_t i = 0; i < bodyParts.size() && i < 3; ++i)
+        {
+            if (i == 0 && (coveredFlags & ESM4::Armor::FO3_UpperBody) != 0)
+                continue;
+            if (i == 1 && (coveredFlags & ESM4::Armor::FO3_LeftHand) != 0)
+                continue;
+            if (i == 2 && (coveredFlags & ESM4::Armor::FO3_RightHand) != 0)
+                continue;
+            insertPart(bodyParts[i].mesh);
+        }
+
         // FO3/FNV head part slots: 0 = head, then ears/mouth/teeth/tongue/eyes.
         // Some races author meshes only for one sex; fall back to the male list.
         const std::vector<ESM4::Race::BodyPart>* headParts = isFemale ? &race->mHeadPartsFemale : &race->mHeadParts;
         if (std::none_of(headParts->begin(), headParts->end(),
                 [](const ESM4::Race::BodyPart& part) { return !part.mesh.empty(); }))
             headParts = &race->mHeadParts;
-        const bool hasFaceGen = hasNonZero(traits.mSymShapeModeCoefficients)
-            || hasNonZero(traits.mAsymShapeModeCoefficients) || hasNonZero(traits.mSymTextureModeCoefficients);
         const MWWorld::ESMStore* store = MWBase::Environment::get().getESMStore();
 
         // Eye meshes are grayscale; vanilla binds the NPC's eye texture over them.
