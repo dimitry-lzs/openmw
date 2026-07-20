@@ -6,7 +6,9 @@
 #include <components/esm4/loadlvln.hpp>
 #include <components/esm4/loadnpc.hpp>
 #include <components/esm4/loadotft.hpp>
+#include <components/esm4/loadpack.hpp>
 #include <components/esm4/loadrace.hpp>
+#include <components/esm4/wanderpackage.hpp>
 
 #include <components/misc/resourcehelpers.hpp>
 #include <components/vfs/pathutil.hpp>
@@ -14,6 +16,7 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/world.hpp"
 
+#include "../mwmechanics/aiwander.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/movement.hpp"
 
@@ -82,6 +85,7 @@ namespace MWClass
         MWMechanics::CreatureStats mCreatureStats;
         MWMechanics::Movement mMovement;
         MWWorld::ContainerStore mInventory;
+        std::vector<const ESM4::AIPackage*> mAiPackages;
         bool mAiInitialized = false;
 
         ESM4NpcCustomData& asESM4NpcCustomData() override { return *this; }
@@ -160,6 +164,13 @@ namespace MWClass
             }
         }
 
+        if (auto packageSource = chooseTemplate(npcRecs, ESM4::Npc::Template_UseAIPackage))
+        {
+            const auto& packages = store->get<ESM4::AIPackage>();
+            for (ESM::FormId packageId : packageSource->mAIPackages)
+                data->mAiPackages.push_back(packages.search(packageId));
+        }
+
         // Placeholder vitals: enough to keep the mechanics-actor path alive
         // (mDead stays false — never seed health below 1) until real FNV
         // stats are mapped.
@@ -226,7 +237,20 @@ namespace MWClass
 
     MWMechanics::CreatureStats& ESM4Npc::getCreatureStats(const MWWorld::Ptr& ptr) const
     {
-        return getCustomData(ptr).mCreatureStats;
+        ESM4NpcCustomData& data = getCustomData(ptr);
+        if (!data.mAiInitialized)
+        {
+            data.mAiInitialized = true;
+            // Milestone approximation: package schedules and conditions are
+            // ignored; the first wander-like package makes the NPC stroll
+            // around its spawn point all day.
+            if (const auto wander = ESM4::selectWanderPackage(data.mAiPackages))
+                data.mCreatureStats.getAiSequence().stack(
+                    MWMechanics::AiWander(
+                        wander->mRadius, /*duration*/ 0, /*timeOfDay*/ 0, /*idle*/ {}, /*repeat*/ true),
+                    ptr, /*cancelOther*/ false);
+        }
+        return data.mCreatureStats;
     }
 
     MWMechanics::Movement& ESM4Npc::getMovementSettings(const MWWorld::Ptr& ptr) const
