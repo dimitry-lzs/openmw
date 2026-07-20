@@ -64,6 +64,10 @@ namespace MWClass
         // would misread ESM4 records.
         bool isActor() const override { return true; }
 
+        // isMobile() (= canSwim || canWalk || canFly) gates AiWander outright,
+        // and canWalk() also feeds the navigator's walk flag for pathfinding.
+        bool canWalk(const MWWorld::ConstPtr& ptr) const override { return true; }
+
         MWMechanics::CreatureStats& getCreatureStats(const MWWorld::Ptr& ptr) const override;
         MWMechanics::Movement& getMovementSettings(const MWWorld::Ptr& ptr) const override;
         osg::Vec3f getRotationVector(const MWWorld::Ptr& ptr) const override;
