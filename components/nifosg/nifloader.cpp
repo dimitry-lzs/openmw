@@ -1,5 +1,6 @@
 #include "nifloader.hpp"
 
+#include <limits>
 #include <mutex>
 #include <string_view>
 
@@ -334,20 +335,31 @@ namespace NifOsg
         void loadKf(Nif::FileView nif, SceneUtil::KeyframeHolder& target) const
         {
             const Nif::NiSequenceStreamHelper* seq = nullptr;
+            const Nif::NiControllerSequence* controllerSequence = nullptr;
             const size_t numRoots = nif.numRoots();
             for (size_t i = 0; i < numRoots; ++i)
             {
                 const Nif::Record* r = nif.getRoot(i);
-                if (r && r->mRecordType == Nif::RC_NiSequenceStreamHelper)
+                if (r == nullptr)
+                    continue;
+                if (r->mRecordType == Nif::RC_NiSequenceStreamHelper)
                 {
                     seq = static_cast<const Nif::NiSequenceStreamHelper*>(r);
                     break;
                 }
+                if (r->mRecordType == Nif::RC_NiControllerSequence && controllerSequence == nullptr)
+                    controllerSequence = static_cast<const Nif::NiControllerSequence*>(r);
             }
 
             if (!seq)
             {
-                Log(Debug::Warning) << "NIFFile Warning: Found no NiSequenceStreamHelper root record. File: "
+                if (controllerSequence != nullptr)
+                {
+                    loadControllerSequence(controllerSequence, target);
+                    return;
+                }
+                Log(Debug::Warning) << "NIFFile Warning: Found no NiSequenceStreamHelper or NiControllerSequence "
+                                       "root record. File: "
                                     << nif.getFilename();
                 return;
             }
@@ -407,6 +419,96 @@ namespace NifOsg
                 if (!target.mKeyframeControllers.emplace(strdata->mData, callback).second)
                     Log(Debug::Verbose) << "Controller " << strdata->mData << " present more than once in "
                                         << nif.getFilename() << ", ignoring later version";
+            }
+        }
+
+        // Bethesda Gamebryo kf files (FO3/FNV): one NiControllerSequence whose
+        // controlled blocks name their target bones directly. The engine's
+        // animation groups come from text keys, so synthesize
+        // "<sequence name>: start/stop" (plus the loop region from an EndLoop
+        // key) around the sequence's own time range.
+        void loadControllerSequence(const Nif::NiControllerSequence* sequence, SceneUtil::KeyframeHolder& target) const
+        {
+            const std::string group = Misc::StringUtils::lowerCase(sequence->mName);
+            if (group.empty())
+            {
+                Log(Debug::Warning) << "NIFFile Warning: NiControllerSequence has no name. File: " << mFilename;
+                return;
+            }
+            target.mTextKeys.emplace(sequence->mStartTime, group + ": start");
+            target.mTextKeys.emplace(sequence->mStopTime, group + ": stop");
+            if (!sequence->mTextKeys.empty() && sequence->mTextKeys->mRecordType == Nif::RC_NiTextKeyExtraData)
+            {
+                const auto* textKeys = static_cast<const Nif::NiTextKeyExtraData*>(sequence->mTextKeys.getPtr());
+                for (const Nif::NiTextKeyExtraData::TextKey& key : textKeys->mList)
+                {
+                    std::string text = Misc::StringUtils::lowerCase(key.mText);
+                    Misc::StringUtils::trim(text);
+                    // start/end/stop duplicate the sequence's own time range.
+                    if (text.empty() || text == "start" || text == "end" || text == "stop")
+                        continue;
+                    if (text == "endloop")
+                    {
+                        target.mTextKeys.emplace(sequence->mStartTime, group + ": loop start");
+                        target.mTextKeys.emplace(key.mTime, group + ": loop stop");
+                        continue;
+                    }
+                    target.mTextKeys.emplace(key.mTime, group + ": " + text);
+                }
+            }
+
+            std::size_t unsupported = 0;
+            for (const Nif::ControlledBlock& block : sequence->mControlledBlocks)
+            {
+                if (block.mNodeName.empty() || block.mInterpolator.empty())
+                    continue;
+                osg::ref_ptr<NifOsg::KeyframeController> callback;
+                switch (block.mInterpolator->mRecordType)
+                {
+                    case Nif::RC_NiTransformInterpolator:
+                        callback = new NifOsg::KeyframeController(
+                            static_cast<const Nif::NiTransformInterpolator*>(block.mInterpolator.getPtr()));
+                        break;
+                    case Nif::RC_NiBSplineCompTransformInterpolator:
+                        callback = new NifOsg::KeyframeController(
+                            static_cast<const Nif::NiBSplineCompTransformInterpolator*>(block.mInterpolator.getPtr()));
+                        break;
+                    default:
+                        // Vis/morph/headtrack tracks; transform-only for now.
+                        ++unsupported;
+                        continue;
+                }
+                callback->setFunction(std::make_shared<ControllerFunction>(sequence));
+                if (!target.mKeyframeControllers.emplace(block.mNodeName, callback).second)
+                    Log(Debug::Verbose) << "Controller " << block.mNodeName << " present more than once in "
+                                        << mFilename << ", ignoring later version";
+            }
+            if (unsupported > 0)
+                Log(Debug::Debug) << "Skipped " << unsupported << " non-transform tracks in " << mFilename;
+
+            // The declared accumulation root is engine-owned during playback:
+            // vanilla pins it at the actor origin and converts its motion into
+            // actor displacement, while "Bip01 NonAccum" carries the standing
+            // height (~66 units in the FNV rig). Left at the skeleton's rest
+            // transform (z 67.77) the whole rig hovers by that much, so when
+            // the sequence itself does not animate the accum root, pin its
+            // translation with a constant zero track. Rotation and scale carry
+            // the Bethesda "unused channel" sentinel so the bone keeps its
+            // rest orientation.
+            if (!sequence->mAccumRootName.empty()
+                && target.mKeyframeControllers.find(sequence->mAccumRootName) == target.mKeyframeControllers.end())
+            {
+                constexpr float unusedChannel = std::numeric_limits<float>::lowest();
+                Nif::NiTransformInterpolator interp;
+                interp.mDefaultValue.mTranslation = osg::Vec3f(0.f, 0.f, 0.f);
+                interp.mDefaultValue.mRotation = osg::Quat(unusedChannel, unusedChannel, unusedChannel, unusedChannel);
+                interp.mDefaultValue.mScale = unusedChannel;
+                interp.mData = Nif::NiKeyframeDataPtr(nullptr);
+                // The controller copies the channel data; the stack record does
+                // not outlive this call.
+                osg::ref_ptr<NifOsg::KeyframeController> callback = new NifOsg::KeyframeController(&interp);
+                callback->setFunction(std::make_shared<ControllerFunction>(sequence));
+                target.mKeyframeControllers.emplace(sequence->mAccumRootName, callback);
             }
         }
 
