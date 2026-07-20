@@ -57,6 +57,12 @@ namespace MWClass
         VFS::Path::NormalizedView getModel(const MWWorld::ConstPtr& ptr) const override;
         std::string_view getName(const MWWorld::ConstPtr& ptr) const override;
 
+        // Puts ESM4 NPCs on the object-mode CharacterController path so their
+        // idle animation is played and advanced (they are not mechanics actors
+        // yet). Harmless for TES4/TES5 NPCs: with no anim sources loaded the
+        // controller simply finds no "idle" group.
+        bool useAnim() const override { return true; }
+
         static const ESM4::Npc* getTraitsRecord(const MWWorld::Ptr& ptr);
         static const ESM4::Race* getRace(const MWWorld::Ptr& ptr);
         static bool isFemale(const MWWorld::Ptr& ptr);

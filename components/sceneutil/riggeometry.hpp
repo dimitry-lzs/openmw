@@ -49,6 +49,7 @@ namespace SceneUtil
         using BoneWeights = std::vector<BoneWeight>;
 
         void setBoneInfo(std::vector<BoneInfo>&& bones);
+        const std::vector<BoneInfo>& getBoneInfo() const;
         // Convert influences in bone and weight list per vertex format
         void setInfluences(const std::vector<BoneWeights>& influences);
 
@@ -57,8 +58,20 @@ namespace SceneUtil
         void setSourceGeometry(osg::ref_ptr<osg::Geometry> sourceGeom);
 
         void setTransform(osg::Matrixf&& transform);
+        const osg::Matrixf& getTransform() const;
 
         void setRootBone(std::string_view name);
+        std::string_view getRootBone() const;
+
+        /// Rewrite a root-relative skin (Bethesda head parts: verts in a frame
+        /// given by the overall NiSkinData transform, inverse binds relative to
+        /// that frame) as the equivalent model-space skin the skinning assumes:
+        /// the transform is baked into a fresh copy of the source geometry and
+        /// folded into the inverse bind matrices, preserving the skinned output
+        /// exactly. No-op when the transform is already (nearly) identity.
+        /// Shared influence data and source geometry are replaced, not mutated,
+        /// so templates this rig was instanced from stay untouched.
+        void normalizeSkinTransform();
 
         osg::ref_ptr<osg::Geometry> getSourceGeometry() const;
 

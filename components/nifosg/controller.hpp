@@ -9,6 +9,7 @@
 #include <components/nif/controller.hpp>
 #include <components/nif/data.hpp>
 #include <components/nif/nifkey.hpp>
+#include <components/nifosg/bspline.hpp>
 #include <components/sceneutil/keyframe.hpp>
 #include <components/sceneutil/nodecallback.hpp>
 #include <components/sceneutil/statesetupdater.hpp>
@@ -200,6 +201,10 @@ namespace NifOsg
 
     public:
         ControllerFunction(const Nif::NiTimeController* ctrl);
+        /// Timing from a NiControllerSequence (Gamebryo kf). The sequence's
+        /// mPhase is unread for Bethesda streams (defaulting to 1), so phase
+        /// is pinned to 0.
+        ControllerFunction(const Nif::NiControllerSequence* sequence);
 
         float calculate(float value) const override;
 
@@ -238,6 +243,10 @@ namespace NifOsg
         KeyframeController();
         KeyframeController(const KeyframeController& copy, const osg::CopyOp& copyop);
         KeyframeController(const Nif::NiKeyframeController* keyctrl);
+        /// Directly from a kf ControlledBlock's interpolator (Gamebryo
+        /// NiControllerSequence files have no per-track NiTimeController).
+        KeyframeController(const Nif::NiTransformInterpolator* interp);
+        KeyframeController(const Nif::NiBSplineCompTransformInterpolator* interp);
 
         META_Object(NifOsg, KeyframeController)
 
@@ -259,6 +268,10 @@ namespace NifOsg
         FloatInterpolator mScales;
 
         Nif::NiKeyframeData::AxisOrder mAxisOrder{ Nif::NiKeyframeData::AxisOrder::Order_XYZ };
+
+        BSplineTransform mBSpline;
+
+        void loadTransformInterpolator(const Nif::NiTransformInterpolator* interp);
 
         osg::Quat getXYZRotation(float time) const;
     };

@@ -1,5 +1,7 @@
 #include "controller.hpp"
 
+#include <cmath>
+
 #include <osg/Material>
 #include <osg/MatrixTransform>
 #include <osg/TexMat>
@@ -23,6 +25,15 @@ namespace NifOsg
         , mStartTime(ctrl->mTimeStart)
         , mStopTime(ctrl->mTimeStop)
         , mExtrapolationMode(ctrl->extrapolationMode())
+    {
+    }
+
+    ControllerFunction::ControllerFunction(const Nif::NiControllerSequence* sequence)
+        : mFrequency(sequence->mFrequency)
+        , mPhase(0.f)
+        , mStartTime(sequence->mStartTime)
+        , mStopTime(sequence->mStopTime)
+        , mExtrapolationMode(sequence->mExtrapolationMode)
     {
     }
 
@@ -87,6 +98,74 @@ namespace NifOsg
         , mTranslations(copy.mTranslations)
         , mScales(copy.mScales)
         , mAxisOrder(copy.mAxisOrder)
+        , mBSpline(copy.mBSpline)
+    {
+    }
+
+    void KeyframeController::loadTransformInterpolator(const Nif::NiTransformInterpolator* interp)
+    {
+        const Nif::NiQuatTransform& defaultTransform = interp->mDefaultValue;
+        if (!interp->mData.empty())
+        {
+            mRotations = QuaternionInterpolator(interp->mData->mRotations, defaultTransform.mRotation);
+            mXRotations = FloatInterpolator(interp->mData->mXRotations);
+            mYRotations = FloatInterpolator(interp->mData->mYRotations);
+            mZRotations = FloatInterpolator(interp->mData->mZRotations);
+            mTranslations = Vec3Interpolator(interp->mData->mTranslations, defaultTransform.mTranslation);
+            mScales = FloatInterpolator(interp->mData->mScales, defaultTransform.mScale);
+
+            mAxisOrder = interp->mData->mAxisOrder;
+        }
+        else
+        {
+            mRotations = QuaternionInterpolator(Nif::QuaternionKeyMapPtr(), defaultTransform.mRotation);
+            mTranslations = Vec3Interpolator(Nif::Vector3KeyMapPtr(), defaultTransform.mTranslation);
+            mScales = FloatInterpolator(Nif::FloatKeyMapPtr(), defaultTransform.mScale);
+        }
+    }
+
+    KeyframeController::KeyframeController(const Nif::NiTransformInterpolator* interp)
+    {
+        if (!interp->mData.empty())
+        {
+            loadTransformInterpolator(interp);
+            return;
+        }
+        // kf ControlledBlocks use data-less transform interpolators as
+        // constant tracks that pin the bone at the default pose, so synthesize
+        // single-key channels (a null key map reads as "channel absent" and
+        // would leave the bone at its current transform instead). Unused
+        // channels carry huge sentinel values and stay absent.
+        const Nif::NiQuatTransform& defaultTransform = interp->mDefaultValue;
+        const auto finite = [](float value) { return std::isfinite(value) && std::abs(value) < 1e30f; };
+        if (finite(defaultTransform.mRotation.x()) && finite(defaultTransform.mRotation.y())
+            && finite(defaultTransform.mRotation.z()) && finite(defaultTransform.mRotation.w())
+            && defaultTransform.mRotation.length() > 0.5)
+        {
+            auto rotations = std::make_shared<Nif::QuaternionKeyMap>();
+            rotations->mInterpolationType = Nif::InterpolationType_Constant;
+            rotations->mKeys.emplace_back(0.f, Nif::QuaternionKeyMap::KeyType{ defaultTransform.mRotation });
+            mRotations = QuaternionInterpolator(std::move(rotations), defaultTransform.mRotation);
+        }
+        if (finite(defaultTransform.mTranslation.x()) && finite(defaultTransform.mTranslation.y())
+            && finite(defaultTransform.mTranslation.z()))
+        {
+            auto translations = std::make_shared<Nif::Vector3KeyMap>();
+            translations->mInterpolationType = Nif::InterpolationType_Constant;
+            translations->mKeys.emplace_back(0.f, Nif::Vector3KeyMap::KeyType{ defaultTransform.mTranslation });
+            mTranslations = Vec3Interpolator(std::move(translations), defaultTransform.mTranslation);
+        }
+        if (finite(defaultTransform.mScale))
+        {
+            auto scales = std::make_shared<Nif::FloatKeyMap>();
+            scales->mInterpolationType = Nif::InterpolationType_Constant;
+            scales->mKeys.emplace_back(0.f, Nif::FloatKeyMap::KeyType{ defaultTransform.mScale });
+            mScales = FloatInterpolator(std::move(scales), defaultTransform.mScale);
+        }
+    }
+
+    KeyframeController::KeyframeController(const Nif::NiBSplineCompTransformInterpolator* interp)
+        : mBSpline(*interp)
     {
     }
 
@@ -96,26 +175,8 @@ namespace NifOsg
         {
             if (keyctrl->mInterpolator->mRecordType == Nif::RC_NiTransformInterpolator)
             {
-                const Nif::NiTransformInterpolator* interp
-                    = static_cast<const Nif::NiTransformInterpolator*>(keyctrl->mInterpolator.getPtr());
-                const Nif::NiQuatTransform& defaultTransform = interp->mDefaultValue;
-                if (!interp->mData.empty())
-                {
-                    mRotations = QuaternionInterpolator(interp->mData->mRotations, defaultTransform.mRotation);
-                    mXRotations = FloatInterpolator(interp->mData->mXRotations);
-                    mYRotations = FloatInterpolator(interp->mData->mYRotations);
-                    mZRotations = FloatInterpolator(interp->mData->mZRotations);
-                    mTranslations = Vec3Interpolator(interp->mData->mTranslations, defaultTransform.mTranslation);
-                    mScales = FloatInterpolator(interp->mData->mScales, defaultTransform.mScale);
-
-                    mAxisOrder = interp->mData->mAxisOrder;
-                }
-                else
-                {
-                    mRotations = QuaternionInterpolator(Nif::QuaternionKeyMapPtr(), defaultTransform.mRotation);
-                    mTranslations = Vec3Interpolator(Nif::Vector3KeyMapPtr(), defaultTransform.mTranslation);
-                    mScales = FloatInterpolator(Nif::FloatKeyMapPtr(), defaultTransform.mScale);
-                }
+                loadTransformInterpolator(
+                    static_cast<const Nif::NiTransformInterpolator*>(keyctrl->mInterpolator.getPtr()));
             }
         }
         else if (!keyctrl->mData.empty())
@@ -172,6 +233,8 @@ namespace NifOsg
     {
         if (!mTranslations.empty())
             return mTranslations.interpKey(time);
+        if (const auto translation = mBSpline.sampleTranslation(time))
+            return *translation;
         return osg::Vec3f();
     }
 
@@ -210,12 +273,18 @@ namespace NifOsg
                 out.mRotation = mRotations.interpKey(time);
             else if (!mXRotations.empty() || !mYRotations.empty() || !mZRotations.empty())
                 out.mRotation = getXYZRotation(time);
+            else if (const auto rotation = mBSpline.sampleRotation(time))
+                out.mRotation = rotation;
 
             if (!mTranslations.empty())
                 out.mTranslation = mTranslations.interpKey(time);
+            else if (const auto translation = mBSpline.sampleTranslation(time))
+                out.mTranslation = translation;
 
             if (!mScales.empty())
                 out.mScale = mScales.interpKey(time);
+            else if (const auto scale = mBSpline.sampleScale(time))
+                out.mScale = scale;
         }
 
         return out;
