@@ -74,6 +74,7 @@ file(GLOB UNITTEST_SRC_FILES
 
     esm4/includes.cpp
     esm4/testloadpack.cpp
+    esm4/testwanderpackage.cpp
 
     fx/lexer.cpp
     fx/technique.cpp

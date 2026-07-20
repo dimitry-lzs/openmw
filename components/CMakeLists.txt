@@ -298,6 +298,7 @@ add_component_dir (esm4
     script
     typetraits
     vertex
+    wanderpackage
 )
 
 add_component_dir (misc
