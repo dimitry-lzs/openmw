@@ -72,6 +72,10 @@ namespace MWClass
         MWMechanics::Movement& getMovementSettings(const MWWorld::Ptr& ptr) const override;
         osg::Vec3f getRotationVector(const MWWorld::Ptr& ptr) const override;
         void adjustPosition(const MWWorld::Ptr& ptr, bool force) const override;
+        // getWalkSpeed feeds the navigator's Flag_walk gate (canWalk() alone
+        // is not enough) and the pathfinding area costs.
+        float getWalkSpeed(const MWWorld::Ptr& ptr) const override;
+        float getRunSpeed(const MWWorld::Ptr& ptr) const override;
         float getMaxSpeed(const MWWorld::Ptr& ptr) const override;
         float getCurrentSpeed(const MWWorld::Ptr& ptr) const override;
 

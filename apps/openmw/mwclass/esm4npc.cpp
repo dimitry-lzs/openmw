@@ -278,15 +278,24 @@ namespace MWClass
         MWBase::Environment::get().getWorld()->adjustPosition(ptr, force);
     }
 
-    float ESM4Npc::getMaxSpeed(const MWWorld::Ptr& ptr) const
+    float ESM4Npc::getWalkSpeed(const MWWorld::Ptr& ptr) const
     {
         // Measured Bip01 root motion of the vanilla gait files: male/mtforward
-        // advances 85.3 units/s, male/mtfastforward 342.8 units/s. Using the
-        // animation velocities keeps the playback rate multiplier at ~1.
-        constexpr float walkSpeed = 85.3f;
-        constexpr float runSpeed = 342.8f;
+        // advances 85.3 units/s. Using the animation velocity keeps the
+        // playback rate multiplier at ~1.
+        return 85.3f;
+    }
+
+    float ESM4Npc::getRunSpeed(const MWWorld::Ptr& ptr) const
+    {
+        // male/mtfastforward: 342.8 units/s.
+        return 342.8f;
+    }
+
+    float ESM4Npc::getMaxSpeed(const MWWorld::Ptr& ptr) const
+    {
         const MWMechanics::CreatureStats& stats = getCreatureStats(ptr);
-        return stats.getStance(MWMechanics::CreatureStats::Stance_Run) ? runSpeed : walkSpeed;
+        return stats.getStance(MWMechanics::CreatureStats::Stance_Run) ? getRunSpeed(ptr) : getWalkSpeed(ptr);
     }
 
     float ESM4Npc::getCurrentSpeed(const MWWorld::Ptr& ptr) const
