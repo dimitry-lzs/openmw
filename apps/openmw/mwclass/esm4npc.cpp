@@ -6,10 +6,23 @@
 #include <components/esm4/loadlvln.hpp>
 #include <components/esm4/loadnpc.hpp>
 #include <components/esm4/loadotft.hpp>
+#include <components/esm4/loadpack.hpp>
 #include <components/esm4/loadrace.hpp>
+#include <components/esm4/wanderpackage.hpp>
 
 #include <components/misc/resourcehelpers.hpp>
+#include <components/vfs/pathutil.hpp>
 
+#include "../mwbase/environment.hpp"
+#include "../mwbase/world.hpp"
+
+#include "../mwmechanics/aiwander.hpp"
+#include "../mwmechanics/creaturestats.hpp"
+#include "../mwmechanics/movement.hpp"
+
+#include "../mwphysics/physicssystem.hpp"
+
+#include "../mwworld/containerstore.hpp"
 #include "../mwworld/customdata.hpp"
 #include "../mwworld/esmstore.hpp"
 
@@ -68,6 +81,12 @@ namespace MWClass
         // TODO: Use InventoryStore instead (currently doesn't support ESM4 objects)
         std::vector<const ESM4::Armor*> mEquippedArmor;
         std::vector<const ESM4::Clothing*> mEquippedClothing;
+
+        MWMechanics::CreatureStats mCreatureStats;
+        MWMechanics::Movement mMovement;
+        MWWorld::ContainerStore mInventory;
+        std::vector<const ESM4::AIPackage*> mAiPackages;
+        bool mAiInitialized = false;
 
         ESM4NpcCustomData& asESM4NpcCustomData() override { return *this; }
         const ESM4NpcCustomData& asESM4NpcCustomData() const override { return *this; }
@@ -145,6 +164,22 @@ namespace MWClass
             }
         }
 
+        if (auto packageSource = chooseTemplate(npcRecs, ESM4::Npc::Template_UseAIPackage))
+        {
+            const auto& packages = store->get<ESM4::AIPackage>();
+            for (ESM::FormId packageId : packageSource->mAIPackages)
+                data->mAiPackages.push_back(packages.search(packageId));
+        }
+
+        // Placeholder vitals: enough to keep the mechanics-actor path alive
+        // (mDead stays false — never seed health below 1) until real FNV
+        // stats are mapped.
+        MWMechanics::DynamicStat<float> vital;
+        vital.setBase(50.f);
+        vital.setCurrent(50.f);
+        data->mCreatureStats.setHealth(vital);
+        data->mCreatureStats.setFatigue(vital);
+
         ESM4NpcCustomData& res = *data;
         refData.setCustomData(std::move(data));
         return res;
@@ -192,5 +227,83 @@ namespace MWClass
         if (baseData == nullptr)
             return {};
         return baseData->mFullName;
+    }
+
+    void ESM4Npc::insertObjectPhysics(const MWWorld::Ptr& ptr, const std::string& model, const osg::Quat& rotation,
+        MWPhysics::PhysicsSystem& physics) const
+    {
+        physics.addActor(ptr, VFS::Path::toNormalized(model));
+    }
+
+    MWMechanics::CreatureStats& ESM4Npc::getCreatureStats(const MWWorld::Ptr& ptr) const
+    {
+        ESM4NpcCustomData& data = getCustomData(ptr);
+        if (!data.mAiInitialized)
+        {
+            data.mAiInitialized = true;
+            // Milestone approximation: package schedules and conditions are
+            // ignored; the first wander-like package makes the NPC stroll
+            // around its spawn point all day.
+            if (const auto wander = ESM4::selectWanderPackage(data.mAiPackages))
+                data.mCreatureStats.getAiSequence().stack(
+                    MWMechanics::AiWander(
+                        wander->mRadius, /*duration*/ 0, /*timeOfDay*/ 0, /*idle*/ {}, /*repeat*/ true),
+                    ptr, /*cancelOther*/ false);
+        }
+        return data.mCreatureStats;
+    }
+
+    MWMechanics::Movement& ESM4Npc::getMovementSettings(const MWWorld::Ptr& ptr) const
+    {
+        return getCustomData(ptr).mMovement;
+    }
+
+    MWWorld::ContainerStore& ESM4Npc::getContainerStore(const MWWorld::Ptr& ptr) const
+    {
+        return getCustomData(ptr).mInventory;
+    }
+
+    osg::Vec3f ESM4Npc::getRotationVector(const MWWorld::Ptr& ptr) const
+    {
+        MWMechanics::Movement& movement = getMovementSettings(ptr);
+        osg::Vec3f vec(movement.mRotation[0], movement.mRotation[1], movement.mRotation[2]);
+        movement.mRotation[0] = 0.0f;
+        movement.mRotation[1] = 0.0f;
+        movement.mRotation[2] = 0.0f;
+        return vec;
+    }
+
+    void ESM4Npc::adjustPosition(const MWWorld::Ptr& ptr, bool force) const
+    {
+        MWBase::Environment::get().getWorld()->adjustPosition(ptr, force);
+    }
+
+    float ESM4Npc::getWalkSpeed(const MWWorld::Ptr& ptr) const
+    {
+        // Measured Bip01 root motion of the vanilla gait files: male/mtforward
+        // advances 85.3 units/s. Using the animation velocity keeps the
+        // playback rate multiplier at ~1.
+        return 85.3f;
+    }
+
+    float ESM4Npc::getRunSpeed(const MWWorld::Ptr& ptr) const
+    {
+        // male/mtfastforward: 342.8 units/s.
+        return 342.8f;
+    }
+
+    float ESM4Npc::getMaxSpeed(const MWWorld::Ptr& ptr) const
+    {
+        const MWMechanics::CreatureStats& stats = getCreatureStats(ptr);
+        return stats.getStance(MWMechanics::CreatureStats::Stance_Run) ? getRunSpeed(ptr) : getWalkSpeed(ptr);
+    }
+
+    float ESM4Npc::getCurrentSpeed(const MWWorld::Ptr& ptr) const
+    {
+        const MWMechanics::Movement& movementSettings = getMovementSettings(ptr);
+        float moveSpeed = getMaxSpeed(ptr) * movementSettings.mSpeedFactor;
+        if (movementSettings.mIsStrafing)
+            moveSpeed *= 0.75f;
+        return moveSpeed;
     }
 }

@@ -479,6 +479,11 @@ namespace MWRender
 
         ControllerMap mControllerMap[sNumBlendMasks];
 
+        // Per-source copy of the holder's text keys with groups renamed (the
+        // shared KeyframeManager cache is never mutated). Used to map FNV
+        // sequence names onto the group tokens the CharacterController requests.
+        std::optional<SceneUtil::TextKeyMap> mRenamedTextKeys;
+
         const SceneUtil::TextKeyMap& getTextKeys() const;
 
         osg::ref_ptr<const SceneUtil::AnimBlendRules> mAnimBlendRules;
@@ -624,6 +629,8 @@ namespace MWRender
 
     const SceneUtil::TextKeyMap& Animation::AnimSource::getTextKeys() const
     {
+        if (mRenamedTextKeys.has_value())
+            return *mRenamedTextKeys;
         return mKeyframes->mTextKeys;
     }
 
@@ -666,8 +673,8 @@ namespace MWRender
             loadAdditionalAnimations(kfname, baseModel);
     }
 
-    std::shared_ptr<Animation::AnimSource> Animation::addSingleAnimSource(
-        VFS::Path::NormalizedView kfname, const std::string& baseModel)
+    std::shared_ptr<Animation::AnimSource> Animation::addSingleAnimSource(VFS::Path::NormalizedView kfname,
+        const std::string& baseModel, const std::map<std::string, std::string, std::less<>>* groupRenames)
     {
         if (!mResourceSystem->getVFS()->exists(kfname))
             return nullptr;
@@ -680,6 +687,10 @@ namespace MWRender
         std::shared_ptr<AnimSource> animsrc = std::make_shared<AnimSource>();
 
         animsrc->mKeyframes = std::move(keyframes);
+
+        if (groupRenames != nullptr)
+            animsrc->mRenamedTextKeys
+                = SceneUtil::renameTextKeyGroups(animsrc->mKeyframes->mTextKeys, *groupRenames);
 
         const NodeMap& nodeMap = getNodeMap();
         const auto& controllerMap = animsrc->mKeyframes->mKeyframeControllers;

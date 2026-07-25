@@ -60,6 +60,28 @@ namespace SceneUtil
         std::set<std::string, std::less<>> mGroups;
         std::multimap<float, std::string> mTextKeyByTime;
     };
+
+    // Returns a copy of `keys` with each entry's group prefix (the text before
+    // ": ") replaced according to `renames`; unmatched groups and keys without
+    // a separator pass through unchanged.
+    inline TextKeyMap renameTextKeyGroups(
+        const TextKeyMap& keys, const std::map<std::string, std::string, std::less<>>& renames)
+    {
+        TextKeyMap result;
+        for (const auto& [time, textKey] : keys)
+        {
+            std::string renamed = textKey;
+            const auto separator = textKey.find(": ");
+            if (separator != std::string::npos)
+            {
+                const auto rename = renames.find(std::string_view(textKey).substr(0, separator));
+                if (rename != renames.end())
+                    renamed = rename->second + textKey.substr(separator);
+            }
+            result.emplace(time, std::move(renamed));
+        }
+        return result;
+    }
 }
 
 #endif

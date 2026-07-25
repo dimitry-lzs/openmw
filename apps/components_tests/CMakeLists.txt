@@ -73,6 +73,8 @@ file(GLOB UNITTEST_SRC_FILES
     toutf8/toutf8.cpp
 
     esm4/includes.cpp
+    esm4/testloadpack.cpp
+    esm4/testwanderpackage.cpp
 
     fx/lexer.cpp
     fx/technique.cpp
@@ -95,6 +97,7 @@ file(GLOB UNITTEST_SRC_FILES
     vfs/testpathutil.cpp
 
     sceneutil/osgacontroller.cpp
+    sceneutil/textkeymap.cpp
     sceneutil/riggeometry.cpp
 
     bsa/testbsafile.cpp

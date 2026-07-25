@@ -319,8 +319,12 @@ namespace MWMechanics
         // randomly idle or wander near spawn point
         else if (storage.mAllowedPositions.empty() && mDistance > 0 && !storage.mIsWanderingManually)
         {
-            // Typically want to idle for a short time before the next wander
-            if (Misc::Rng::rollDice(100, prng) >= 96)
+            // Typically want to idle for a short time before the next wander.
+            // ESM4 content has no pathgrids and relies on this navmesh branch
+            // alone; Bethesda sandbox NPCs read much livelier than Morrowind
+            // wanderers, so start a new leg three times as often there.
+            const int idleChance = actor.getCell()->getCell()->getId().is<ESM::FormId>() ? 88 : 96;
+            if (Misc::Rng::rollDice(100, prng) >= idleChance)
             {
                 wanderNearStart(actor, storage, mDistance);
             }

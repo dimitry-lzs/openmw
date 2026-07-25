@@ -16,8 +16,12 @@ namespace DetourNavigator
             return std::nullopt;
         const Settings& settings = navigator.getSettings();
         const auto locked = navMesh->lock();
+        // Search for the start polygon with the same tolerance findSmoothPath uses
+        // (polyDistanceFactor): an actor standing in a pocket eroded around clutter
+        // by its own agent radius must still be able to pick wander destinations.
+        constexpr float polyDistanceFactor = 4;
         const auto result = DetourNavigator::findRandomPointAroundCircle(locked->getQuery(),
-            toNavMeshCoordinates(settings.mRecast, agentBounds.mHalfExtents),
+            toNavMeshCoordinates(settings.mRecast, agentBounds.mHalfExtents) * polyDistanceFactor,
             toNavMeshCoordinates(settings.mRecast, start), toNavMeshCoordinates(settings.mRecast, maxRadius),
             includeFlags, prng);
         if (!result)

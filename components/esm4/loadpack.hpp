@@ -41,6 +41,14 @@ namespace ESM4
 
     struct AIPackage
     {
+        // FO3/FNV package types (PKDT type field; verified against
+        // FalloutNV.esm: e.g. TumblweedsWander = 5, DefaultSandbox* = 12).
+        enum PackageType : std::int32_t
+        {
+            Type_Wander = 5,
+            Type_Sandbox = 12,
+        };
+
 #pragma pack(push, 1)
         struct PKDT // data
         {
