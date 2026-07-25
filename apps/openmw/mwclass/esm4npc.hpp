@@ -68,6 +68,11 @@ namespace MWClass
         // and canWalk() also feeds the navigator's walk flag for pathfinding.
         bool canWalk(const MWWorld::ConstPtr& ptr) const override { return true; }
 
+        // Only bipedal actors play turn-in-place animations (turnleft/turnright,
+        // loaded from mtturnleft/mtturnright.kf); it also selects the humanoid
+        // weapon-priority and combat-AI paths.
+        bool isBipedal(const MWWorld::ConstPtr& ptr) const override { return true; }
+
         MWMechanics::CreatureStats& getCreatureStats(const MWWorld::Ptr& ptr) const override;
         MWMechanics::Movement& getMovementSettings(const MWWorld::Ptr& ptr) const override;
         osg::Vec3f getRotationVector(const MWWorld::Ptr& ptr) const override;
