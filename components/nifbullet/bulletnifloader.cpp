@@ -1,5 +1,6 @@
 #include "bulletnifloader.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <sstream>
 #include <tuple>
