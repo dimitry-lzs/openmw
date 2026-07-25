@@ -38,6 +38,7 @@
     Feature: Render Fallout: New Vegas NPCs (race body/head parts, hair, equipped armor)
     Feature: Apply Fallout 3/New Vegas FaceGen face morphs to NPCs (geometry, texture tint, facial hair, eye/hair textures)
     Feature: Play Fallout: New Vegas kf animations on NPCs (NiControllerSequence loading, compact B-spline sampling, standing idle)
+    Feature: Fallout: New Vegas NPCs are physics-backed mechanics actors that walk/run/turn with vanilla locomotion (BSBound collision boxes, navmesh over bhk convex hulls, wander/sandbox AI packages)
     Task #9084: cell:getAll() adds cell data to the save file
     Task #9116: element.content["name"] causes an error if it doesn't exist
 

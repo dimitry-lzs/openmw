@@ -20,10 +20,12 @@ simulation largely unstarted)
   statics, lighting, and FO3-era BSShader materials (skin/hair shader fixes:
   see [reports/facegen](reports/facegen/facegen.md) and the NPC milestone).
   Remaining: distant LOD/terrain polish, weather/imagespace effects, water.
-- [x] **Physics & collision — 70%**: native bhk Havok→Bullet collision with
-  layer filtering (`feature/bhk-collision`). Remaining:
-  `animateCollisionShapes` support, navmesh generation from bhk convex hulls
-  (currently AI-only warnings).
+- [x] **Physics & collision — 80%**: native bhk Havok→Bullet collision with
+  layer filtering (`feature/bhk-collision`); NPCs are physics actors with
+  BSBound half-extents, ground-clamped and collidable, and the navmesh
+  digests bhk convex hulls
+  ([reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)).
+  Remaining: `animateCollisionShapes` support, ragdoll/constraints.
 
 ## Characters
 
@@ -34,20 +36,25 @@ simulation largely unstarted)
   Reports: [facegen](reports/facegen/facegen.md). Remaining: the `_hl` hair
   highlight-mask shader, female head-list fallback edge case, FO3_Hat rigid
   armor placement.
-- [ ] **Animation — 30%**: the Gamebryo/kf pipeline exists (NiControllerSequence
+- [ ] **Animation — 50%**: the Gamebryo/kf pipeline exists (NiControllerSequence
   loading, compact B-spline track sampling, accumulation-root pinning, the
-  root-relative→model-space skin rewrite) and every FNV NPC plays the
-  vanilla standing idle, grounded, with FaceGen identity intact
-  ([reports/fnv-animations](reports/fnv-animations/fnv-animations.md)).
-  Remaining: locomotion with real root accumulation, weapon-stance idles,
-  furniture-use animations (why Doc still stands through his chair),
-  dialogue talk/head-track, vis/morph controller tracks.
+  root-relative→model-space skin rewrite;
+  [reports/fnv-animations](reports/fnv-animations/fnv-animations.md)), and
+  FNV NPCs are mechanics actors that walk/run/turn with the vanilla gait
+  files via root-motion accumulation — Doc Mitchell wanders his house
+  ([reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)).
+  Remaining: weapon-stance gaits/idles, furniture-use animations (why Doc
+  still stands through his chair), dialogue talk/head-track, vis/morph
+  controller tracks, swim/sneak sets.
 - [ ] **Creatures — 0%**: creature records load but render nothing.
 
 ## Simulation
 
-- [ ] **AI — 0%**: AI packages (schedules, travel, sit/sandbox), furniture
-  markers, detection/aggro, combat AI.
+- [ ] **AI — 10%**: wander/sandbox packages make NPCs stroll (radius only —
+  schedules, conditions, and locations ignored;
+  [reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)).
+  Remaining: package schedules/conditions, travel, sit/sandbox with
+  furniture markers, detection/aggro, combat AI.
 - [ ] **Dialogue & quests — 0%**: topic/dialogue UI, quest stages,
   objectives, reputation-gated branches.
 - [ ] **Scripting — 0%**: Obsidian's script bytecode/functions (the engine
