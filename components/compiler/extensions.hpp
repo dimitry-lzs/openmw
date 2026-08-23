@@ -97,11 +97,16 @@ namespace Compiler
         /// \note Currently only segment 3 and segment 5 opcodes are supported.
 
         void generateFunctionCode(int keyword, std::vector<Interpreter::Type_Code>& code, Literals& literals,
-            const std::string& id, int optionalArguments) const;
+            const std::string& id, int optionalArguments, bool explicitOnStack = false) const;
+        ///< \param explicitOnStack the caller has already pushed the explicit
+        /// reference as a value, so nothing names it here. Fallout's `ref`
+        /// locals need this: which object `rTarget.Enable` acts on is only
+        /// known at run time.
         ///< Append code for function to \a code.
 
         void generateInstructionCode(int keyword, std::vector<Interpreter::Type_Code>& code, Literals& literals,
-            const std::string& id, int optionalArguments) const;
+            const std::string& id, int optionalArguments, bool explicitOnStack = false) const;
+        ///< \param explicitOnStack see generateFunctionCode.
         ///< Append code for function to \a code.
 
         void listKeywords(std::vector<std::string>& keywords) const;

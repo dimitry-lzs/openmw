@@ -70,11 +70,24 @@ namespace Compiler
 
         void div(CodeContainer& code, char valueType1, char valueType2);
 
+        /// Fallout's `&&` and `||`: both operands as truth values, result 0 or 1.
+        void logicalAnd(CodeContainer& code, char valueType1, char valueType2);
+
+        void logicalOr(CodeContainer& code, char valueType1, char valueType2);
+
         void convert(CodeContainer& code, char fromType, char toType);
 
         void exit(CodeContainer& code);
 
         void message(CodeContainer& code, Literals& literals, const std::string& message, int buttons);
+
+        /// Fallout only: a call the extensions table does not know. Pushes the
+        /// name so the engine can say which one, then a no-op that consumes it.
+        void missingFunction(CodeContainer& code, Literals& literals, const std::string& name);
+
+        /// The same in expression position, where it has to leave a value: the
+        /// no-op yields 0.
+        void missingFunctionValue(CodeContainer& code, Literals& literals, const std::string& name);
 
         void report(CodeContainer& code, Literals& literals, const std::string& message);
 

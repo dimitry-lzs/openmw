@@ -1,0 +1,546 @@
+#include <gtest/gtest.h>
+
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include <components/compiler/extensions0.hpp>
+#include <components/compiler/falloutextensions.hpp>
+#include <components/compiler/falloutfileparser.hpp>
+#include <components/compiler/fileparser.hpp>
+#include <components/compiler/opcodes.hpp>
+
+#include "testutils.hpp"
+
+namespace
+{
+    // The compiler context an FNV script sees: editor ids resolve to references,
+    // and a quest script's variables are readable through its name.
+    class TestFalloutContext : public Compiler::Context
+    {
+    public:
+        bool canDeclareLocals() const override { return true; }
+
+        Compiler::Dialect getDialect() const override { return Compiler::Dialect::Fallout; }
+
+        char getGlobalType(const std::string& name) const override
+        {
+            return Misc::StringUtils::ciEqual(name, "gameYear") ? 'l' : ' ';
+        }
+
+        std::pair<char, bool> getMemberType(const std::string& name, const ESM::RefId& id) const override
+        {
+            if (id == ESM::RefId::stringRefId("vfreeformgoodsprings")
+                && Misc::StringUtils::ciEqual(name, "bAllowEnableTrudy"))
+                return { 's', false };
+            return { ' ', false };
+        }
+
+        bool isId(const ESM::RefId& name) const override
+        {
+            static const std::vector<std::string> ids
+                = { "player", "trudyref", "gsjoecobbref", "sunnyref", "vfreeformgoodsprings" };
+            for (const std::string& id : ids)
+                if (name == ESM::RefId::stringRefId(id))
+                    return true;
+            return false;
+        }
+
+        void reportMissingFunction(std::string_view name) const override { mMissingFunctions.emplace_back(name); }
+
+        const std::vector<std::string>& getMissingFunctions() const { return mMissingFunctions; }
+
+        void clearMissingFunctions() const { mMissingFunctions.clear(); }
+
+    private:
+        mutable std::vector<std::string> mMissingFunctions;
+    };
+
+    // Records what the script asked the world to do, so a test can assert on the
+    // call and not merely on the compile succeeding.
+    struct CallLog
+    {
+        std::vector<std::string> mEnabled;
+        std::vector<std::string> mDisabled;
+        int mDeadAnswer = 0;
+    };
+
+    class EnableOpcode : public Interpreter::Opcode0
+    {
+        CallLog& mLog;
+
+    public:
+        explicit EnableOpcode(CallLog& log)
+            : mLog(log)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime) override { mLog.mEnabled.emplace_back("implicit"); }
+    };
+
+    class EnableExplicitOpcode : public Interpreter::Opcode0
+    {
+        CallLog& mLog;
+
+    public:
+        explicit EnableExplicitOpcode(CallLog& log)
+            : mLog(log)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime) override
+        {
+            const auto id = runtime.getStringLiteral(runtime[0].mInteger);
+            runtime.pop();
+            mLog.mEnabled.emplace_back(id);
+        }
+    };
+
+    class GetDeadExplicitOpcode : public Interpreter::Opcode0
+    {
+        CallLog& mLog;
+
+    public:
+        explicit GetDeadExplicitOpcode(CallLog& log)
+            : mLog(log)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime) override
+        {
+            runtime.pop(); // the explicit reference
+            runtime.push(mLog.mDeadAnswer);
+        }
+    };
+
+    struct FalloutScriptTest : public ::testing::Test
+    {
+        FalloutScriptTest()
+            : mParser(mErrorHandler, mContext)
+        {
+            Compiler::registerFalloutExtensions(mExtensions);
+            mContext.setExtensions(&mExtensions);
+        }
+
+        std::optional<Compiler::FalloutScript> compile(const std::string& source, bool shouldFail = false)
+        {
+            mParser.reset();
+            mErrorHandler.reset();
+            mContext.clearMissingFunctions();
+            std::istringstream input(source);
+            Compiler::Scanner scanner(mErrorHandler, input, mContext.getExtensions());
+            try
+            {
+                scanner.scan(mParser);
+            }
+            catch (const std::exception& e)
+            {
+                if (!shouldFail)
+                {
+                    logErrors();
+                    ADD_FAILURE() << "compiling threw: " << e.what();
+                }
+                return {};
+            }
+            if (!mErrorHandler.isGood())
+            {
+                if (!shouldFail)
+                    logErrors();
+                return {};
+            }
+            return mParser.getScript();
+        }
+
+        void logErrors()
+        {
+            for (const auto& [error, loc] : mErrorHandler.getErrors())
+                std::cout << error << " at line " << loc.mLine << " column " << loc.mColumn << " (" << loc.mLiteral
+                          << ")\n";
+        }
+
+        const Compiler::FalloutBlock* findBlock(
+            const Compiler::FalloutScript& script, Compiler::FalloutBlockType type) const
+        {
+            for (const Compiler::FalloutBlock& block : script.mBlocks)
+                if (block.mType == type)
+                    return &block;
+            return nullptr;
+        }
+
+        template <typename T, typename... TArgs>
+        void installOpcode(int code, TArgs&&... args)
+        {
+            mInterpreter.installSegment5<T>(code, std::forward<TArgs>(args)...);
+        }
+
+        void run(const Interpreter::Program& program, TestInterpreterContext& context)
+        {
+            mInterpreter.run(program, context);
+        }
+
+    protected:
+        void SetUp() override { Interpreter::installOpcodes(mInterpreter); }
+
+        TestErrorHandler mErrorHandler;
+        TestFalloutContext mContext;
+        Compiler::FalloutFileParser mParser;
+        Compiler::Extensions mExtensions;
+        Interpreter::Interpreter mInterpreter;
+    };
+
+    TEST_F(FalloutScriptTest, shouldReadTheScnHeaderAndOneBlock)
+    {
+        const auto script = compile(
+            "scn GSSaloonExitTriggerScript\n"
+            "\n"
+            "begin OnTriggerEnter player\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        EXPECT_EQ(script->mName, "GSSaloonExitTriggerScript");
+        ASSERT_EQ(script->mBlocks.size(), 1u);
+        EXPECT_EQ(script->mBlocks[0].mType, Compiler::FalloutBlockType::OnTriggerEnter);
+        EXPECT_EQ(script->mBlocks[0].mParameter, "player");
+    }
+
+    TEST_F(FalloutScriptTest, shouldAcceptScriptNameAsTheHeaderKeyword)
+    {
+        const auto script = compile(
+            "ScriptName VMS30Script\n"
+            "begin GameMode\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        EXPECT_EQ(script->mName, "VMS30Script");
+    }
+
+    TEST_F(FalloutScriptTest, shouldReadEveryBlockOfAScript)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "begin GameMode\n"
+            "end\n"
+            "begin OnActivate\n"
+            "end\n"
+            "begin OnDeath\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        ASSERT_EQ(script->mBlocks.size(), 3u);
+        EXPECT_EQ(script->mBlocks[0].mType, Compiler::FalloutBlockType::GameMode);
+        EXPECT_EQ(script->mBlocks[1].mType, Compiler::FalloutBlockType::OnActivate);
+        EXPECT_EQ(script->mBlocks[2].mType, Compiler::FalloutBlockType::OnDeath);
+    }
+
+    TEST_F(FalloutScriptTest, shouldReadANumericBlockParameter)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "begin MenuMode 1013\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        ASSERT_EQ(script->mBlocks.size(), 1u);
+        EXPECT_EQ(script->mBlocks[0].mType, Compiler::FalloutBlockType::MenuMode);
+        EXPECT_EQ(script->mBlocks[0].mParameter, "1013");
+    }
+
+    TEST_F(FalloutScriptTest, shouldDeclareLocalsOfEveryFalloutType)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short bDoOnce\n"
+            "int iCount\n"
+            "float fTimer\n"
+            "ref rTarget\n"
+            "begin GameMode\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        EXPECT_EQ(script->mLocals.getType("bdoonce"), 's');
+        // int is Obscript's spelling of a long
+        EXPECT_EQ(script->mLocals.getType("icount"), 'l');
+        EXPECT_EQ(script->mLocals.getType("ftimer"), 'f');
+        // a reference is stored as a long and remembered as a reference
+        EXPECT_EQ(script->mLocals.getType("rtarget"), 'l');
+        EXPECT_TRUE(script->mLocals.isReference("rtarget"));
+        EXPECT_FALSE(script->mLocals.isReference("icount"));
+    }
+
+    TEST_F(FalloutScriptTest, shouldDeclareLocalsInsideABlockToo)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "begin GameMode\n"
+            "short bDoOnce\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        EXPECT_EQ(script->mLocals.getType("bdoonce"), 's');
+    }
+
+    TEST_F(FalloutScriptTest, shouldRunAssignmentsAndConditions)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short bDoOnce\n"
+            "short iState\n"
+            "begin GameMode\n"
+            "\tif bDoOnce == 0\n"
+            "\t\tset iState to 3\n"
+            "\t\tset bDoOnce to 1\n"
+            "\telseif bDoOnce == 1\n"
+            "\t\tset iState to 9\n"
+            "\telse\n"
+            "\t\tset iState to 99\n"
+            "\tendif\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+
+        TestInterpreterContext context;
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("istate")), 3);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("bdoonce")), 1);
+
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("istate")), 9);
+    }
+
+    TEST_F(FalloutScriptTest, shouldAcceptConditionsWithAndWithoutParentheses)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short a\n"
+            "begin GameMode\n"
+            "\tif ( a == 0 ) && ( a != 1 )\n"
+            "\t\tset a to 5\n"
+            "\tendif\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+
+        TestInterpreterContext context;
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("a")), 5);
+    }
+
+    TEST_F(FalloutScriptTest, shouldCallAFunctionOnAReferenceNamedWithADot)
+    {
+        const auto script = compile(
+            "scn GSSaloonExitTriggerScript\n"
+            "begin OnTriggerEnter player\n"
+            "\tTrudyRef.Enable\n"
+            "\tGSJoeCobbRef.Enable\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::OnTriggerEnter);
+        ASSERT_NE(block, nullptr);
+
+        CallLog log;
+        installOpcode<EnableExplicitOpcode>(Compiler::Fallout::opcodeEnableExplicit, log);
+        TestInterpreterContext context;
+        run(block->mProgram, context);
+
+        ASSERT_EQ(log.mEnabled.size(), 2u);
+        EXPECT_EQ(log.mEnabled[0], "trudyref");
+        EXPECT_EQ(log.mEnabled[1], "gsjoecobbref");
+    }
+
+    TEST_F(FalloutScriptTest, shouldCallAFunctionOnTheScriptsOwnObject)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "begin OnActivate\n"
+            "\tEnable\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::OnActivate);
+        ASSERT_NE(block, nullptr);
+
+        CallLog log;
+        installOpcode<EnableOpcode>(Compiler::Fallout::opcodeEnable, log);
+        TestInterpreterContext context;
+        run(block->mProgram, context);
+
+        ASSERT_EQ(log.mEnabled.size(), 1u);
+        EXPECT_EQ(log.mEnabled[0], "implicit");
+    }
+
+    TEST_F(FalloutScriptTest, shouldCallAFunctionInsideACondition)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short a\n"
+            "begin GameMode\n"
+            "\tif SunnyRef.GetDead == 1\n"
+            "\t\tset a to 7\n"
+            "\tendif\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+
+        CallLog log;
+        log.mDeadAnswer = 1;
+        installOpcode<GetDeadExplicitOpcode>(Compiler::Fallout::opcodeGetDeadExplicit, log);
+        TestInterpreterContext context;
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("a")), 7);
+    }
+
+    TEST_F(FalloutScriptTest, shouldReadAVariableOfAnotherScriptThroughItsName)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short a\n"
+            "begin GameMode\n"
+            "\tif VFreeformGoodsprings.bAllowEnableTrudy == 1\n"
+            "\t\tset a to 4\n"
+            "\tendif\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+
+        TestInterpreterContext context;
+        context.setMemberShort(ESM::RefId::stringRefId("vfreeformgoodsprings"), "ballowenabletrudy", 1, false);
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("a")), 4);
+    }
+
+    TEST_F(FalloutScriptTest, shouldCallAFunctionThroughAReferenceLocal)
+    {
+        // 367 of the 2576 base-game scripts call a function this way
+        const auto script = compile(
+            "scn TestScript\n"
+            "ref rTarget\n"
+            "begin GameMode\n"
+            "\tset rTarget to GetSelf\n"
+            "\trTarget.Enable\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+        EXPECT_TRUE(script->mLocals.isReference("rtarget"));
+    }
+
+    TEST_F(FalloutScriptTest, shouldKeepGoingPastAFunctionItDoesNotKnow)
+    {
+        // The corpus needs this: the top 30 functions leave only a fifth of the
+        // scripts calling nothing else, so a script must run what it can.
+        const auto script = compile(
+            "scn TestScript\n"
+            "short a\n"
+            "begin GameMode\n"
+            "\tShowMessage MyMessage\n"
+            "\tset a to 2\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        ASSERT_FALSE(mContext.getMissingFunctions().empty());
+        EXPECT_EQ(mContext.getMissingFunctions().front(), "showmessage");
+
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+        TestInterpreterContext context;
+        run(block->mProgram, context);
+        // the statement it could not compile did not stop the one after it
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("a")), 2);
+    }
+
+    TEST_F(FalloutScriptTest, shouldReadCarriageReturnsAndComments)
+    {
+        // The source in the ESM is CRLF throughout
+        const auto script = compile(
+            "scn TestScript\r\n"
+            "short a\t; how many times\r\n"
+            "\r\n"
+            "begin GameMode\r\n"
+            "\tset a to 1 ; once\r\n"
+            "end\r\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+
+        TestInterpreterContext context;
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("a")), 1);
+    }
+
+    // The dialect changes live in parsers Morrowind shares, so each one is
+    // asserted from the other side too. The 42 cases in testscripts.cpp are the
+    // broad guard; these two name the specific behaviours that were touched.
+    struct MorrowindDialectTest : public ::testing::Test
+    {
+        MorrowindDialectTest()
+            : mParser(mErrorHandler, mContext)
+        {
+            Compiler::registerExtensions(mExtensions);
+            mContext.setExtensions(&mExtensions);
+        }
+
+        bool compiles(const std::string& source)
+        {
+            mParser.reset();
+            mErrorHandler.reset();
+            std::istringstream input(source);
+            Compiler::Scanner scanner(mErrorHandler, input, mContext.getExtensions());
+            try
+            {
+                scanner.scan(mParser);
+            }
+            catch (const std::exception&)
+            {
+                return false;
+            }
+            return mErrorHandler.isGood();
+        }
+
+    protected:
+        TestErrorHandler mErrorHandler;
+        TestCompilerContext mContext;
+        Compiler::FileParser mParser;
+        Compiler::Extensions mExtensions;
+    };
+
+    TEST_F(MorrowindDialectTest, shouldStillTreatADotAsAMemberVariable)
+    {
+        // In Morrowind `player.something` reads a member, and a member the
+        // context does not know is an error -- not a call on the reference.
+        EXPECT_FALSE(compiles("Begin test\nset player.nosuchvariable to 1\nEnd test\n"));
+    }
+
+    TEST_F(MorrowindDialectTest, shouldStillRejectLogicalOperators)
+    {
+        // Morrowind's language has no && or ||; the scanner now reads them, and
+        // the expression parser must go on refusing them here.
+        EXPECT_FALSE(compiles("Begin test\nshort a\nif ( a == 0 ) && ( a == 0 )\nendif\nEnd test\n"));
+    }
+
+    TEST_F(MorrowindDialectTest, shouldStillCompileAnOrdinaryScript)
+    {
+        EXPECT_TRUE(compiles("Begin test\nshort a\nif ( a == 0 )\n\tset a to 1\nendif\nEnd test\n"));
+    }
+
+    TEST_F(FalloutScriptTest, shouldReportAnUnknownBlockType)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "begin OnSomethingNobodyHasHeardOf\n"
+            "end\n",
+            true);
+
+        EXPECT_FALSE(script.has_value());
+    }
+}

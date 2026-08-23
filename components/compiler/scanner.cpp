@@ -465,6 +465,24 @@ namespace Compiler
 
             special = S_member;
         }
+        else if (c == '&' || c == '|')
+        {
+            const bool isAnd = c == '&';
+            MultiChar next;
+            if (get(next))
+            {
+                if (next == c)
+                    special = isAnd ? S_and : S_or;
+                else
+                {
+                    // Obscript accepts a single character for either operator
+                    putback(next);
+                    special = isAnd ? S_and : S_or;
+                }
+            }
+            else
+                special = isAnd ? S_and : S_or;
+        }
         else if (startsComparisonOperator(c))
         {
             TokenLoc loc = mLoc;

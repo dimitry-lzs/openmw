@@ -22,6 +22,40 @@
 
 namespace Compiler
 {
+    namespace
+    {
+        /// Consumes what looks like the arguments of a Fallout call the
+        /// extensions table does not know: the source does not say how many it
+        /// takes, so everything up to the next operator, bracket or end of line
+        /// goes with it. Without this the argument names would be read as
+        /// operands of their own and the rest of the condition would be lost.
+        class MissingFunctionArguments : public Parser
+        {
+        public:
+            using Parser::Parser;
+
+            bool parseInt(int value, const TokenLoc& loc, Scanner& scanner) override { return true; }
+
+            bool parseFloat(float value, const TokenLoc& loc, Scanner& scanner) override { return true; }
+
+            bool parseName(const std::string& name, const TokenLoc& loc, Scanner& scanner) override { return true; }
+
+            bool parseKeyword(int keyword, const TokenLoc& loc, Scanner& scanner) override
+            {
+                scanner.putbackKeyword(keyword, loc);
+                return false;
+            }
+
+            bool parseSpecial(int code, const TokenLoc& loc, Scanner& scanner) override
+            {
+                scanner.putbackSpecial(code, loc);
+                return false;
+            }
+
+            void parseEOF(Scanner& scanner) override {}
+        };
+    }
+
     int ExprParser::getPriority(char op)
     {
         switch (op)
@@ -30,6 +64,11 @@ namespace Compiler
 
                 return 0;
 
+            case '&': // &&
+            case '|': // ||
+
+                return 1;
+
             case 'e': // ==
             case 'n': // !=
             case 'l': // <
@@ -37,21 +76,21 @@ namespace Compiler
             case 'g': // <
             case 'G': // >=
 
-                return 1;
+                return 2;
 
             case '+':
             case '-':
 
-                return 2;
+                return 3;
 
             case '*':
             case '/':
 
-                return 3;
+                return 4;
 
             case 'm':
 
-                return 4;
+                return 5;
         }
 
         return 0;
@@ -142,6 +181,24 @@ namespace Compiler
                 Generator::div(mCode, getOperandType(1), getOperandType());
                 popOperator();
                 replaceBinaryOperands();
+                break;
+
+            case '&':
+
+                Generator::logicalAnd(mCode, getOperandType(1), getOperandType());
+                popOperator();
+                popOperand();
+                popOperand();
+                mOperands.push_back('l');
+                break;
+
+            case '|':
+
+                Generator::logicalOr(mCode, getOperandType(1), getOperandType());
+                popOperator();
+                popOperand();
+                popOperand();
+                mOperands.push_back('l');
                 break;
 
             case 'e':
@@ -288,6 +345,22 @@ namespace Compiler
                 if (mMemberOp && handleMemberAccess(name))
                     return true;
 
+                if (getContext().getDialect() == Dialect::Fallout && mMemberOp)
+                {
+                    // `SomeRef.SomethingWeDoNotKnow` -- a call, not a variable
+                    const std::string name2 = Misc::StringUtils::lowerCase(name);
+                    getContext().reportMissingFunction(name2);
+                    Generator::missingFunctionValue(mCode, mLiterals, name2);
+                    MissingFunctionArguments arguments(getErrorHandler(), getContext());
+                    scanner.scan(arguments);
+                    mTokenLoc = loc;
+                    mExplicit.clear();
+                    mMemberOp = false;
+                    mNextOperand = false;
+                    mOperands.push_back('l');
+                    return true;
+                }
+
                 return Parser::parseName(name, loc, scanner);
             }
             else
@@ -328,6 +401,20 @@ namespace Compiler
             if (mExplicit.empty() && getContext().isId(ESM::RefId::stringRefId(name2)))
             {
                 mExplicit = std::move(name2);
+                return true;
+            }
+
+            if (getContext().getDialect() == Dialect::Fallout)
+            {
+                // Not a variable, not a reference: a call the table does not
+                // know. It yields 0 so the condition around it still compiles.
+                getContext().reportMissingFunction(name2);
+                Generator::missingFunctionValue(mCode, mLiterals, name2);
+                MissingFunctionArguments arguments(getErrorHandler(), getContext());
+                scanner.scan(arguments);
+                mTokenLoc = loc;
+                mNextOperand = false;
+                mOperands.push_back('l');
                 return true;
             }
 
@@ -389,7 +476,12 @@ namespace Compiler
 
         if (!mExplicit.empty())
         {
-            if (mRefOp && mNextOperand)
+            // Obscript writes `Ref.Function` where Morrowind writes
+            // `Ref->Function`; a `.` followed by a name is still a member
+            // variable, which is why this is decided here and not at the dot.
+            const bool explicitCall = mRefOp || (mMemberOp && getContext().getDialect() == Dialect::Fallout);
+
+            if (explicitCall && mNextOperand)
             {
 
                 // check for custom extensions
@@ -416,6 +508,7 @@ namespace Compiler
                         mOperands.push_back(returnType);
                         mExplicit.clear();
                         mRefOp = false;
+                        mMemberOp = false;
 
                         mNextOperand = false;
                         return true;
@@ -577,6 +670,11 @@ namespace Compiler
                     break;
                 case Scanner::S_cmpGE:
                     c = 'G';
+                    break;
+                case Scanner::S_and:
+                case Scanner::S_or:
+                    if (getContext().getDialect() == Dialect::Fallout)
+                        c = code == Scanner::S_and ? '&' : '|';
                     break;
             }
 

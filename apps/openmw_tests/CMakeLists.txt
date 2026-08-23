@@ -20,6 +20,7 @@ file(GLOB UNITTEST_SRC_FILES
     mwgui/weightedsearch.cpp
 
     mwscript/testscripts.cpp
+    mwscript/testfalloutscripts.cpp
 )
 
 if (MSVC)

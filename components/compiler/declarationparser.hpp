@@ -19,9 +19,15 @@ namespace Compiler
         Locals& mLocals;
         State mState;
         char mType;
+        bool mReference;
 
     public:
         DeclarationParser(ErrorHandler& errorHandler, const Context& context, Locals& locals);
+
+        /// Start parsing a declaration whose type word the caller has already
+        /// read. Fallout spells two of its types (`int`, `ref`) with words the
+        /// scanner does not know as keywords.
+        void startWithType(char type);
 
         bool parseName(const std::string& name, const TokenLoc& loc, Scanner& scanner) override;
         ///< Handle a name token.

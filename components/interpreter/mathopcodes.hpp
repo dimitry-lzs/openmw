@@ -70,6 +70,32 @@ namespace Interpreter
         }
     };
 
+    /// Fallout's `&&` and `||`. Both sides are always evaluated, as they are
+    /// in the game's own compiled scripts, and the result is 0 or 1.
+    template <typename C>
+    class OpLogical : public Opcode0
+    {
+    public:
+        void execute(Runtime& runtime) override
+        {
+            const int result = C()(runtime[1].mInteger != 0, runtime[0].mInteger != 0) ? 1 : 0;
+
+            runtime.pop();
+
+            runtime[0].mInteger = result;
+        }
+    };
+
+    struct LogicalAnd
+    {
+        bool operator()(bool a, bool b) const { return a && b; }
+    };
+
+    struct LogicalOr
+    {
+        bool operator()(bool a, bool b) const { return a || b; }
+    };
+
     template <typename T, typename C>
     class OpCompare : public Opcode0
     {

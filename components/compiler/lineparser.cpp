@@ -63,7 +63,21 @@ namespace Compiler
         , mType(0)
         , mExprParser(errorHandler, context, locals, literals)
         , mAllowExpression(allowExpression)
+        , mExplicitIsLocal(false)
     {
+    }
+
+    void LineParser::parseMissingFunction(const std::string& name, const TokenLoc& loc, Scanner& scanner)
+    {
+        getContext().reportMissingFunction(Misc::StringUtils::lowerCase(name));
+        Generator::missingFunction(mCode, mLiterals, Misc::StringUtils::lowerCase(name));
+
+        // Whatever arguments it takes go with it: the source does not say how
+        // many, and guessing would leave them as a broken statement of their
+        // own.
+        SkipParser skip(getErrorHandler(), getContext(), true);
+        scanner.scan(skip);
+        mState = EndState;
     }
 
     bool LineParser::parseInt(int value, const TokenLoc& loc, Scanner& scanner)
@@ -183,7 +197,29 @@ namespace Compiler
         {
             mState = PotentialExplicitState;
             mExplicit = Misc::StringUtils::lowerCase(name);
+            mExplicitIsLocal = false;
             return true;
+        }
+
+        if (getContext().getDialect() == Dialect::Fallout)
+        {
+            // `rTarget.Enable`: 367 of the 2576 base-game scripts call a
+            // function through a reference they hold in a local.
+            if (mState == BeginState && mLocals.isReference(name))
+            {
+                mState = PotentialExplicitState;
+                mExplicit = Misc::StringUtils::lowerCase(name);
+                mExplicitIsLocal = true;
+                return true;
+            }
+
+            // A bare name at the start of a statement is a call, and the only
+            // reason it is not a keyword is that the table does not have it.
+            if (mState == BeginState || mState == ExplicitState)
+            {
+                parseMissingFunction(name, loc, scanner);
+                return false;
+            }
         }
 
         if (mState == BeginState && mAllowExpression)
@@ -278,7 +314,13 @@ namespace Compiler
                     std::vector<Interpreter::Type_Code> code;
                     int optionals = mExprParser.parseArguments(argumentType, scanner, code, keyword);
                     mCode.insert(mCode.end(), code.begin(), code.end());
-                    extensions->generateInstructionCode(keyword, mCode, mLiterals, mExplicit, optionals);
+                    if (mExplicitIsLocal)
+                    {
+                        Generator::fetchLocal(mCode, 'l', mLocals.getIndex(mExplicit));
+                        extensions->generateInstructionCode(keyword, mCode, mLiterals, {}, optionals, true);
+                    }
+                    else
+                        extensions->generateInstructionCode(keyword, mCode, mLiterals, mExplicit, optionals);
 
                     SkipParser skip(getErrorHandler(), getContext(), true);
                     scanner.scan(skip);
@@ -306,7 +348,13 @@ namespace Compiler
                         std::vector<Interpreter::Type_Code> code;
                         int optionals = mExprParser.parseArguments(argumentType, scanner, code, keyword);
                         mCode.insert(mCode.end(), code.begin(), code.end());
-                        extensions->generateFunctionCode(keyword, mCode, mLiterals, mExplicit, optionals);
+                        if (mExplicitIsLocal)
+                        {
+                            Generator::fetchLocal(mCode, 'l', mLocals.getIndex(mExplicit));
+                            extensions->generateFunctionCode(keyword, mCode, mLiterals, {}, optionals, true);
+                        }
+                        else
+                            extensions->generateFunctionCode(keyword, mCode, mLiterals, mExplicit, optionals);
 
                         SkipParser skip(getErrorHandler(), getContext(), true);
                         scanner.scan(skip);
@@ -450,6 +498,14 @@ namespace Compiler
             return true;
         }
 
+        // Obscript writes `Ref.Function` where Morrowind writes `Ref->Function`
+        if (code == Scanner::S_member && mState == PotentialExplicitState
+            && getContext().getDialect() == Dialect::Fallout)
+        {
+            mState = ExplicitState;
+            return true;
+        }
+
         if (code == Scanner::S_member && mState == PotentialExplicitState && mAllowExpression)
         {
             mState = MemberState;
@@ -496,6 +552,7 @@ namespace Compiler
         mState = BeginState;
         mName.clear();
         mExplicit.clear();
+        mExplicitIsLocal = false;
     }
 
     void GetArgumentsFromMessageFormat::visitedPlaceholder(

@@ -99,10 +99,23 @@ namespace Compiler
         get(type).push_back(Misc::StringUtils::lowerCase(name));
     }
 
+    void Locals::declareReference(std::string_view name)
+    {
+        declare('l', name);
+        mReferences.push_back(Misc::StringUtils::lowerCase(name));
+    }
+
+    bool Locals::isReference(std::string_view name) const
+    {
+        return std::find(mReferences.begin(), mReferences.end(), Misc::StringUtils::lowerCase(name))
+            != mReferences.end();
+    }
+
     void Locals::clear()
     {
         get('s').clear();
         get('l').clear();
         get('f').clear();
+        mReferences.clear();
     }
 }

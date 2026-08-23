@@ -73,6 +73,9 @@ namespace Interpreter
         interpreter.installSegment5<OpCompare<Type_Float, std::greater<Type_Float>>>(36);
         interpreter.installSegment5<OpCompare<Type_Float, std::greater_equal<Type_Float>>>(37);
 
+        interpreter.installSegment5<OpLogical<LogicalAnd>>(71);
+        interpreter.installSegment5<OpLogical<LogicalOr>>(72);
+
         // control structures
         interpreter.installSegment5<OpReturn>(20);
         interpreter.installSegment5<OpSkipZero>(24);
@@ -83,5 +86,12 @@ namespace Interpreter
         // misc
         interpreter.installSegment3<OpMessageBox>(0);
         interpreter.installSegment5<OpReport>(58);
+
+        // Fallout calls with no implementation behind them. Numbered from
+        // Compiler::Fallout's range (see components/compiler/opcodes.hpp), well
+        // clear of the codes above; installed here because every runtime that
+        // executes a Fallout script needs them and none of them does anything.
+        interpreter.installSegment5<OpMissingFunction>(0x3000000);
+        interpreter.installSegment5<OpMissingFunctionValue>(0x3000001);
     }
 }

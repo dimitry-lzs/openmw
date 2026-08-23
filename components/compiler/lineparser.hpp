@@ -49,8 +49,16 @@ namespace Compiler
         char mType;
         ExprParser mExprParser;
         bool mAllowExpression;
+        /// Fallout only: the explicit reference is a `ref` local, so its value
+        /// has to be fetched at run time instead of named by a string literal.
+        bool mExplicitIsLocal;
 
         void parseExpression(Scanner& scanner, const TokenLoc& loc);
+
+        /// Fallout only: a call to a function the extensions table does not
+        /// know. Compiles to a no-op that names itself and swallows the rest of
+        /// the line, so the statements after it still run.
+        void parseMissingFunction(const std::string& name, const TokenLoc& loc, Scanner& scanner);
 
     public:
         LineParser(ErrorHandler& errorHandler, const Context& context, Locals& locals, Literals& literals,

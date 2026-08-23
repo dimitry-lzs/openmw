@@ -110,7 +110,7 @@ namespace Compiler
     }
 
     void Extensions::generateFunctionCode(int keyword, std::vector<Interpreter::Type_Code>& code, Literals& literals,
-        const std::string& id, int optionalArguments) const
+        const std::string& id, int optionalArguments, bool explicitOnStack) const
     {
         assert(optionalArguments >= 0);
 
@@ -121,11 +121,13 @@ namespace Compiler
         if (optionalArguments && iter->second.mSegment != 3)
             throw std::logic_error("functions with optional arguments must be placed into segment 3");
 
+        const bool isExplicit = !id.empty() || explicitOnStack;
+
+        if (isExplicit && iter->second.mCodeExplicit == -1)
+            throw std::logic_error("explicit references not supported");
+
         if (!id.empty())
         {
-            if (iter->second.mCodeExplicit == -1)
-                throw std::logic_error("explicit references not supported");
-
             int index = literals.addString(id);
             Generator::pushInt(code, literals, index);
         }
@@ -138,13 +140,13 @@ namespace Compiler
                     throw std::logic_error("number of optional arguments is too large for segment 3");
 
                 code.push_back(Generator::segment3(
-                    id.empty() ? iter->second.mCode : iter->second.mCodeExplicit, optionalArguments));
+                    isExplicit ? iter->second.mCodeExplicit : iter->second.mCode, optionalArguments));
 
                 break;
 
             case 5:
 
-                code.push_back(Generator::segment5(id.empty() ? iter->second.mCode : iter->second.mCodeExplicit));
+                code.push_back(Generator::segment5(isExplicit ? iter->second.mCodeExplicit : iter->second.mCode));
 
                 break;
 
@@ -155,7 +157,7 @@ namespace Compiler
     }
 
     void Extensions::generateInstructionCode(int keyword, std::vector<Interpreter::Type_Code>& code, Literals& literals,
-        const std::string& id, int optionalArguments) const
+        const std::string& id, int optionalArguments, bool explicitOnStack) const
     {
         assert(optionalArguments >= 0);
 
@@ -166,11 +168,13 @@ namespace Compiler
         if (optionalArguments && iter->second.mSegment != 3)
             throw std::logic_error("instructions with optional arguments must be placed into segment 3");
 
+        const bool isExplicit = !id.empty() || explicitOnStack;
+
+        if (isExplicit && iter->second.mCodeExplicit == -1)
+            throw std::logic_error("explicit references not supported");
+
         if (!id.empty())
         {
-            if (iter->second.mCodeExplicit == -1)
-                throw std::logic_error("explicit references not supported");
-
             int index = literals.addString(id);
             Generator::pushInt(code, literals, index);
         }
@@ -183,13 +187,13 @@ namespace Compiler
                     throw std::logic_error("number of optional arguments is too large for segment 3");
 
                 code.push_back(Generator::segment3(
-                    id.empty() ? iter->second.mCode : iter->second.mCodeExplicit, optionalArguments));
+                    isExplicit ? iter->second.mCodeExplicit : iter->second.mCode, optionalArguments));
 
                 break;
 
             case 5:
 
-                code.push_back(Generator::segment5(id.empty() ? iter->second.mCode : iter->second.mCodeExplicit));
+                code.push_back(Generator::segment5(isExplicit ? iter->second.mCodeExplicit : iter->second.mCode));
 
                 break;
 

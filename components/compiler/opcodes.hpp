@@ -546,6 +546,42 @@ namespace Compiler
         const int opcodeGetDistanceExplicit = 0x200031f;
     }
 
+    // Fallout 3/New Vegas functions. Numbered from 0x3000000 to keep them
+    // clear of Morrowind's, which end at 0x2000326.
+    namespace Fallout
+    {
+        const int opcodeMissingFunction = 0x3000000;
+        const int opcodeMissingFunctionValue = 0x3000001;
+
+        const int opcodeEnable = 0x3000010;
+        const int opcodeEnableExplicit = 0x3000011;
+        const int opcodeDisable = 0x3000012;
+        const int opcodeDisableExplicit = 0x3000013;
+        const int opcodeGetDisabled = 0x3000014;
+        const int opcodeGetDisabledExplicit = 0x3000015;
+        const int opcodeGetDead = 0x3000016;
+        const int opcodeGetDeadExplicit = 0x3000017;
+        const int opcodeGetSelf = 0x3000018;
+        const int opcodeGetIsReference = 0x3000019;
+        const int opcodeGetIsReferenceExplicit = 0x300001a;
+        const int opcodeGetActionRef = 0x300001b;
+        const int opcodeIsActionRef = 0x300001c;
+        const int opcodeGetDistance = 0x300001d;
+        const int opcodeGetDistanceExplicit = 0x300001e;
+        const int opcodeGetSecondsPassed = 0x300001f;
+        const int opcodeMoveTo = 0x3000020;
+        const int opcodeMoveToExplicit = 0x3000021;
+        const int opcodeGetLinkedRef = 0x3000022;
+        const int opcodeGetLinkedRefExplicit = 0x3000023;
+        const int opcodeGetInCell = 0x3000024;
+        const int opcodeGetInCellExplicit = 0x3000025;
+        const int opcodeMarkForDelete = 0x3000026;
+        const int opcodeMarkForDeleteExplicit = 0x3000027;
+        const int opcodeActivate = 0x3000028;
+        const int opcodeActivateExplicit = 0x3000029;
+        const int opcodeGetRandomPercent = 0x300002a;
+    }
+
     namespace User
     {
         const int opcodeUser1 = 0x200016c;

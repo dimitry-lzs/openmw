@@ -159,6 +159,23 @@ namespace Interpreter
         }
     };
 
+    /// A Fallout call the compiler had no implementation for. The name is on
+    /// the stack so a reader of the code can tell which one; nothing happens.
+    /// Which functions these are is reported at compile time, where the whole
+    /// list is worth having, rather than once per frame from here.
+    class OpMissingFunction : public Opcode0
+    {
+    public:
+        void execute(Runtime& runtime) override { runtime.pop(); }
+    };
+
+    /// The same in expression position, where the call has to leave a value.
+    class OpMissingFunctionValue : public Opcode0
+    {
+    public:
+        void execute(Runtime& runtime) override { runtime[0].mInteger = 0; }
+    };
+
     class OpReport : public Opcode0
     {
     public:

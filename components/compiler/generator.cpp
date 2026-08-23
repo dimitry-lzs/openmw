@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "literals.hpp"
+#include "opcodes.hpp"
 
 namespace
 {
@@ -89,6 +90,16 @@ namespace
         code.push_back(Compiler::Generator::segment5(14));
     }
 
+    void opLogicalAnd(Compiler::Generator::CodeContainer& code)
+    {
+        code.push_back(Compiler::Generator::segment5(71));
+    }
+
+    void opLogicalOr(Compiler::Generator::CodeContainer& code)
+    {
+        code.push_back(Compiler::Generator::segment5(72));
+    }
+
     void opDivInt(Compiler::Generator::CodeContainer& code)
     {
         code.push_back(Compiler::Generator::segment5(15));
@@ -102,6 +113,11 @@ namespace
     void opIntToFloat1(Compiler::Generator::CodeContainer& code)
     {
         code.push_back(Compiler::Generator::segment5(17));
+    }
+
+    void opFloatToInt1(Compiler::Generator::CodeContainer& code)
+    {
+        code.push_back(Compiler::Generator::segment5(18));
     }
 
     void opReturn(Compiler::Generator::CodeContainer& code)
@@ -415,6 +431,24 @@ namespace Compiler::Generator
         }
     }
 
+    void logicalAnd(CodeContainer& code, char valueType1, char valueType2)
+    {
+        if (valueType1 == 'f')
+            opFloatToInt1(code);
+        if (valueType2 == 'f')
+            opFloatToInt(code);
+        opLogicalAnd(code);
+    }
+
+    void logicalOr(CodeContainer& code, char valueType1, char valueType2)
+    {
+        if (valueType1 == 'f')
+            opFloatToInt1(code);
+        if (valueType2 == 'f')
+            opFloatToInt(code);
+        opLogicalOr(code);
+    }
+
     void div(CodeContainer& code, char valueType1, char valueType2)
     {
         if (valueType1 == 'l' && valueType2 == 'l')
@@ -449,6 +483,18 @@ namespace Compiler::Generator
     void exit(CodeContainer& code)
     {
         opReturn(code);
+    }
+
+    void missingFunction(CodeContainer& code, Literals& literals, const std::string& name)
+    {
+        pushString(code, literals, name);
+        code.push_back(segment5(Fallout::opcodeMissingFunction));
+    }
+
+    void missingFunctionValue(CodeContainer& code, Literals& literals, const std::string& name)
+    {
+        pushString(code, literals, name);
+        code.push_back(segment5(Fallout::opcodeMissingFunctionValue));
     }
 
     void message(CodeContainer& code, Literals& literals, const std::string& message, int buttons)

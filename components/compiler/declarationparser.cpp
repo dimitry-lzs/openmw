@@ -14,7 +14,15 @@ Compiler::DeclarationParser::DeclarationParser(ErrorHandler& errorHandler, const
     , mLocals(locals)
     , mState(State_Begin)
     , mType(0)
+    , mReference(false)
 {
+}
+
+void Compiler::DeclarationParser::startWithType(char type)
+{
+    mReference = type == 'r';
+    mType = mReference ? 'l' : type;
+    mState = State_Name;
 }
 
 bool Compiler::DeclarationParser::parseName(const std::string& name, const TokenLoc& loc, Scanner& scanner)
@@ -27,6 +35,8 @@ bool Compiler::DeclarationParser::parseName(const std::string& name, const Token
 
         if (type != ' ')
             getErrorHandler().warning("Local variable re-declaration", loc);
+        else if (mReference)
+            mLocals.declareReference(name2);
         else
             mLocals.declare(mType, name2);
 
@@ -124,4 +134,5 @@ bool Compiler::DeclarationParser::parseInt(int value, const TokenLoc& loc, Scann
 void Compiler::DeclarationParser::reset()
 {
     mState = State_Begin;
+    mReference = false;
 }

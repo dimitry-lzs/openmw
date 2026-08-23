@@ -244,7 +244,12 @@ namespace Compiler
             S_mult,
             S_div,
             S_ref,
-            S_member
+            S_member,
+            // Fallout's logical operators, which Morrowind's language has no
+            // concept of. The scanner reads them wherever they appear; the
+            // expression parser only accepts them in the Fallout dialect.
+            S_and,
+            S_or
         };
 
     private:

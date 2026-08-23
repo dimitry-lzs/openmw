@@ -15,6 +15,10 @@ namespace Compiler
         std::vector<std::string> mShorts;
         std::vector<std::string> mLongs;
         std::vector<std::string> mFloats;
+        // Fallout's `ref` locals, which are stored as longs: a FormId fits in
+        // one, and the compiler only needs to know which longs name a
+        // reference so that `rTarget.Enable` can find its target.
+        std::vector<std::string> mReferences;
 
         std::vector<std::string>& get(char type);
 
@@ -38,6 +42,12 @@ namespace Compiler
 
         void declare(char type, std::string_view name);
         ///< declares a variable.
+
+        void declareReference(std::string_view name);
+        ///< declares a Fallout `ref` local: a long that holds a reference.
+
+        bool isReference(std::string_view name) const;
+        ///< is \a name a Fallout `ref` local? Always false for Morrowind.
 
         void clear();
         ///< remove all declarations.
