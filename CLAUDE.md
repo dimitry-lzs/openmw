@@ -6,7 +6,7 @@ Progress tracker and roadmap: `docs/openfallout/ROADMAP.md`.
 
 ## Branch and remote policy
 
-- Feature work happens on feature branches (currently `feature/fnv-furniture`).
+- Feature work happens on feature branches (currently `feature/fnv-navmesh`).
 - **Never push or touch any remote without an explicit user instruction for
   that specific push.** `origin` is the user's fork; `upstream` is OpenMW —
   never push to upstream.
@@ -55,12 +55,15 @@ choosing a room by eye once cost most of a session.
    game's own NAVM polygons (workspace `tools/navroom.py` — it also prints
    an ASCII map). Never infer floor from object bounds: a large rubble prop's
    bounding box reads as a paved floor and invents open space over a hole.
-3. **Prove the room is walkable before dressing it.** OpenMW generates
-   navmesh from collision and does not cover every cell — `GreenRoom` and
-   `HDCombatTest` have none at all. Drop the actor in first, watch him
+3. **Prove the room is walkable before dressing it.** A cell having a
+   navmesh does not mean an actor can move in it: `HDCombatTest` builds one
+   and its actors still stand still. Drop the actor in first, watch him
    wander for a minute, and take the rig coordinates from where he actually
-   went. Vanilla NAVM says where Bethesda allowed walking, not where we
-   generate it.
+   went — never from where the mesh says he could go. (An earlier version of
+   this note claimed `GreenRoom` and `HDCombatTest` had no navmesh at all.
+   Both build one; that claim was wrong and cost a session. See
+   `docs/openfallout/reports/fnv-navmesh/fnv-navmesh.md`.) Where a cell has
+   no navmesh at all, the engine now logs which stage dropped each tile.
 4. **Place props at their own origin, not at floor level.** Object origins
    are offset from the base (`Chair01F`'s OBND starts at z = -26); copy the
    offset from an existing vanilla ref of the same record.

@@ -6,9 +6,9 @@ checklist and percentage, and links its report under
 [`docs/openfallout/reports/`](reports/). Percentages are honest engineering
 estimates of *player-visible* completeness, not lines of code.
 
-**Overall progress: ~20%**
+**Overall progress: ~22%**
 
-`██████░░░░░░░░░░░░░░░░░░░░░░░░` (foundation and rendering strong, gameplay
+`███████░░░░░░░░░░░░░░░░░░░░░░░` (foundation and rendering strong, gameplay
 simulation largely unstarted)
 
 ## Foundation
@@ -25,26 +25,37 @@ simulation largely unstarted)
   BSBound half-extents, ground-clamped and collidable, and the navmesh
   digests bhk convex hulls
   ([reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)).
-  Remaining: `animateCollisionShapes` support, ragdoll/constraints, and the
-  navmesh-generation gaps below.
-- [ ] **Navmesh generation — known gaps**: OpenMW builds navmesh from
-  collision and ignores FNV's hand-authored `NAVM` records, and the result
-  is neither complete nor faithful. Found while building the furniture test
-  rig ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)):
-  - Some interiors get **no navmesh at all** — `GreenRoom` and
-    `HDCombatTest` are large, flat, empty cells that ship vanilla `NAVM`
-    and in which an actor reports no navmesh under his own feet and cannot
-    move. Cause unknown; generation itself is healthy (proved from a cold
-    cache in cells that do work).
-  - Where it works the mesh is **smaller than the vanilla one**, so a spot
-    picked from `NAVM` can be unreachable in-engine.
-  - Polygons are generated **on top of low furniture** (beds, gurneys),
-    which is why a sandbox actor's walk to a chair can climb the bed beside
-    it. Furniture is not excluded from the source geometry.
+  Remaining: `animateCollisionShapes` support and ragdoll/constraints.
+- [x] **Navmesh — 70%**: FNV's hand-authored `NAVM` records are parsed,
+  indexed by cell and fed to the navmesh builder as a walkable surface in
+  their own right, rasterized under their own filter rules (no slope or
+  ledge filtering — 3.04% of vanilla triangles are steeper than OpenMW's
+  46° limit and are meant to be walked). In interiors, collision may then
+  only block: it can no longer invent floor, so **actors no longer walk on
+  beds and tables**
+  ([reports/fnv-navmesh](reports/fnv-navmesh/fnv-navmesh.md)). Navmesh
+  build is ~20% cheaper per cell; the store costs 18 MiB.
 
-  Fixing this properly means either excluding furniture bounds from
-  generation or loading the `NAVM` records the ESM already carries; both are
-  their own milestone.
+  This closed one of the three gaps the furniture milestone recorded and
+  corrected the other two. The mesh being "smaller than vanilla" is mostly
+  erosion by the agent radius, which is *correct* for a centre-point
+  navmesh and must be kept. And **both cells named as having no navmesh at
+  all do generate one**, before and after this work — `GreenRoom` walks
+  fine. Remaining:
+  - **Ten interiors of 358 are disconnected by erosion** (`Gomorrah01`,
+    `2EOVault21`, `HiddenValley01`, `Vault11a` among them): a corridor
+    narrower than two agent radii closes and splits the room. Measured by
+    `tools/naverode.py`; the fix is per-agent-radius handling, not
+    disabling erosion. This is the largest open risk.
+  - **Exteriors keep the union** of authored surface and collision, so
+    furniture is still walkable outdoors. Widening it needs the seam at
+    tiles straddling a cell without `NAVM` measured first (~32% of
+    populated exterior cells).
+  - **`HDCombatTest` actors still cannot move** despite standing on a
+    navmesh with polygons — pre-existing, unaffected by this work, and now
+    isolated to the pathing side rather than generation.
+  - `NVEX` cross-cell links and `NVCA` cover triangles are parsed and
+    stored but unused.
 
 ## Characters
 
