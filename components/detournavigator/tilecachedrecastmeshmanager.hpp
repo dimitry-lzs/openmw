@@ -65,6 +65,13 @@ namespace DetourNavigator
 
         void removeHeightfield(const osg::Vec2i& cellPosition, const UpdateGuard* guard);
 
+        /// Walkable surface authored by the game for this cell. A cell's NAVM
+        /// records are merged into one surface by the caller.
+        void addNavMeshSurface(const osg::Vec2i& cellPosition, std::vector<float>&& vertices,
+            std::vector<int>&& indices, const UpdateGuard* guard);
+
+        void removeNavMeshSurface(const osg::Vec2i& cellPosition, const UpdateGuard* guard);
+
         std::shared_ptr<RecastMesh> getMesh(ESM::RefId worldspace, const TilePosition& tilePosition);
 
         std::shared_ptr<RecastMesh> getCachedMesh(ESM::RefId worldspace, const TilePosition& tilePosition) const;
@@ -114,6 +121,14 @@ namespace DetourNavigator
             std::size_t mRevision;
         };
 
+        struct NavMeshSurfaceData
+        {
+            std::vector<float> mVertices;
+            std::vector<int> mIndices;
+            TilesPositionsRange mRange;
+            std::size_t mRevision;
+        };
+
         struct CachedTile
         {
             Version mVersion;
@@ -125,6 +140,7 @@ namespace DetourNavigator
         using ObjectIndexValue = std::pair<IndexBox, ObjectData*>;
         using WaterIndexValue = std::pair<IndexBox, std::map<osg::Vec2i, WaterData>::const_iterator>;
         using HeightfieldIndexValue = std::pair<IndexBox, std::map<osg::Vec2i, HeightfieldData>::const_iterator>;
+        using NavMeshSurfaceIndexValue = std::pair<IndexBox, std::map<osg::Vec2i, NavMeshSurfaceData>::const_iterator>;
 
         const RecastSettings& mSettings;
         TilesPositionsRange mRange;
@@ -137,6 +153,8 @@ namespace DetourNavigator
         std::map<osg::Vec2i, HeightfieldData> mHeightfields;
         std::map<osg::Vec2i, HeightfieldData>::const_iterator mInfiniteHeightfield = mHeightfields.end();
         boost::geometry::index::rtree<HeightfieldIndexValue, boost::geometry::index::linear<4>> mHeightfieldIndex;
+        std::map<osg::Vec2i, NavMeshSurfaceData> mNavMeshSurfaces;
+        boost::geometry::index::rtree<NavMeshSurfaceIndexValue, boost::geometry::index::linear<4>> mNavMeshSurfaceIndex;
         std::map<osg::Vec2i, ChangeType> mChangedTiles;
         std::map<TilePosition, CachedTile> mCache;
         std::size_t mGeneration = 0;
@@ -155,6 +173,9 @@ namespace DetourNavigator
 
         inline static HeightfieldIndexValue makeHeightfieldIndexValue(
             const TilesPositionsRange& range, std::map<osg::Vec2i, HeightfieldData>::const_iterator it);
+
+        inline static NavMeshSurfaceIndexValue makeNavMeshSurfaceIndexValue(
+            const TilesPositionsRange& range, std::map<osg::Vec2i, NavMeshSurfaceData>::const_iterator it);
 
         inline static auto makeIndexQuery(const TilePosition& tilePosition)
             -> decltype(boost::geometry::index::intersects(IndexBox()));

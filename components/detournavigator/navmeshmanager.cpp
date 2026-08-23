@@ -142,6 +142,17 @@ namespace DetourNavigator
         mRecastMeshManager.addHeightfield(cellPosition, cellSize, shape, guard);
     }
 
+    void NavMeshManager::addNavMeshSurface(const osg::Vec2i& cellPosition, std::vector<float>&& vertices,
+        std::vector<int>&& indices, const UpdateGuard* guard)
+    {
+        mRecastMeshManager.addNavMeshSurface(cellPosition, std::move(vertices), std::move(indices), guard);
+    }
+
+    void NavMeshManager::removeNavMeshSurface(const osg::Vec2i& cellPosition, const UpdateGuard* guard)
+    {
+        mRecastMeshManager.removeNavMeshSurface(cellPosition, guard);
+    }
+
     void NavMeshManager::removeHeightfield(const osg::Vec2i& cellPosition, const UpdateGuard* guard)
     {
         mRecastMeshManager.removeHeightfield(cellPosition, guard);

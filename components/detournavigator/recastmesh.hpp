@@ -127,13 +127,19 @@ namespace DetourNavigator
     class RecastMesh
     {
     public:
-        explicit RecastMesh(const Version& version, Mesh mesh, std::vector<CellWater> water,
+        explicit RecastMesh(const Version& version, Mesh mesh, Mesh surface, std::vector<CellWater> water,
             std::vector<Heightfield> heightfields, std::vector<FlatHeightfield> flatHeightfields,
             std::vector<MeshSource> sources);
 
         const Version& getVersion() const noexcept { return mVersion; }
 
         const Mesh& getMesh() const noexcept { return mMesh; }
+
+        /// Walkable surface taken from the game's own authored navmesh, kept
+        /// apart from the collision-derived mesh because the two are rasterized
+        /// under different rules: an authored surface must not be put through
+        /// the slope and ledge filters, which exist to clean up guessed geometry.
+        const Mesh& getSurface() const noexcept { return mSurface; }
 
         const std::vector<CellWater>& getWater() const { return mWater; }
 
@@ -146,6 +152,7 @@ namespace DetourNavigator
     private:
         Version mVersion;
         Mesh mMesh;
+        Mesh mSurface;
         std::vector<CellWater> mWater;
         std::vector<Heightfield> mHeightfields;
         std::vector<FlatHeightfield> mFlatHeightfields;

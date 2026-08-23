@@ -109,11 +109,21 @@ namespace DetourNavigator
             }
 
             template <class Visitor>
+            void operator()(Visitor&& visitor, const Mesh& value) const
+            {
+                visitor(*this, value.getIndices());
+                visitor(*this, value.getVertices());
+            }
+
+            template <class Visitor>
             void operator()(Visitor&& visitor, const RecastMesh& value) const
             {
                 visitor(*this, value.getWater());
                 visitor(*this, value.getHeightfields());
                 visitor(*this, value.getFlatHeightfields());
+                // the authored surface is part of what the tile was built from,
+                // so it has to be part of the key the tile is cached under
+                visitor(*this, value.getSurface());
             }
 
             template <class Visitor>

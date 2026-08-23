@@ -220,8 +220,7 @@ namespace DetourNavigator
         }
     }
 
-    void RecastMeshBuilder::addObject(
-        const btConvexShape& shape, const btTransform& transform, const AreaType areaType)
+    void RecastMeshBuilder::addObject(const btConvexShape& shape, const btTransform& transform, const AreaType areaType)
     {
         // Generic convex shapes (bhk convex hulls, capsules, cylinders,
         // spheres from Bethesda Havok data) are triangulated via their hull.
@@ -290,16 +289,59 @@ namespace DetourNavigator
         mHeightfields.push_back(std::move(heightfield));
     }
 
+    void RecastMeshBuilder::addNavMeshSurface(std::span<const float> vertices, std::span<const int> indices)
+    {
+        for (std::size_t i = 0; i + 2 < indices.size(); i += 3)
+        {
+            RecastMeshTriangle triangle;
+            triangle.mAreaType = AreaType_ground;
+
+            bool valid = true;
+            for (std::size_t j = 0; j < 3; ++j)
+            {
+                const std::size_t vertex = static_cast<std::size_t>(indices[i + j]) * 3;
+                if (indices[i + j] < 0 || vertex + 2 >= vertices.size())
+                {
+                    valid = false;
+                    break;
+                }
+                triangle.mVertices[j] = osg::Vec3f(vertices[vertex], vertices[vertex + 1], vertices[vertex + 2]);
+            }
+            if (!valid)
+                continue;
+
+            // keep the triangle when its footprint touches the tile at all;
+            // anything fully outside cannot contribute a span
+            const float minX
+                = std::min({ triangle.mVertices[0].x(), triangle.mVertices[1].x(), triangle.mVertices[2].x() });
+            const float maxX
+                = std::max({ triangle.mVertices[0].x(), triangle.mVertices[1].x(), triangle.mVertices[2].x() });
+            const float minY
+                = std::min({ triangle.mVertices[0].y(), triangle.mVertices[1].y(), triangle.mVertices[2].y() });
+            const float maxY
+                = std::max({ triangle.mVertices[0].y(), triangle.mVertices[1].y(), triangle.mVertices[2].y() });
+            if (maxX < mBounds.mMin.x() || minX > mBounds.mMax.x() || maxY < mBounds.mMin.y()
+                || minY > mBounds.mMax.y())
+                continue;
+
+            mSurfaceTriangles.push_back(triangle);
+        }
+    }
+
     std::shared_ptr<RecastMesh> RecastMeshBuilder::create(const Version& version) &&
     {
         mTriangles.erase(std::remove_if(mTriangles.begin(), mTriangles.end(), isNan), mTriangles.end());
         std::sort(mTriangles.begin(), mTriangles.end());
+        mSurfaceTriangles.erase(
+            std::remove_if(mSurfaceTriangles.begin(), mSurfaceTriangles.end(), isNan), mSurfaceTriangles.end());
+        std::sort(mSurfaceTriangles.begin(), mSurfaceTriangles.end());
         std::sort(mWater.begin(), mWater.end());
         std::sort(mHeightfields.begin(), mHeightfields.end());
         std::sort(mFlatHeightfields.begin(), mFlatHeightfields.end());
         Mesh mesh = makeMesh(std::move(mTriangles));
-        return std::make_shared<RecastMesh>(version, std::move(mesh), std::move(mWater), std::move(mHeightfields),
-            std::move(mFlatHeightfields), std::move(mSources));
+        Mesh surface = makeMesh(std::move(mSurfaceTriangles));
+        return std::make_shared<RecastMesh>(version, std::move(mesh), std::move(surface), std::move(mWater),
+            std::move(mHeightfields), std::move(mFlatHeightfields), std::move(mSources));
     }
 
     void RecastMeshBuilder::addObject(

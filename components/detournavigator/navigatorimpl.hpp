@@ -53,6 +53,11 @@ namespace DetourNavigator
 
         void removeHeightfield(const osg::Vec2i& cellPosition, const UpdateGuard* guard) override;
 
+        void addNavMeshSurface(const osg::Vec2i& cellPosition, std::vector<float>&& vertices,
+            std::vector<int>&& indices, const UpdateGuard* guard) override;
+
+        void removeNavMeshSurface(const osg::Vec2i& cellPosition, const UpdateGuard* guard) override;
+
         void addPathgrid(const ESM::Cell& cell, const ESM::Pathgrid& pathgrid) override;
 
         void removePathgrid(const ESM::Pathgrid& pathgrid) override;

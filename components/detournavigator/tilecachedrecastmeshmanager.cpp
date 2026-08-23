@@ -461,6 +461,58 @@ namespace DetourNavigator
         return IndexBox(makeIndexPoint(range.mBegin), makeIndexPoint(range.mEnd - TilePosition(1, 1)));
     }
 
+    void TileCachedRecastMeshManager::addNavMeshSurface(const osg::Vec2i& cellPosition, std::vector<float>&& vertices,
+        std::vector<int>&& indices, const UpdateGuard* guard)
+    {
+        if (vertices.empty() || indices.empty())
+            return;
+
+        osg::Vec2f aabbMin(vertices[0], vertices[1]);
+        osg::Vec2f aabbMax = aabbMin;
+        for (std::size_t i = 0; i + 2 < vertices.size(); i += 3)
+        {
+            aabbMin.x() = std::min(aabbMin.x(), vertices[i]);
+            aabbMin.y() = std::min(aabbMin.y(), vertices[i + 1]);
+            aabbMax.x() = std::max(aabbMax.x(), vertices[i]);
+            aabbMax.y() = std::max(aabbMax.y(), vertices[i + 1]);
+        }
+        const TilesPositionsRange range = makeTilesPositionsRange(aabbMin, aabbMax, mSettings);
+
+        {
+            const MaybeLockGuard lock(mMutex, guard);
+            auto it = mNavMeshSurfaces.find(cellPosition);
+            if (it != mNavMeshSurfaces.end())
+                return;
+            const std::size_t revision = mRevision + 1;
+            it = mNavMeshSurfaces.emplace_hint(it, cellPosition,
+                NavMeshSurfaceData{
+                    .mVertices = std::move(vertices),
+                    .mIndices = std::move(indices),
+                    .mRange = range,
+                    .mRevision = revision,
+                });
+            mNavMeshSurfaceIndex.insert(makeNavMeshSurfaceIndexValue(range, it));
+            mRevision = revision;
+        }
+        addChangedTiles(range, ChangeType::add);
+    }
+
+    void TileCachedRecastMeshManager::removeNavMeshSurface(const osg::Vec2i& cellPosition, const UpdateGuard* guard)
+    {
+        std::optional<TilesPositionsRange> range;
+        {
+            const MaybeLockGuard lock(mMutex, guard);
+            const auto it = mNavMeshSurfaces.find(cellPosition);
+            if (it == mNavMeshSurfaces.end())
+                return;
+            range = it->second.mRange;
+            mNavMeshSurfaceIndex.remove(makeNavMeshSurfaceIndexValue(it->second.mRange, it));
+            mNavMeshSurfaces.erase(it);
+            ++mRevision;
+        }
+        addChangedTiles(range, ChangeType::remove);
+    }
+
     TileCachedRecastMeshManager::ObjectIndexValue TileCachedRecastMeshManager::makeObjectIndexValue(
         const TilesPositionsRange& range, ObjectData* id)
     {
@@ -475,6 +527,12 @@ namespace DetourNavigator
 
     TileCachedRecastMeshManager::HeightfieldIndexValue TileCachedRecastMeshManager::makeHeightfieldIndexValue(
         const TilesPositionsRange& range, std::map<osg::Vec2i, HeightfieldData>::const_iterator it)
+    {
+        return { makeIndexBox(range), it };
+    }
+
+    TileCachedRecastMeshManager::NavMeshSurfaceIndexValue TileCachedRecastMeshManager::makeNavMeshSurfaceIndexValue(
+        const TilesPositionsRange& range, std::map<osg::Vec2i, NavMeshSurfaceData>::const_iterator it)
     {
         return { makeIndexBox(range), it };
     }
@@ -506,6 +564,13 @@ namespace DetourNavigator
             {
                 const auto& [cellPosition, data] = *it->second;
                 std::visit(AddHeightfield{ cellPosition, data.mCellSize, builder }, data.mShape);
+                hasInput = true;
+            }
+            for (auto it = mNavMeshSurfaceIndex.qbegin(makeIndexQuery(tilePosition)); it != mNavMeshSurfaceIndex.qend();
+                 ++it)
+            {
+                const NavMeshSurfaceData& data = it->second->second;
+                builder.addNavMeshSurface(data.mVertices, data.mIndices);
                 hasInput = true;
             }
             objects.reserve(mObjects.size());
