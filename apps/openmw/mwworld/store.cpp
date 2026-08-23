@@ -1238,6 +1238,30 @@ template class MWWorld::TypedDynamicStore<ESM::Weapon>;
 
 template class MWWorld::TypedDynamicStore<ESM4::Reference, ESM::FormId>;
 template class MWWorld::TypedDynamicStore<ESM4::ActorCharacter, ESM::FormId>;
+namespace MWWorld
+{
+    ESM4::Script* Store<ESM4::Script>::insertStatic(const ESM4::Script& item)
+    {
+        ESM4::Script* script = TypedDynamicStore<ESM4::Script>::insertStatic(item);
+        if (!script->mEditorId.empty())
+        {
+            const auto [it, inserted] = mEditorIdIndex.insert_or_assign(script->mEditorId, script);
+            if (!inserted)
+                Log(Debug::Verbose) << "Script name " << script->mEditorId << " is declared more than once; "
+                                    << "keeping the one loaded last";
+        }
+        return script;
+    }
+
+    const ESM4::Script* Store<ESM4::Script>::searchByEditorId(std::string_view editorId) const
+    {
+        const auto it = mEditorIdIndex.find(std::string(editorId));
+        if (it == mEditorIdIndex.end())
+            return nullptr;
+        return it->second;
+    }
+}
+
 template class MWWorld::TypedDynamicStore<ESM4::NavMesh, ESM::FormId>;
 template class MWWorld::TypedDynamicStore<ESM4::ActorCreature, ESM::FormId>;
 
@@ -1272,6 +1296,7 @@ template class MWWorld::TypedDynamicStore<ESM4::Outfit>;
 template class MWWorld::TypedDynamicStore<ESM4::Potion>;
 template class MWWorld::TypedDynamicStore<ESM4::Race>;
 template class MWWorld::TypedDynamicStore<ESM4::Sound>;
+template class MWWorld::TypedDynamicStore<ESM4::Script>;
 template class MWWorld::TypedDynamicStore<ESM4::SoundReference>;
 template class MWWorld::TypedDynamicStore<ESM4::Static>;
 template class MWWorld::TypedDynamicStore<ESM4::StaticCollection>;

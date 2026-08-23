@@ -531,9 +531,28 @@ namespace MWWorld
         getWritable<ESM4::ActorCharacter>().preprocessReferences(get<ESM4::Cell>());
         getWritable<ESM4::ActorCreature>().preprocessReferences(get<ESM4::Cell>());
         getWritable<ESM4::NavMesh>().preprocessNavMeshes();
+        logScriptStore(get<ESM4::Script>());
 
         rebuildIdsIndex();
         mStoreImp->mStaticIds = mStoreImp->mIds;
+    }
+
+    void ESMStore::logScriptStore(const Store<ESM4::Script>& scripts)
+    {
+        if (scripts.getSize() == 0)
+            return;
+
+        std::size_t source = 0;
+        std::size_t compiled = 0;
+        std::size_t locals = 0;
+        for (const ESM4::Script& script : scripts)
+        {
+            source += script.mScript.scriptSource.size();
+            compiled += script.mScript.compiledScript.size();
+            locals += script.mScript.localVarData.size();
+        }
+        Log(Debug::Info) << "Loaded " << scripts.getSize() << " Fallout scripts: " << (source / 1024)
+                         << " KiB of source, " << (compiled / 1024) << " KiB compiled, " << locals << " locals";
     }
 
     void ESMStore::rebuildIdsIndex()

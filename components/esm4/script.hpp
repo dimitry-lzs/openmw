@@ -38,6 +38,8 @@
 
 namespace ESM4
 {
+    class Reader;
+
     enum EmotionType
     {
         EMO_Neutral = 0,
@@ -356,26 +358,52 @@ namespace ESM4
 
     struct ScriptLocalVariableData
     {
-        // SLSD
-        std::uint32_t index;
-        std::uint32_t unknown1;
-        std::uint32_t unknown2;
-        std::uint32_t unknown3;
-        std::uint32_t type;
-        std::uint32_t unknown4;
+        // SLSD. Only the index and the flag byte carry meaning: the twelve
+        // bytes between them are always zero in FalloutNV.esm, and the four
+        // after the flag are uninitialised memory in 4046 of the 7837
+        // declarations the game ships. Reading them as a type (which is what
+        // this struct used to do) reads that junk.
+        std::uint32_t index = 0; // 1-based; the game's own range is 1..98
+        std::uint8_t flags = 0; // 0: float or reference, 1: integer
         // SCVR
         std::string variableName;
     };
 
+    enum class ScriptVariableType
+    {
+        Integer,
+        Float,
+        Reference,
+    };
+
     struct ScriptDefinition
     {
-        ScriptHeader scriptHeader;
-        // SDCA compiled source
+        ScriptHeader scriptHeader = {};
+        // SCTX, the script as the GECK compiled it; every SCPT record in the
+        // base game and in all four tested DLCs carries one.
         std::string scriptSource;
+        // SCDA, the compiled bytecode. Kept unparsed: the engine compiles the
+        // source, and this is what a decompile-and-compare pass would check
+        // it against.
+        std::vector<std::uint8_t> compiledScript;
         std::vector<ScriptLocalVariableData> localVarData;
+        // SCRV: the indices of the locals that are references. A local with
+        // the flag byte clear is a float unless it is named here.
         std::vector<std::uint32_t> localRefVarIndex;
-        ESM::FormId globReference;
+        // SCRO: every record the script names, in declaration order. Repeats
+        // up to 153 times in one FNV record, so this is a list and not the
+        // single FormId it used to be.
+        std::vector<ESM::FormId> references;
+
+        ScriptVariableType getVariableType(const ScriptLocalVariableData& variable) const;
+
+        /// Read one of the script subrecords shared by SCPT, QUST and INFO.
+        /// \return was \a typeId one of them?
+        bool loadSubRecord(Reader& reader, std::uint32_t typeId);
     };
+
+    /// Does \a typeId belong to an embedded script block?
+    bool isScriptSubRecord(std::uint32_t typeId);
 }
 
 #endif // ESM4_SCRIPT_H

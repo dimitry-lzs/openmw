@@ -25,6 +25,7 @@
 #include <components/esm4/loadland.hpp>
 #include <components/esm4/loadnavm.hpp>
 #include <components/esm4/loadrefr.hpp>
+#include <components/esm4/loadscpt.hpp>
 #include <components/misc/rng.hpp>
 #include <components/misc/strings/algorithm.hpp>
 
@@ -578,6 +579,26 @@ namespace MWWorld
     template <>
     class Store<ESM4::ActorCreature> : public ESM4RefsStore<ESM4::ActorCreature>
     {
+    };
+
+    // Script source names other scripts, quests and references by editor id,
+    // so the compiler needs the name index the FormId key cannot give it.
+    template <>
+    class Store<ESM4::Script> : public TypedDynamicStore<ESM4::Script>
+    {
+    public:
+        /// Indexes as it loads, like the cell store: names are indexed in load
+        /// order, which is what decides a duplicate, and mStatic is unordered.
+        ESM4::Script* insertStatic(const ESM4::Script& item);
+
+        /// \return null when no loaded file declares \a editorId. Names are
+        /// unique within a file; the seven the base game and a DLC both use
+        /// resolve to whichever file loaded last, as they do in the GECK.
+        const ESM4::Script* searchByEditorId(std::string_view editorId) const;
+
+    private:
+        std::unordered_map<std::string, const ESM4::Script*, Misc::StringUtils::CiHash, Misc::StringUtils::CiEqual>
+            mEditorIdIndex;
     };
 
     // FNV ships a hand-authored navmesh per cell, so the navigator asks for a

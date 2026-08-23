@@ -40,6 +40,9 @@ void ESM4::Quest::load(ESM4::Reader& reader)
     while (reader.getSubRecordHeader())
     {
         const ESM4::SubRecordHeader& subHdr = reader.subRecordHeader();
+        if (mScript.loadSubRecord(reader, subHdr.typeId))
+            continue;
+
         switch (subHdr.typeId)
         {
             case ESM::fourCC("EDID"):
@@ -95,18 +98,6 @@ void ESM4::Quest::load(ESM4::Reader& reader)
 
                 break;
             }
-            case ESM::fourCC("SCHR"):
-                reader.get(mScript.scriptHeader);
-                break;
-            case ESM::fourCC("SCDA"):
-                reader.skipSubRecordData();
-                break; // compiled script data
-            case ESM::fourCC("SCTX"):
-                reader.getString(mScript.scriptSource);
-                break;
-            case ESM::fourCC("SCRO"):
-                reader.getFormId(mScript.globReference);
-                break;
             case ESM::fourCC("INDX"):
             case ESM::fourCC("QSDT"):
             case ESM::fourCC("CNAM"):
@@ -114,9 +105,6 @@ void ESM4::Quest::load(ESM4::Reader& reader)
             case ESM::fourCC("NNAM"): // FO3
             case ESM::fourCC("QOBJ"): // FO3
             case ESM::fourCC("NAM0"): // FO3
-            case ESM::fourCC("SLSD"): // FO3
-            case ESM::fourCC("SCVR"): // FO3
-            case ESM::fourCC("SCRV"): // FO3
             case ESM::fourCC("ANAM"): // TES5
             case ESM::fourCC("DNAM"): // TES5
             case ESM::fourCC("ENAM"): // TES5
