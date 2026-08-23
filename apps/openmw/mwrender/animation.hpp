@@ -9,6 +9,8 @@
 #include "../mwworld/movementdirection.hpp"
 #include "../mwworld/ptr.hpp"
 
+#include <components/nifosg/matrixtransform.hpp>
+
 #include <components/misc/strings/algorithm.hpp>
 #include <components/sceneutil/animblendrules.hpp>
 #include <components/sceneutil/controller.hpp>
@@ -193,6 +195,9 @@ namespace MWRender
 
         // The node expected to accumulate movement during movement animations.
         osg::ref_ptr<osg::Node> mAccumRoot;
+        // Skeleton orientation of the accumulation root and its NonAccum child,
+        // restored whenever the active animation groups change.
+        std::vector<std::pair<osg::ref_ptr<NifOsg::MatrixTransform>, Nif::Matrix3>> mRootChainBindRotations;
 
         // The controller animating that node.
         osg::ref_ptr<SceneUtil::KeyframeController> mAccumCtrl;

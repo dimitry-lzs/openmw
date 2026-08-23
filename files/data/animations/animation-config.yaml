@@ -67,3 +67,33 @@ blending_rules:
     to: "*"
     easing: "linear"
     duration: 0
+  # FO3/FNV furniture. The chair/stool enter and exit animations are authored
+  # in the furniture's frame and turn the body onto (and off) the seat, while
+  # the seated loops are authored in a frame rotated by that same turn. The
+  # engine keeps the two consistent by stepping the actor's own heading at each
+  # handover (see AiUseFurniture), which only cancels out if the pose changes on
+  # the very same frame -- blending one side of the pair makes the body spin.
+  - from: "sitenter*"
+    to: "*"
+    easing: "linear"
+    duration: 0
+  - from: "stoolenter"
+    to: "*"
+    easing: "linear"
+    duration: 0
+  - from: "*"
+    to: "sitexit*"
+    easing: "linear"
+    duration: 0
+  - from: "*"
+    to: "stoolexit"
+    easing: "linear"
+    duration: 0
+  - from: "sitexit*"
+    to: "*"
+    easing: "linear"
+    duration: 0
+  - from: "stoolexit"
+    to: "*"
+    easing: "linear"
+    duration: 0

@@ -19,6 +19,7 @@
 #include "aipackage.hpp"
 #include "aipursue.hpp"
 #include "aitravel.hpp"
+#include "aiusefurniture.hpp"
 #include "aiwander.hpp"
 #include "creaturestats.hpp"
 
@@ -383,6 +384,18 @@ namespace MWMechanics
     {
         if (actor == getPlayer())
             throw std::runtime_error("Can't add AI packages to player");
+
+        // A seated FNV actor must stand up cleanly (seat released, animation
+        // queue cleared, collision restored) before any other package takes
+        // over the front slot; every insertion lands at or before priority 0.
+        if (!mPackages.empty())
+        {
+            if (auto* useFurniture = dynamic_cast<AiUseFurniture*>(mPackages.front().get()))
+            {
+                useFurniture->cleanUp(actor);
+                erase(mPackages.begin());
+            }
+        }
 
         // Stop combat when a non-combat AI package is added
         if (isActualAiPackage(package.getTypeId()))

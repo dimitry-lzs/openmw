@@ -31,6 +31,8 @@ namespace MWWorld
 }
 namespace MWMechanics
 {
+    struct SeatTarget;
+
     /// \brief This class holds the variables AiWander needs which are deleted if the package becomes inactive.
     struct AiWanderStorage : AiTemporaryBase
     {
@@ -64,6 +66,9 @@ namespace MWMechanics
         int mStuckCount;
 
         bool mGreeting{ false };
+
+        // FNV sandbox: delay between furniture-use attempts
+        float mSitCooldown{ 0.f };
 
         AiWanderStorage();
 
@@ -126,6 +131,17 @@ namespace MWMechanics
 
         void resetInitialPosition() override;
 
+        /// Mark this wander as backing an FNV Sandbox package: the actor may
+        /// additionally use furniture within the wander radius, subject to
+        /// the package's "No X" behavior mask (ESM4::AIPackage::SandboxFlags).
+        /// Not persisted (ESM4 saves are unsupported); after a reload the
+        /// actor falls back to plain wandering.
+        void setFonvSandbox(std::uint16_t sandboxFlags)
+        {
+            mFonvSandbox = true;
+            mSandboxFlags = sandboxFlags;
+        }
+
     private:
         void stopWalking(const MWWorld::Ptr& actor);
 
@@ -165,10 +181,20 @@ namespace MWMechanics
         osg::Vec3f mDestination;
         bool mUsePathgrid;
 
+        bool mFonvSandbox = false;
+        std::uint16_t mSandboxFlags = 0;
+
         void getNeighbouringNodes(
             const osg::Vec3f& dest, const MWWorld::CellStore* currentCell, ESM::Pathgrid::PointList& points);
 
         void fillAllowedPositions(const MWWorld::Ptr& actor, AiWanderStorage& storage);
+
+        /// Claim the nearest free seat the actor can actually path to and
+        /// stack the package that walks to it and sits. False (with a rescan
+        /// cooldown set) when nothing nearby is both free and reachable.
+        bool useNearbyFurniture(const MWWorld::Ptr& actor, AiWanderStorage& storage);
+
+        bool canReachSeat(const MWWorld::Ptr& actor, const SeatTarget& seat) const;
 
         // constants for converting idleSelect values into groupNames
         enum GroupIndex

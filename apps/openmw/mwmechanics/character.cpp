@@ -2737,6 +2737,16 @@ namespace MWMechanics
         return mAnimation->isPlaying(groupName);
     }
 
+    float CharacterController::getAnimationCompletion(std::string_view groupName) const
+    {
+        if (mAnimation == nullptr || !mAnimation->isPlaying(groupName))
+            return -1.f;
+        float complete = 0.f;
+        if (!mAnimation->getInfo(groupName, &complete))
+            return -1.f;
+        return complete;
+    }
+
     bool CharacterController::isMovementAnimationControlled() const
     {
         if (mHitState != CharState_None || mDeathState != CharState_None)

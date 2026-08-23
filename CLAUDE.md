@@ -6,7 +6,7 @@ Progress tracker and roadmap: `docs/openfallout/ROADMAP.md`.
 
 ## Branch and remote policy
 
-- Feature work happens on feature branches (currently `feature/bhk-collision`).
+- Feature work happens on feature branches (currently `feature/fnv-furniture`).
 - **Never push or touch any remote without an explicit user instruction for
   that specific push.** `origin` is the user's fork; `upstream` is OpenMW —
   never push to upstream.
@@ -41,6 +41,40 @@ Progress tracker and roadmap: `docs/openfallout/ROADMAP.md`.
    coverage) and records the outcome in the report. Merge to main only when
    the user and the review both agree the feature is ready — then update
    `ROADMAP.md` percentages in the same merge.
+
+## Setting up a test or demo scene
+
+Read this before building any scenario, rig or repro. It exists because
+choosing a room by eye once cost most of a session.
+
+1. **Isolate the mechanic, not the location.** A scene that also contains
+   the furniture, actors or geometry the mechanic interacts with cannot tell
+   a bug in the mechanic from a quirk of the room. Move the one object and
+   the one actor onto empty floor.
+2. **Measure the room before trusting it.** Clear floor comes from the
+   game's own NAVM polygons (workspace `tools/navroom.py` — it also prints
+   an ASCII map). Never infer floor from object bounds: a large rubble prop's
+   bounding box reads as a paved floor and invents open space over a hole.
+3. **Prove the room is walkable before dressing it.** OpenMW generates
+   navmesh from collision and does not cover every cell — `GreenRoom` and
+   `HDCombatTest` have none at all. Drop the actor in first, watch him
+   wander for a minute, and take the rig coordinates from where he actually
+   went. Vanilla NAVM says where Bethesda allowed walking, not where we
+   generate it.
+4. **Place props at their own origin, not at floor level.** Object origins
+   are offset from the base (`Chair01F`'s OBND starts at z = -26); copy the
+   offset from an existing vanilla ref of the same record.
+5. **Make failure say why.** Before iterating on a scene that does nothing,
+   add the log line that names the reason. Every silent retry loop is a
+   wasted run.
+6. **Keep the rig disposable and additive.** A data directory passed only by
+   its own `play.sh` scenario (`--data`/`--content`), never in
+   `openmw.cfg`; relocate existing references rather than authoring records
+   or assets, so deleting the directory removes the whole thing.
+7. **Screenshots**: workspace `tools/shot.sh <name>`. It captures the screen rectangle
+   the window occupies, so look at every shot before keeping it and never
+   capture while the machine is in use — the Dock, a notification or another
+   desktop will land in the file.
 
 ## Code conventions
 

@@ -29,6 +29,8 @@
 #include <components/esm3/loadrace.hpp>
 #include <components/esm4/loadligh.hpp>
 
+#include <components/nifosg/matrixtransform.hpp>
+
 #include <components/misc/constants.hpp>
 #include <components/misc/pathhelpers.hpp>
 #include <components/misc/resourcehelpers.hpp>
@@ -689,8 +691,7 @@ namespace MWRender
         animsrc->mKeyframes = std::move(keyframes);
 
         if (groupRenames != nullptr)
-            animsrc->mRenamedTextKeys
-                = SceneUtil::renameTextKeyGroups(animsrc->mKeyframes->mTextKeys, *groupRenames);
+            animsrc->mRenamedTextKeys = SceneUtil::renameTextKeyGroups(animsrc->mKeyframes->mTextKeys, *groupRenames);
 
         const NodeMap& nodeMap = getNodeMap();
         const auto& controllerMap = animsrc->mKeyframes->mKeyframeControllers;
@@ -749,6 +750,19 @@ namespace MWRender
                 }
                 if (mAccumRoot)
                     break;
+            }
+            // The accumulation root and its "NonAccum" child carry a sequence's
+            // placement rather than a pose, so they must not inherit anything
+            // from whichever sequence ran before. Remember their skeleton
+            // orientation now, while nothing has played yet.
+            for (const std::string_view name : { std::string_view("bip01"), std::string_view("bip01 nonaccum"),
+                     std::string_view("root bone"), std::string_view("root bone nonaccum") })
+            {
+                const NodeMap::const_iterator it = nodeMap.find(name);
+                if (it == nodeMap.end())
+                    continue;
+                if (auto* transform = dynamic_cast<NifOsg::MatrixTransform*>(it->second.get()))
+                    mRootChainBindRotations.emplace_back(transform, transform->mRotationScale);
             }
         }
 
@@ -1140,6 +1154,14 @@ namespace MWRender
         mActiveControllers.clear();
 
         mAccumCtrl = nullptr;
+
+        // Put the engine-owned root chain back to its skeleton orientation
+        // before the new groups attach their controllers. A sequence that
+        // drives these bones overwrites this immediately; one that does not
+        // gets the rest pose instead of whatever the last sequence left, which
+        // is what kept FNV actors turned backwards for good after one sit.
+        for (const auto& [node, rotation] : mRootChainBindRotations)
+            node->setRotation(rotation);
 
         for (size_t blendMask = 0; blendMask < sNumBlendMasks; blendMask++)
         {

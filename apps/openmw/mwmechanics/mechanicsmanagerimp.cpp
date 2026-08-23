@@ -38,6 +38,7 @@
 #include "aipursue.hpp"
 #include "autocalcspell.hpp"
 #include "combat.hpp"
+#include "furnitureseats.hpp"
 #include "npcstats.hpp"
 #include "spellutil.hpp"
 
@@ -787,6 +788,13 @@ namespace MWMechanics
             return mActors.checkAnimationPlaying(ptr, groupName);
         else
             return false;
+    }
+
+    float MechanicsManager::getAnimationCompletion(const MWWorld::Ptr& ptr, std::string_view groupName)
+    {
+        if (ptr.getClass().isActor())
+            return mActors.getAnimationCompletion(ptr, groupName);
+        return -1.f;
     }
 
     bool MechanicsManager::checkScriptedAnimationPlaying(const MWWorld::Ptr& ptr) const
@@ -1846,6 +1854,7 @@ namespace MWMechanics
     {
         mActors.clear();
         mStolenItems.clear();
+        FurnitureSeats::instance().clearClaims();
         mClassSelected = false;
         mRaceSelected = false;
     }

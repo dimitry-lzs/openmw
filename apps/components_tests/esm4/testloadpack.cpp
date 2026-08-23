@@ -49,7 +49,8 @@ namespace ESM4
             }
         };
 
-        std::string makePackEsm(std::uint8_t packageType, std::int32_t radius)
+        std::string makePackEsm(std::uint8_t packageType, std::int32_t radius, std::uint16_t behaviorFlags = 0,
+            std::uint16_t typeSpecificFlags = 0)
         {
             EsmBuilder esm;
 
@@ -63,18 +64,34 @@ namespace ESM4
             esm.subRecord("HEDR", &hedr, sizeof(hedr));
 
             const char edid[] = "TestPackage";
-            unsigned char pkdt[12] = {}; // flags u4, type u1, pad u1, fallout flags u2, type-specific flags u4
+            // flags u4, type u1, pad u1, fallout behavior flags u2, type-specific flags u2, pad u2;
+            // the pad bytes carry uninitialized GECK memory in real files (0xCD fill observed)
+            unsigned char pkdt[12] = {};
             pkdt[4] = packageType;
+            pkdt[5] = 0xCD;
+            std::memcpy(pkdt + 6, &behaviorFlags, 2);
+            std::memcpy(pkdt + 8, &typeSpecificFlags, 2);
+            pkdt[10] = 0xCD;
+            pkdt[11] = 0xCD;
             unsigned char pldt[12] = {}; // type i4, location u4, radius i4
             const std::int32_t locationType = 3; // editor location
             std::memcpy(pldt, &locationType, 4);
             std::memcpy(pldt + 8, &radius, 4);
+            unsigned char ptdt[12] = {}; // type i4, target u4, distance i4
+            const std::int32_t targetType = 2; // object type, not a FormId
+            const std::uint32_t targetValue = 0x18; // an object-type enum value
+            const std::int32_t targetDistance = 500;
+            std::memcpy(ptdt, &targetType, 4);
+            std::memcpy(ptdt + 4, &targetValue, 4);
+            std::memcpy(ptdt + 8, &targetDistance, 4);
 
-            const std::uint32_t packDataSize = (6 + sizeof(edid)) + (6 + sizeof(pkdt)) + (6 + sizeof(pldt));
+            const std::uint32_t packDataSize
+                = (6 + sizeof(edid)) + (6 + sizeof(pkdt)) + (6 + sizeof(pldt)) + (6 + sizeof(ptdt));
             esm.recordHeader("PACK", packDataSize, 0x1234);
             esm.subRecord("EDID", edid, sizeof(edid));
             esm.subRecord("PKDT", pkdt, sizeof(pkdt));
             esm.subRecord("PLDT", pldt, sizeof(pldt));
+            esm.subRecord("PTDT", ptdt, sizeof(ptdt));
 
             return esm.mData;
         }
@@ -104,6 +121,28 @@ namespace ESM4
             const AIPackage pack = loadPack(makePackEsm(AIPackage::Type_Wander, 128));
             EXPECT_EQ(pack.mData.type, AIPackage::Type_Wander);
             EXPECT_EQ(pack.mLocation.radius, 128);
+        }
+
+        TEST(Esm4LoadPackTest, shouldReadFnvBehaviorFlagsDespitePadJunk)
+        {
+            const AIPackage pack = loadPack(makePackEsm(AIPackage::Type_Sandbox, 1024, 0x0020,
+                AIPackage::Sandbox_NoSleeping | AIPackage::Sandbox_NoWandering));
+            EXPECT_EQ(pack.mFalloutBehaviorFlags, 0x0020);
+            EXPECT_EQ(pack.mTypeSpecificFlags, AIPackage::Sandbox_NoSleeping | AIPackage::Sandbox_NoWandering);
+            // the 0xCD junk in the pad bytes must not leak into any field or
+            // desync the stream: the following PLDT still parses
+            EXPECT_EQ(pack.mLocation.radius, 1024);
+        }
+
+        TEST(Esm4LoadPackTest, shouldKeepObjectTypeTargetRaw)
+        {
+            // PTDT type 2 targets are object-type enums, not FormIds, and must
+            // not be run through adjustFormId (regression: the check used to
+            // read mLocation.type instead of mTarget.type)
+            const AIPackage pack = loadPack(makePackEsm(AIPackage::Type_Sandbox, 512));
+            EXPECT_EQ(pack.mTarget.type, 2);
+            EXPECT_EQ(pack.mTarget.target, 0x18u);
+            EXPECT_EQ(pack.mTarget.distance, 500);
         }
     }
 }

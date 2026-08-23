@@ -1,6 +1,7 @@
 #ifndef ESM4_WANDERPACKAGE_H
 #define ESM4_WANDERPACKAGE_H
 
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -11,6 +12,12 @@ namespace ESM4
     struct WanderSelection
     {
         int mRadius;
+        // AIPackage::SandboxFlags ("No X" mask) for Sandbox packages; 0 for
+        // plain Wander packages, which have no behavior restrictions.
+        std::uint16_t mSandboxFlags = 0;
+        // true when the selected package is Type_Sandbox: the actor may use
+        // furniture and idle markers, not just stroll
+        bool mIsSandbox = false;
     };
 
     // Walks an actor's AI packages in priority order (position 0 = highest)

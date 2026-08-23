@@ -2086,6 +2086,14 @@ namespace MWMechanics
         return false;
     }
 
+    float Actors::getAnimationCompletion(const MWWorld::Ptr& ptr, std::string_view groupName) const
+    {
+        const auto iter = mIndex.find(ptr.mRef);
+        if (iter != mIndex.end())
+            return iter->second->getCharacterController().getAnimationCompletion(groupName);
+        return -1.f;
+    }
+
     bool Actors::checkScriptedAnimationPlaying(const MWWorld::Ptr& ptr) const
     {
         const auto iter = mIndex.find(ptr.mRef);

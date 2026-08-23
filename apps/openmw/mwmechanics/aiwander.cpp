@@ -7,6 +7,7 @@
 #include <components/debug/debuglog.hpp>
 #include <components/detournavigator/navigatorutils.hpp>
 #include <components/esm3/aisequence.hpp>
+#include <components/esm4/loadpack.hpp>
 #include <components/misc/coordinateconverter.hpp>
 #include <components/misc/pathgridutils.hpp>
 #include <components/misc/rng.hpp>
@@ -23,8 +24,10 @@
 #include "../mwphysics/raycasting.hpp"
 
 #include "actorutil.hpp"
+#include "aiusefurniture.hpp"
 #include "character.hpp"
 #include "creaturestats.hpp"
+#include "furnitureseats.hpp"
 #include "greetingstate.hpp"
 #include "movement.hpp"
 #include "pathgrid.hpp"
@@ -54,6 +57,28 @@ namespace MWMechanics
         constexpr unsigned minimumWanderDistance = destinationTolerance * 2;
 
         constexpr std::size_t maxIdleSize = 8;
+
+        // FNV sandbox furniture use. The seat check runs before the walk-leg
+        // roll, so this is the chance per AI reaction (~0.25s) that an idle
+        // actor with a free, reachable seat in its radius goes and uses it.
+        // Bethesda sandbox NPCs use furniture in preference to standing
+        // around, so this is deliberately eager; the cooldowns below are what
+        // keep them from getting up and sitting down again on the spot.
+        constexpr int sSitChance = 25;
+        // Seats are probed with a real path query, so a scan costs at most
+        // this many of them.
+        constexpr std::size_t sSitCandidates = 4;
+        // Just got up: wander a while before looking for another seat.
+        constexpr float sSitRestCooldown = 30.f;
+        // Claimed a seat but never reached it. Cheap to retry: the next scan
+        // probes reachability first and will pass over that seat.
+        constexpr float sSitRetryCooldown = 4.f;
+        // Nothing free and reachable nearby; don't rescan every tick.
+        constexpr float sSitScanCooldown = 8.f;
+        // Box searched for the walkable ground a seat is approached over. The
+        // hole around a chair can be over a hundred units across; the actor
+        // walks the difference, so a wide search is safe.
+        const osg::Vec3f sSeatGroundSearchExtents(256.f, 256.f, 256.f);
 
         inline int getCountBeforeReset(const MWWorld::ConstPtr& actor)
         {
@@ -233,6 +258,9 @@ namespace MWMechanics
         mRemainingDuration
             -= ((duration * MWBase::Environment::get().getWorld()->getTimeManager()->getGameTimeScale()) / 3600);
 
+        if (storage.mSitCooldown > 0.f)
+            storage.mSitCooldown -= duration;
+
         cStats.setDrawState(DrawState::Nothing);
         cStats.setMovementFlag(CreatureStats::Flag_Run, false);
 
@@ -302,9 +330,25 @@ namespace MWMechanics
             fillAllowedPositions(actor, storage);
         }
 
+        // The sit itself runs in a package stacked in front of this one, so
+        // the first tick back here is the one after the actor stood up again.
+        // A sit that actually happened earns the long rest; an approach that
+        // gave up keeps the short retry cooldown set when it claimed the seat.
+        if (mFonvSandbox && FurnitureSeats::instance().consumeSatDown(actor))
+            storage.mSitCooldown = sSitRestCooldown;
+
         MWBase::World& world = *MWBase::Environment::get().getWorld();
 
         auto& prng = world.getPrng();
+        // FNV sandbox behavior: claim a free chair or stool in preference to
+        // idling in place, and in preference to a wander leg already under
+        // way -- an actor that has just decided to sit down does not finish
+        // its stroll first. Checked ahead of the wander branches below, which
+        // skip themselves entirely while a manual walk leg is in progress.
+        if (mFonvSandbox && (mSandboxFlags & ESM4::AIPackage::Sandbox_NoSitting) == 0 && storage.mSitCooldown <= 0.f
+            && actor.getCell()->getCell()->getId().is<ESM::FormId>() && Misc::Rng::rollDice(100, prng) < sSitChance
+            && useNearbyFurniture(actor, storage))
+            return false;
         if (canActorMoveByZAxis(actor) && mDistance > 0)
         {
             // Typically want to idle for a short time before the next wander
@@ -319,12 +363,15 @@ namespace MWMechanics
         // randomly idle or wander near spawn point
         else if (storage.mAllowedPositions.empty() && mDistance > 0 && !storage.mIsWanderingManually)
         {
+            const bool esm4Cell = actor.getCell()->getCell()->getId().is<ESM::FormId>();
+
             // Typically want to idle for a short time before the next wander.
             // ESM4 content has no pathgrids and relies on this navmesh branch
             // alone; Bethesda sandbox NPCs read much livelier than Morrowind
             // wanderers, so start a new leg three times as often there.
-            const int idleChance = actor.getCell()->getCell()->getId().is<ESM::FormId>() ? 88 : 96;
-            if (Misc::Rng::rollDice(100, prng) >= idleChance)
+            const int idleChance = esm4Cell ? 88 : 96;
+            const bool noWandering = mFonvSandbox && (mSandboxFlags & ESM4::AIPackage::Sandbox_NoWandering) != 0;
+            if (!noWandering && Misc::Rng::rollDice(100, prng) >= idleChance)
             {
                 wanderNearStart(actor, storage, mDistance);
             }
@@ -366,6 +413,88 @@ namespace MWMechanics
             completeManualWalking(actor, storage);
 
         return false; // AiWander package not yet completed
+    }
+
+    bool AiWander::useNearbyFurniture(const MWWorld::Ptr& actor, AiWanderStorage& storage)
+    {
+        MWBase::World& world = *MWBase::Environment::get().getWorld();
+        std::vector<SeatTarget> seats
+            = FurnitureSeats::instance().findFreeSeats(actor, static_cast<float>(mDistance), sSitCandidates);
+        if (seats.empty())
+        {
+            // Not a fault on its own -- most actors stand nowhere near a
+            // chair -- but it is the first thing to rule out when an actor
+            // that should be sitting never does.
+            Log(Debug::Verbose) << "AiWander: " << actor.getCellRef().getRefId() << " found no free seat within "
+                                << mDistance << " units";
+            storage.mSitCooldown = sSitScanCooldown;
+            return false;
+        }
+        for (SeatTarget& seat : seats)
+        {
+            // Path to walkable ground beside the marker rather than to the
+            // marker itself: the strip of floor a chair's marker stands on is
+            // routinely eroded out of the navmesh, and the nearest polygon to
+            // it can be the top of the bed next to it. The package walks the
+            // last stretch on foot.
+            const std::optional<osg::Vec3f> ground = DetourNavigator::findNearestNavMeshPosition(*world.getNavigator(),
+                world.getPathfindingAgentBounds(actor), seat.mEntryPosition, sSeatGroundSearchExtents,
+                getNavigatorFlags(actor));
+            if (!ground.has_value())
+            {
+                Log(Debug::Verbose) << "AiWander: " << actor.getCellRef().getRefId() << " skipping seat slot "
+                                    << seat.mSlot << " of " << seat.mFurniture.getCellRef().getRefId()
+                                    << ": no navmesh within " << sSeatGroundSearchExtents.x()
+                                    << " units of its entry (" << seat.mEntryPosition.x() << ", "
+                                    << seat.mEntryPosition.y() << ", " << seat.mEntryPosition.z() << ")";
+                continue;
+            }
+            seat.mApproachPosition = *ground;
+            // Seats are offered nearest first; take the first one a path can
+            // actually be built to. Skipping this check reads as an actor
+            // walking off toward a chair in the next room, standing at the
+            // wall for a couple of seconds and giving up.
+            if (!canReachSeat(actor, seat))
+            {
+                Log(Debug::Verbose) << "AiWander: " << actor.getCellRef().getRefId() << " skipping seat slot "
+                                    << seat.mSlot << " of " << seat.mFurniture.getCellRef().getRefId()
+                                    << ": no path to its approach spot (" << seat.mApproachPosition.x() << ", "
+                                    << seat.mApproachPosition.y() << ", " << seat.mApproachPosition.z() << ")";
+                continue;
+            }
+            Log(Debug::Verbose) << "AiWander: " << actor.getCellRef().getRefId() << " walking to seat slot "
+                                << seat.mSlot << " of " << seat.mFurniture.getCellRef().getRefId() << ", "
+                                << (seat.mEntryPosition - actor.getRefData().getPosition().asVec3()).length()
+                                << " units away";
+            FurnitureSeats::instance().claim(seat, actor);
+            storage.mSitCooldown = sSitRetryCooldown;
+            stopWalking(actor);
+            storage.setState(AiWanderStorage::Wander_IdleNow);
+            actor.getClass().getCreatureStats(actor).getAiSequence().stack(AiUseFurniture(seat), actor, false);
+            return true;
+        }
+        storage.mSitCooldown = sSitScanCooldown;
+        return false;
+    }
+
+    bool AiWander::canReachSeat(const MWWorld::Ptr& actor, const SeatTarget& seat) const
+    {
+        MWBase::World& world = *MWBase::Environment::get().getWorld();
+        const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
+        // Already standing there: the approach takes the same shortcut and
+        // never asks for a path.
+        if ((seat.mApproachPosition - position).length() <= AiUseFurniture::sEntryTolerance)
+            return true;
+        const ESM::Pathgrid* pathgrid
+            = MWBase::Environment::get().getESMStore()->get<ESM::Pathgrid>().search(*actor.getCell()->getCell());
+        // Same destination and tolerance the approach itself uses, so the
+        // probe answers the question the approach will ask.
+        const DetourNavigator::Flags navigatorFlags = getNavigatorFlags(actor);
+        PathFinder probe;
+        probe.buildPath(actor, position, seat.mApproachPosition, getPathGridGraph(pathgrid),
+            world.getPathfindingAgentBounds(actor), navigatorFlags, getAreaCosts(actor, navigatorFlags),
+            AiUseFurniture::sEntryTolerance, PathType::Full);
+        return probe.isPathConstructed();
     }
 
     osg::Vec3f AiWander::getDestination(const MWWorld::Ptr& actor) const

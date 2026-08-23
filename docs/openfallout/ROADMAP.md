@@ -25,7 +25,26 @@ simulation largely unstarted)
   BSBound half-extents, ground-clamped and collidable, and the navmesh
   digests bhk convex hulls
   ([reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)).
-  Remaining: `animateCollisionShapes` support, ragdoll/constraints.
+  Remaining: `animateCollisionShapes` support, ragdoll/constraints, and the
+  navmesh-generation gaps below.
+- [ ] **Navmesh generation — known gaps**: OpenMW builds navmesh from
+  collision and ignores FNV's hand-authored `NAVM` records, and the result
+  is neither complete nor faithful. Found while building the furniture test
+  rig ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)):
+  - Some interiors get **no navmesh at all** — `GreenRoom` and
+    `HDCombatTest` are large, flat, empty cells that ship vanilla `NAVM`
+    and in which an actor reports no navmesh under his own feet and cannot
+    move. Cause unknown; generation itself is healthy (proved from a cold
+    cache in cells that do work).
+  - Where it works the mesh is **smaller than the vanilla one**, so a spot
+    picked from `NAVM` can be unreachable in-engine.
+  - Polygons are generated **on top of low furniture** (beds, gurneys),
+    which is why a sandbox actor's walk to a chair can climb the bed beside
+    it. Furniture is not excluded from the source geometry.
+
+  Fixing this properly means either excluding furniture bounds from
+  generation or loading the `NAVM` records the ESM already carries; both are
+  their own milestone.
 
 ## Characters
 
@@ -43,18 +62,28 @@ simulation largely unstarted)
   FNV NPCs are mechanics actors that walk/run/turn with the vanilla gait
   files via root-motion accumulation — Doc Mitchell wanders his house
   ([reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)).
-  Remaining: weapon-stance gaits/idles, furniture-use animations (why Doc
-  still stands through his chair), dialogue talk/head-track, vis/morph
-  controller tracks, swim/sneak sets.
+  Furniture-use animations now play end to end — enter, seated loop, exit,
+  with the body facing verified frame by frame at every handover, so Doc no
+  longer stands through his chair
+  ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)).
+  Remaining: weapon-stance gaits/idles, bed/sleep and lean marker sets,
+  dialogue talk/head-track, vis/morph controller tracks, swim/sneak sets.
 - [ ] **Creatures — 0%**: creature records load but render nothing.
 
 ## Simulation
 
-- [ ] **AI — 10%**: wander/sandbox packages make NPCs stroll (radius only —
+- [ ] **AI — 15%**: wander/sandbox packages make NPCs stroll (radius only —
   schedules, conditions, and locations ignored;
-  [reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)).
-  Remaining: package schedules/conditions, travel, sit/sandbox with
-  furniture markers, detection/aggro, combat AI.
+  [reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)), and
+  sandbox NPCs now use sittable furniture: they claim a free chair or stool
+  from the NIF's `BSFurnitureMarker` data, walk to it, sit, hold the seated
+  loop and get back up
+  ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)).
+  Remaining: package schedules/conditions, travel (including the
+  travel-to-furniture-REFR idiom Doc's own fallback package uses), beds and
+  idle markers, detection/aggro, combat AI. Blocked on scripting: the
+  planned saloon patrons-on-stools scene needs the initially-disabled ACHRs
+  that vanilla enables by quest script.
 - [ ] **Dialogue & quests — 0%**: topic/dialogue UI, quest stages,
   objectives, reputation-gated branches.
 - [ ] **Scripting — 0%**: Obsidian's script bytecode/functions (the engine

@@ -470,9 +470,24 @@ namespace NifOsg
                             static_cast<const Nif::NiTransformInterpolator*>(block.mInterpolator.getPtr()));
                         break;
                     case Nif::RC_NiBSplineCompTransformInterpolator:
-                        callback = new NifOsg::KeyframeController(
-                            static_cast<const Nif::NiBSplineCompTransformInterpolator*>(block.mInterpolator.getPtr()));
+                    {
+                        const auto* interpolator
+                            = static_cast<const Nif::NiBSplineCompTransformInterpolator*>(block.mInterpolator.getPtr());
+                        osg::ref_ptr<NifOsg::KeyframeController> controller
+                            = new NifOsg::KeyframeController(interpolator);
+                        // The accumulation root is engine-owned, so a sequence
+                        // specifies it completely: the channels it leaves out of
+                        // the spline data are the constants beside the handles.
+                        // FNV's chair enter/exit tracks pin Bip01 to identity
+                        // that way, and dropping it leaves the bone on whatever
+                        // the previous sequence set -- the walk's rest pose --
+                        // which renders the actor 90 degrees off for the whole
+                        // animation and pops when the seated loop takes over.
+                        if (Misc::StringUtils::ciEqual(block.mNodeName, sequence->mAccumRootName))
+                            controller->pinUnsplinedChannels(*interpolator);
+                        callback = controller;
                         break;
+                    }
                     default:
                         // Vis/morph/headtrack tracks; transform-only for now.
                         ++unsupported;

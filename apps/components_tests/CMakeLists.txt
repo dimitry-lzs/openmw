@@ -86,6 +86,7 @@ file(GLOB UNITTEST_SRC_FILES
     esm3/testcstringids.cpp
 
     nifosg/testbspline.cpp
+    nifosg/testkeyframecontroller.cpp
     nifosg/testkeyframeloader.cpp
     nifosg/testnifloader.cpp
 
@@ -99,6 +100,7 @@ file(GLOB UNITTEST_SRC_FILES
     sceneutil/osgacontroller.cpp
     sceneutil/textkeymap.cpp
     sceneutil/riggeometry.cpp
+    sceneutil/testfurnituremarkers.cpp
 
     bsa/testbsafile.cpp
     bsa/testcompressedbsafile.cpp

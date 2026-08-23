@@ -612,6 +612,14 @@ namespace Nif
         void read(NIFStream* nif) override;
     };
 
+    // Gamebryo marks the channels a B-spline interpolator does not spline with
+    // an all-ones handle; their constant value lives in the interpolator's
+    // static transform instead.
+    inline constexpr bool isUsedBSplineHandle(uint32_t handle)
+    {
+        return handle != 0xFFFF && handle != 0xFFFFFFFF;
+    }
+
     struct NiBSplineTransformInterpolator : public NiBSplineInterpolator
     {
         NiQuatTransform mValue;
