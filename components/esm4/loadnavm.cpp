@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
+#include <variant>
 #include <vector>
 
 #include <components/debug/debuglog.hpp>
@@ -213,6 +214,7 @@ namespace
 void ESM4::NavMesh::load(ESM4::Reader& reader)
 {
     mId = reader.getFormIdFromHeader();
+    mParent = reader.currCell();
     mFlags = reader.hdr().record.flags;
 
     std::uint32_t esmVer = reader.esmVersion();
@@ -388,6 +390,17 @@ void ESM4::NavMesh::load(ESM4::Reader& reader)
     {
         Log(Debug::Warning) << "ESM4::NAVM::load - " << mId
                             << " DATA counts disagree with the subrecord sizes; using the sizes";
+    }
+
+    // the cell the navmesh belongs to is named twice: by the enclosing GRUP and
+    // again in DATA. They agree on every record in FalloutNV.esm, and the store
+    // indexes on the GRUP one, so say so when a file disagrees rather than
+    // silently filing the mesh under the wrong cell.
+    if (const ESM::FormId* dataCell = std::get_if<ESM::FormId>(&fo3.cellGrid);
+        dataCell != nullptr && *dataCell != ESM::FormId() && ESM::RefId(*dataCell) != mParent)
+    {
+        Log(Debug::Warning) << "ESM4::NAVM::load - " << mId << " DATA names cell " << *dataCell
+                            << " but it is stored under " << mParent;
     }
 
     mData.push_back(std::move(fo3));
