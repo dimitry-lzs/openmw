@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <functional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -456,6 +457,140 @@ namespace
         run(block->mProgram, context);
         // the statement it could not compile did not stop the one after it
         EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("a")), 2);
+    }
+
+    TEST_F(FalloutScriptTest, shouldKeepGoingPastAnUnknownCallOnAReference)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short a\n"
+            "begin GameMode\n"
+            "\tif Player.GetItemCount SomeItem >= 1\n"
+            "\t\tset a to 3\n"
+            "\tendif\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        ASSERT_FALSE(mContext.getMissingFunctions().empty());
+        EXPECT_EQ(mContext.getMissingFunctions().front(), "getitemcount");
+    }
+
+    TEST_F(FalloutScriptTest, shouldCallThroughAReferenceLocalInsideBrackets)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "ref rTarget\n"
+            "short a\n"
+            "begin GameMode\n"
+            "\tif (rTarget != Player) && (rTarget.GetDead == 1)\n"
+            "\t\tset a to 6\n"
+            "\tendif\n"
+            "end\n");
+
+        EXPECT_TRUE(script.has_value());
+    }
+
+    TEST_F(FalloutScriptTest, shouldDeclareAReferenceInsideABlock)
+    {
+        // Nine base-game scripts declare a Ref inside their begin block, and
+        // `ref` is not a word the scanner knows as a keyword
+        const auto script = compile(
+            "scn TestScript\n"
+            "begin OnHit\n"
+            "\tRef rTarget\n"
+            "\tint iCount\n"
+            "\trTarget.Enable\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        EXPECT_TRUE(script->mLocals.isReference("rtarget"));
+        EXPECT_EQ(script->mLocals.getType("icount"), 'l');
+    }
+
+    TEST_F(FalloutScriptTest, shouldRunLogicalOperatorsOverBothSides)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short a\n"
+            "short b\n"
+            "short andResult\n"
+            "short orResult\n"
+            "begin GameMode\n"
+            "\tset andResult to a && b\n"
+            "\tset orResult to a || b\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+
+        TestInterpreterContext context;
+        // 2 and 0: true and false, and neither is 1
+        context.setLocalShort(script->mLocals.getIndex("a"), 2);
+        context.setLocalShort(script->mLocals.getIndex("b"), 0);
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("andresult")), 0);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("orresult")), 1);
+
+        context.setLocalShort(script->mLocals.getIndex("b"), -3);
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("andresult")), 1);
+    }
+
+    TEST_F(FalloutScriptTest, shouldRunTheModuloOperator)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short a\n"
+            "short b\n"
+            "begin GameMode\n"
+            "\tset b to a % 5\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+
+        TestInterpreterContext context;
+        context.setLocalShort(script->mLocals.getIndex("a"), 13);
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("b")), 3);
+    }
+
+    TEST_F(FalloutScriptTest, shouldTakeAReferenceAsAValue)
+    {
+        // `set rTarget to SomeREF` and `if rUser == Player`: the reference
+        // stands for itself, which needs an opcode of its own
+        const auto script = compile(
+            "scn TestScript\n"
+            "ref rTarget\n"
+            "short a\n"
+            "begin GameMode\n"
+            "\tset rTarget to TrudyRef\n"
+            "\tif rTarget == TrudyRef\n"
+            "\t\tset a to 8\n"
+            "\tendif\n"
+            "end\n");
+
+        ASSERT_TRUE(script.has_value());
+        const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
+        ASSERT_NE(block, nullptr);
+
+        class ReferenceValue : public Interpreter::Opcode0
+        {
+        public:
+            void execute(Interpreter::Runtime& runtime) override
+            {
+                // the id is the string literal the compiler pushed
+                const auto id = runtime.getStringLiteral(runtime[0].mInteger);
+                runtime[0].mInteger = static_cast<int>(std::hash<std::string_view>{}(id)&0x7fffffff);
+            }
+        };
+        installOpcode<ReferenceValue>(Compiler::Fallout::opcodeReferenceValue);
+
+        TestInterpreterContext context;
+        run(block->mProgram, context);
+        EXPECT_EQ(context.getLocalShort(script->mLocals.getIndex("a")), 8);
     }
 
     TEST_F(FalloutScriptTest, shouldReadCarriageReturnsAndComments)

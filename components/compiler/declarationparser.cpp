@@ -131,6 +131,12 @@ bool Compiler::DeclarationParser::parseInt(int value, const TokenLoc& loc, Scann
     return Parser::parseInt(value, loc, scanner);
 }
 
+void Compiler::DeclarationParser::parseEOF(Scanner& scanner)
+{
+    if (mState != State_End)
+        Parser::parseEOF(scanner);
+}
+
 void Compiler::DeclarationParser::reset()
 {
     mState = State_Begin;

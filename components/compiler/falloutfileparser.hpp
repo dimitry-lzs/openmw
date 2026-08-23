@@ -23,19 +23,26 @@ namespace Compiler
         GameMode,
         MenuMode,
         OnActivate,
+        OnActorEquip,
         OnAdd,
+        OnClose,
         OnCombatEnd,
         OnDeath,
+        OnDestructionStageChange,
         OnDrop,
         OnEquip,
+        OnFire,
+        OnGrab,
         OnHit,
         OnHitWith,
         OnLoad,
         OnMagicEffectHit,
+        OnOpen,
         OnPackageChange,
         OnPackageDone,
         OnPackageEnd,
         OnPackageStart,
+        OnRelease,
         OnReset,
         OnSell,
         OnStartCombat,
@@ -48,6 +55,11 @@ namespace Compiler
         ScriptEffectStart,
         ScriptEffectUpdate,
     };
+
+    /// \return the type a Fallout declaration word stands for ('s', 'l', 'f',
+    /// or 'r' for a reference), or ' ' when \a name is not one. `int` and `ref`
+    /// are not keywords to the scanner, so they arrive as names.
+    char getFalloutDeclarationType(std::string_view name);
 
     /// \return the block type \a name stands for, or nullopt when no block type
     /// has that name. Case-insensitive: the game's own sources vary.
@@ -81,6 +93,7 @@ namespace Compiler
         {
             HeaderState, // before `scn`
             NameState, // after `scn`, waiting for the script name
+            HeaderTailState, // after the name, ignoring the rest of that line
             BodyState, // between blocks: declarations and `begin`
             BlockTypeState, // after `begin`, waiting for the block type
             BlockParameterState, // after the block type, up to the newline
@@ -90,6 +103,8 @@ namespace Compiler
         State mState;
         FalloutBlockType mBlockType;
         std::string mBlockParameter;
+        /// The token after a block's `end` may repeat the block type.
+        bool mJustEndedBlock;
 
         /// \return did \a name start a declaration (and was it consumed)?
         bool parseDeclaration(const std::string& name, const TokenLoc& loc, Scanner& scanner);

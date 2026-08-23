@@ -249,7 +249,8 @@ namespace Compiler
             // concept of. The scanner reads them wherever they appear; the
             // expression parser only accepts them in the Fallout dialect.
             S_and,
-            S_or
+            S_or,
+            S_mod
         };
 
     private:

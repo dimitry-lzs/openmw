@@ -70,6 +70,23 @@ namespace Interpreter
         }
     };
 
+    /// Fallout's `%`, which the Morrowind language does not have. Integer
+    /// remainder; a zero divisor yields 0 rather than trapping, as division by
+    /// zero does elsewhere in the interpreter.
+    class OpModInt : public Opcode0
+    {
+    public:
+        void execute(Runtime& runtime) override
+        {
+            const Type_Integer left = runtime[1].mInteger;
+            const Type_Integer right = runtime[0].mInteger;
+
+            runtime.pop();
+
+            runtime[0].mInteger = right == 0 ? 0 : left % right;
+        }
+    };
+
     /// Fallout's `&&` and `||`. Both sides are always evaluated, as they are
     /// in the game's own compiled scripts, and the result is 0 or 1.
     template <typename C>

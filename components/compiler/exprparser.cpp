@@ -85,6 +85,7 @@ namespace Compiler
 
             case '*':
             case '/':
+            case '%':
 
                 return 4;
 
@@ -183,6 +184,15 @@ namespace Compiler
                 replaceBinaryOperands();
                 break;
 
+            case '%':
+
+                Generator::mod(mCode, getOperandType(1), getOperandType());
+                popOperator();
+                popOperand();
+                popOperand();
+                mOperands.push_back('l');
+                break;
+
             case '&':
 
                 Generator::logicalAnd(mCode, getOperandType(1), getOperandType());
@@ -257,6 +267,29 @@ namespace Compiler
         return parseArguments(arguments, scanner, mCode);
     }
 
+    bool ExprParser::materialiseExplicit()
+    {
+        // The name was read as a possible call target; the token after it says
+        // otherwise, so it stands for the reference itself.
+        if (mExplicit.empty() || getContext().getDialect() != Dialect::Fallout || !mNextOperand)
+            return false;
+
+        start();
+
+        if (mExplicitIsLocal)
+            Generator::fetchLocal(mCode, 'l', mLocals.getIndex(mExplicit));
+        else
+            Generator::referenceValue(mCode, mLiterals, mExplicit);
+
+        mExplicit.clear();
+        mExplicitIsLocal = false;
+        mRefOp = false;
+        mMemberOp = false;
+        mNextOperand = false;
+        mOperands.push_back('l');
+        return true;
+    }
+
     bool ExprParser::handleMemberAccess(const std::string& name)
     {
         mMemberOp = false;
@@ -289,6 +322,7 @@ namespace Compiler
         , mArgument(argument)
         , mRefOp(false)
         , mMemberOp(false)
+        , mExplicitIsLocal(false)
     {
     }
 
@@ -342,10 +376,14 @@ namespace Compiler
         {
             if (!mRefOp)
             {
+                // handleMemberAccess clears the member flag whether or not it
+                // resolves the name, so the question has to be asked first.
+                const bool afterMemberOperator = mMemberOp;
+
                 if (mMemberOp && handleMemberAccess(name))
                     return true;
 
-                if (getContext().getDialect() == Dialect::Fallout && mMemberOp)
+                if (getContext().getDialect() == Dialect::Fallout && afterMemberOperator)
                 {
                     // `SomeRef.SomethingWeDoNotKnow` -- a call, not a variable
                     const std::string name2 = Misc::StringUtils::lowerCase(name);
@@ -355,6 +393,7 @@ namespace Compiler
                     scanner.scan(arguments);
                     mTokenLoc = loc;
                     mExplicit.clear();
+                    mExplicitIsLocal = false;
                     mMemberOp = false;
                     mNextOperand = false;
                     mOperands.push_back('l');
@@ -379,6 +418,17 @@ namespace Compiler
             std::string name2 = Misc::StringUtils::lowerCase(name);
 
             char type = mLocals.getType(name2);
+
+            // `Fighter02.GetDead`: a reference the script holds in a local is a
+            // call target here, not an operand, and only the token after it
+            // says which. Reading it as an operand loses the call.
+            if (type != ' ' && mExplicit.empty() && getContext().getDialect() == Dialect::Fallout
+                && mLocals.isReference(name2))
+            {
+                mExplicit = name2;
+                mExplicitIsLocal = true;
+                return true;
+            }
 
             if (type != ' ')
             {
@@ -504,9 +554,16 @@ namespace Compiler
                         mTokenLoc = loc;
                         int optionals = parseArguments(argumentType, scanner);
 
-                        extensions->generateFunctionCode(keyword, mCode, mLiterals, mExplicit, optionals);
+                        if (mExplicitIsLocal)
+                        {
+                            Generator::fetchLocal(mCode, 'l', mLocals.getIndex(mExplicit));
+                            extensions->generateFunctionCode(keyword, mCode, mLiterals, {}, optionals, true);
+                        }
+                        else
+                            extensions->generateFunctionCode(keyword, mCode, mLiterals, mExplicit, optionals);
                         mOperands.push_back(returnType);
                         mExplicit.clear();
+                        mExplicitIsLocal = false;
                         mRefOp = false;
                         mMemberOp = false;
 
@@ -557,6 +614,14 @@ namespace Compiler
     {
         if (!mExplicit.empty())
         {
+            // Anything that cannot continue `Ref.Function` means the reference
+            // was the operand: `set rBox to SomeREF`, `if rUser == Player`.
+            if (code != Scanner::S_ref && code != Scanner::S_member && !mRefOp && !mMemberOp && materialiseExplicit())
+            {
+                scanner.putbackSpecial(code, loc);
+                return true;
+            }
+
             if (mRefOp && code == Scanner::S_open)
             {
                 /// \todo add option to disable this workaround
@@ -653,6 +718,13 @@ namespace Compiler
                 case Scanner::S_div:
                     pushBinaryOperator('/');
                     return true;
+                case Scanner::S_mod:
+                    if (getContext().getDialect() == Dialect::Fallout)
+                    {
+                        pushBinaryOperator('%');
+                        return true;
+                    }
+                    break;
                 case Scanner::S_cmpEQ:
                     c = 'e';
                     break;
@@ -704,6 +776,7 @@ namespace Compiler
         mCode.clear();
         mFirst = true;
         mExplicit.clear();
+        mExplicitIsLocal = false;
         mRefOp = false;
         mMemberOp = false;
         Parser::reset();
@@ -711,6 +784,9 @@ namespace Compiler
 
     char ExprParser::append(std::vector<Interpreter::Type_Code>& code)
     {
+        // `set rBox to SomeREF` ends with the reference still pending
+        materialiseExplicit();
+
         if (mOperands.empty() && mOperators.empty())
         {
             getErrorHandler().error("Missing expression", mTokenLoc);

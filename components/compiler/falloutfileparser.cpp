@@ -15,23 +15,33 @@ namespace Compiler
 {
     namespace
     {
-        constexpr std::array<std::pair<std::string_view, FalloutBlockType>, 27> sBlockTypes = {
+        // Every block type the base game and its four add-ons use, by count
+        // (tools/scptcensus.py). The list is closed: an unknown block type is a
+        // script the engine has not been taught about, not a typo to ignore.
+        constexpr std::array<std::pair<std::string_view, FalloutBlockType>, 34> sBlockTypes = {
             std::pair{ "gamemode", FalloutBlockType::GameMode },
             std::pair{ "menumode", FalloutBlockType::MenuMode },
             std::pair{ "onactivate", FalloutBlockType::OnActivate },
+            std::pair{ "onactorequip", FalloutBlockType::OnActorEquip },
             std::pair{ "onadd", FalloutBlockType::OnAdd },
+            std::pair{ "onclose", FalloutBlockType::OnClose },
             std::pair{ "oncombatend", FalloutBlockType::OnCombatEnd },
             std::pair{ "ondeath", FalloutBlockType::OnDeath },
+            std::pair{ "ondestructionstagechange", FalloutBlockType::OnDestructionStageChange },
             std::pair{ "ondrop", FalloutBlockType::OnDrop },
             std::pair{ "onequip", FalloutBlockType::OnEquip },
+            std::pair{ "onfire", FalloutBlockType::OnFire },
+            std::pair{ "ongrab", FalloutBlockType::OnGrab },
             std::pair{ "onhit", FalloutBlockType::OnHit },
             std::pair{ "onhitwith", FalloutBlockType::OnHitWith },
             std::pair{ "onload", FalloutBlockType::OnLoad },
             std::pair{ "onmagiceffecthit", FalloutBlockType::OnMagicEffectHit },
+            std::pair{ "onopen", FalloutBlockType::OnOpen },
             std::pair{ "onpackagechange", FalloutBlockType::OnPackageChange },
             std::pair{ "onpackagedone", FalloutBlockType::OnPackageDone },
             std::pair{ "onpackageend", FalloutBlockType::OnPackageEnd },
             std::pair{ "onpackagestart", FalloutBlockType::OnPackageStart },
+            std::pair{ "onrelease", FalloutBlockType::OnRelease },
             std::pair{ "onreset", FalloutBlockType::OnReset },
             std::pair{ "onsell", FalloutBlockType::OnSell },
             std::pair{ "onstartcombat", FalloutBlockType::OnStartCombat },
@@ -45,25 +55,25 @@ namespace Compiler
             std::pair{ "scripteffectupdate", FalloutBlockType::ScriptEffectUpdate },
         };
 
-        // Obscript's type words. `short` and `float` are Morrowind keywords the
-        // scanner already knows; `int` and `ref` reach the parser as names.
-        char getDeclarationType(std::string_view name)
-        {
-            if (Misc::StringUtils::ciEqual(name, "int") || Misc::StringUtils::ciEqual(name, "long"))
-                return 'l';
-            if (Misc::StringUtils::ciEqual(name, "short"))
-                return 's';
-            if (Misc::StringUtils::ciEqual(name, "float"))
-                return 'f';
-            if (Misc::StringUtils::ciEqual(name, "ref"))
-                return 'r';
-            return ' ';
-        }
-
         bool isHeaderKeyword(std::string_view name)
         {
             return Misc::StringUtils::ciEqual(name, "scn") || Misc::StringUtils::ciEqual(name, "scriptname");
         }
+    }
+
+    // Obscript's type words. `short` and `float` are Morrowind keywords the
+    // scanner already knows; `int` and `ref` reach the parser as names.
+    char getFalloutDeclarationType(std::string_view name)
+    {
+        if (Misc::StringUtils::ciEqual(name, "int") || Misc::StringUtils::ciEqual(name, "long"))
+            return 'l';
+        if (Misc::StringUtils::ciEqual(name, "short"))
+            return 's';
+        if (Misc::StringUtils::ciEqual(name, "float"))
+            return 'f';
+        if (Misc::StringUtils::ciEqual(name, "ref"))
+            return 'r';
+        return ' ';
     }
 
     std::optional<FalloutBlockType> parseFalloutBlockType(std::string_view name)
@@ -87,12 +97,13 @@ namespace Compiler
         : Parser(errorHandler, context)
         , mState(HeaderState)
         , mBlockType(FalloutBlockType::GameMode)
+        , mJustEndedBlock(false)
     {
     }
 
     bool FalloutFileParser::parseDeclaration(const std::string& name, const TokenLoc& loc, Scanner& scanner)
     {
-        const char type = getDeclarationType(name);
+        const char type = getFalloutDeclarationType(name);
         if (type == ' ')
             return false;
 
@@ -119,6 +130,7 @@ namespace Compiler
 
         mBlockParameter.clear();
         mState = BodyState;
+        mJustEndedBlock = true;
     }
 
     bool FalloutFileParser::parseName(const std::string& name, const TokenLoc& loc, Scanner& scanner)
@@ -136,11 +148,21 @@ namespace Compiler
 
             case NameState:
                 mScript.mName = name;
-                mState = BodyState;
+                mState = HeaderTailState;
+                return true;
+
+            case HeaderTailState:
+                // `scn 188TradingPostBehavior Script` -- a stray word the GECK
+                // accepted, and one script in the base game has one.
+                getErrorHandler().warning("Stray text after the script name", loc);
                 return true;
 
             case BodyState:
                 if (parseDeclaration(name, loc, scanner))
+                    return true;
+                // `end OnAdd`: the block type repeated after end, the way
+                // Morrowind repeats the script name.
+                if (mJustEndedBlock && parseFalloutBlockType(name))
                     return true;
                 getErrorHandler().error("Statement outside a begin block", loc);
                 {
@@ -177,7 +199,8 @@ namespace Compiler
         // the scanner reports those as keywords. In those positions the literal
         // is what matters, exactly as Morrowind's FileParser treats script
         // names.
-        if (mState == NameState || mState == BlockTypeState || mState == BlockParameterState)
+        if (mState == NameState || mState == HeaderTailState || mState == BlockTypeState
+            || mState == BlockParameterState)
             return parseName(loc.mLiteral, loc, scanner);
 
         if (mState == BodyState && keyword == Scanner::K_begin)
@@ -217,6 +240,10 @@ namespace Compiler
     {
         if (code == Scanner::S_newline)
         {
+            const bool justEnded = mJustEndedBlock;
+            mJustEndedBlock = false;
+            (void)justEnded;
+
             switch (mState)
             {
                 case BlockParameterState:
@@ -225,6 +252,9 @@ namespace Compiler
                 case BlockTypeState:
                     getErrorHandler().error("begin without a block type", loc);
                     return false;
+                case HeaderTailState:
+                    mState = BodyState;
+                    return true;
                 case NameState:
                     getErrorHandler().error("scn without a script name", loc);
                     return false;
@@ -238,7 +268,7 @@ namespace Compiler
 
     void FalloutFileParser::parseEOF(Scanner& scanner)
     {
-        if (mState == HeaderState || mState == NameState)
+        if (mState == HeaderState || mState == NameState || mState == BlockTypeState)
             Parser::parseEOF(scanner);
     }
 
@@ -247,6 +277,7 @@ namespace Compiler
         mScript = FalloutScript();
         mState = HeaderState;
         mBlockParameter.clear();
+        mJustEndedBlock = false;
         Parser::reset();
     }
 }

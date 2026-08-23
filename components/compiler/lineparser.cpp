@@ -9,6 +9,7 @@
 #include "declarationparser.hpp"
 #include "errorhandler.hpp"
 #include "extensions.hpp"
+#include "falloutfileparser.hpp"
 #include "generator.hpp"
 #include "locals.hpp"
 #include "scanner.hpp"
@@ -75,13 +76,20 @@ namespace Compiler
         // Whatever arguments it takes go with it: the source does not say how
         // many, and guessing would leave them as a broken statement of their
         // own.
-        SkipParser skip(getErrorHandler(), getContext(), true);
+        SkipParser skip(getErrorHandler(), getContext());
         scanner.scan(skip);
         mState = EndState;
     }
 
     bool LineParser::parseInt(int value, const TokenLoc& loc, Scanner& scanner)
     {
+        if (mState == PotentialExplicitState && getContext().getDialect() == Dialect::Fallout)
+        {
+            // an argument, so the name before it was a call
+            parseMissingFunction(mExplicit, loc, scanner);
+            return false;
+        }
+
         if (mAllowExpression && mState == BeginState)
         {
             scanner.putbackInt(value, loc);
@@ -99,6 +107,12 @@ namespace Compiler
 
     bool LineParser::parseFloat(float value, const TokenLoc& loc, Scanner& scanner)
     {
+        if (mState == PotentialExplicitState && getContext().getDialect() == Dialect::Fallout)
+        {
+            parseMissingFunction(mExplicit, loc, scanner);
+            return false;
+        }
+
         if (mAllowExpression && mState == BeginState)
         {
             scanner.putbackFloat(value, loc);
@@ -203,6 +217,36 @@ namespace Compiler
 
         if (getContext().getDialect() == Dialect::Fallout)
         {
+            // `int` and `ref` are type words the scanner does not know as
+            // keywords, and a block can declare its own locals: nine base-game
+            // scripts declare a `Ref` inside their begin block.
+            if (mState == BeginState)
+            {
+                const char type = getFalloutDeclarationType(name);
+                if (type != ' ')
+                {
+                    if (!getContext().canDeclareLocals())
+                    {
+                        getErrorHandler().error("Local variables cannot be declared in this context", loc);
+                        SkipParser skip(getErrorHandler(), getContext());
+                        scanner.scan(skip);
+                        return true;
+                    }
+
+                    DeclarationParser declaration(getErrorHandler(), getContext(), mLocals);
+                    declaration.startWithType(type);
+                    scanner.scan(declaration);
+                    return false;
+                }
+            }
+
+            if (mState == PotentialExplicitState)
+            {
+                // `Kill Player`: the name before this one was a call
+                parseMissingFunction(mExplicit, loc, scanner);
+                return false;
+            }
+
             // `rTarget.Enable`: 367 of the 2576 base-game scripts call a
             // function through a reference they hold in a local.
             if (mState == BeginState && mLocals.isReference(name))
@@ -504,6 +548,16 @@ namespace Compiler
         {
             mState = ExplicitState;
             return true;
+        }
+
+        // A name that turned out not to be followed by a dot was never a
+        // reference: it is a call to something the table does not have, whose
+        // name happens to match a record. `Kill` and `Activate` are both.
+        if (code == Scanner::S_newline && mState == PotentialExplicitState
+            && getContext().getDialect() == Dialect::Fallout)
+        {
+            parseMissingFunction(mExplicit, loc, scanner);
+            return false;
         }
 
         if (code == Scanner::S_member && mState == PotentialExplicitState && mAllowExpression)

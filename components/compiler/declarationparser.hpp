@@ -45,6 +45,11 @@ namespace Compiler
         ///< Handle an int token.
         /// \return fetch another token?
 
+        void parseEOF(Scanner& scanner) override;
+        ///< A finished declaration at the end of the file is complete: 81 of
+        /// FalloutNV.esm's scripts are nothing but declarations and stop right
+        /// after the last one.
+
         void reset() override;
     };
 }

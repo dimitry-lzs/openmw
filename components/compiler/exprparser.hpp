@@ -27,6 +27,9 @@ namespace Compiler
         std::string mExplicit;
         bool mRefOp;
         bool mMemberOp;
+        /// Fallout only: mExplicit names a `ref` local, so the target has to be
+        /// fetched at run time rather than named by a string literal.
+        bool mExplicitIsLocal;
 
         static int getPriority(char op);
 
@@ -55,6 +58,10 @@ namespace Compiler
         int parseArguments(const std::string& arguments, Scanner& scanner);
 
         bool handleMemberAccess(const std::string& name);
+
+        /// Fallout only: emit the pending explicit reference as a value.
+        /// \return was there one to emit?
+        bool materialiseExplicit();
 
     public:
         ExprParser(ErrorHandler& errorHandler, const Context& context, Locals& locals, Literals& literals,

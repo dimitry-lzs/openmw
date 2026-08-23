@@ -552,6 +552,8 @@ namespace Compiler
     {
         const int opcodeMissingFunction = 0x3000000;
         const int opcodeMissingFunctionValue = 0x3000001;
+        // A reference used as a value: `set rBox to SomeREF`, `if rUser == Player`
+        const int opcodeReferenceValue = 0x3000002;
 
         const int opcodeEnable = 0x3000010;
         const int opcodeEnableExplicit = 0x3000011;

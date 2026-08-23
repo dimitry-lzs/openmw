@@ -465,6 +465,8 @@ namespace Compiler
 
             special = S_member;
         }
+        else if (c == '%')
+            special = S_mod;
         else if (c == '&' || c == '|')
         {
             const bool isAnd = c == '&';

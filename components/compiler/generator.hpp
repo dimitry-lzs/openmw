@@ -70,6 +70,9 @@ namespace Compiler
 
         void div(CodeContainer& code, char valueType1, char valueType2);
 
+        /// Fallout's `%`: integer remainder.
+        void mod(CodeContainer& code, char valueType1, char valueType2);
+
         /// Fallout's `&&` and `||`: both operands as truth values, result 0 or 1.
         void logicalAnd(CodeContainer& code, char valueType1, char valueType2);
 
@@ -84,6 +87,10 @@ namespace Compiler
         /// Fallout only: a call the extensions table does not know. Pushes the
         /// name so the engine can say which one, then a no-op that consumes it.
         void missingFunction(CodeContainer& code, Literals& literals, const std::string& name);
+
+        /// Fallout only: a reference named where a value is wanted, which is how
+        /// a `ref` local is assigned and how two references are compared.
+        void referenceValue(CodeContainer& code, Literals& literals, const std::string& id);
 
         /// The same in expression position, where it has to leave a value: the
         /// no-op yields 0.

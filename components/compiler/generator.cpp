@@ -90,6 +90,11 @@ namespace
         code.push_back(Compiler::Generator::segment5(14));
     }
 
+    void opModInt(Compiler::Generator::CodeContainer& code)
+    {
+        code.push_back(Compiler::Generator::segment5(73));
+    }
+
     void opLogicalAnd(Compiler::Generator::CodeContainer& code)
     {
         code.push_back(Compiler::Generator::segment5(71));
@@ -431,6 +436,15 @@ namespace Compiler::Generator
         }
     }
 
+    void mod(CodeContainer& code, char valueType1, char valueType2)
+    {
+        if (valueType1 == 'f')
+            opFloatToInt1(code);
+        if (valueType2 == 'f')
+            opFloatToInt(code);
+        opModInt(code);
+    }
+
     void logicalAnd(CodeContainer& code, char valueType1, char valueType2)
     {
         if (valueType1 == 'f')
@@ -489,6 +503,12 @@ namespace Compiler::Generator
     {
         pushString(code, literals, name);
         code.push_back(segment5(Fallout::opcodeMissingFunction));
+    }
+
+    void referenceValue(CodeContainer& code, Literals& literals, const std::string& id)
+    {
+        pushString(code, literals, id);
+        code.push_back(segment5(Fallout::opcodeReferenceValue));
     }
 
     void missingFunctionValue(CodeContainer& code, Literals& literals, const std::string& name)

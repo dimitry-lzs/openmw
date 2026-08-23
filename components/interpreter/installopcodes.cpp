@@ -73,6 +73,7 @@ namespace Interpreter
         interpreter.installSegment5<OpCompare<Type_Float, std::greater<Type_Float>>>(36);
         interpreter.installSegment5<OpCompare<Type_Float, std::greater_equal<Type_Float>>>(37);
 
+        interpreter.installSegment5<OpModInt>(73);
         interpreter.installSegment5<OpLogical<LogicalAnd>>(71);
         interpreter.installSegment5<OpLogical<LogicalOr>>(72);
 
