@@ -530,6 +530,7 @@ namespace MWWorld
         getWritable<ESM4::Reference>().preprocessReferences(get<ESM4::Cell>());
         getWritable<ESM4::ActorCharacter>().preprocessReferences(get<ESM4::Cell>());
         getWritable<ESM4::ActorCreature>().preprocessReferences(get<ESM4::Cell>());
+        getWritable<ESM4::NavMesh>().preprocessNavMeshes();
 
         rebuildIdsIndex();
         mStoreImp->mStaticIds = mStoreImp->mIds;

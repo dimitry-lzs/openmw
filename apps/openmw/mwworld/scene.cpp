@@ -360,6 +360,45 @@ namespace MWWorld
         preloadCells(duration);
     }
 
+    namespace
+    {
+        // A cell can ship more than one NAVM record; the navigator wants one
+        // surface per cell, so they are concatenated.
+        bool getNavMeshSurface(const MWWorld::ESMStore& store, const ESM4::Cell& cell, std::vector<float>& vertices,
+            std::vector<int>& indices)
+        {
+            const std::span<const ESM4::NavMesh* const> navMeshes = store.get<ESM4::NavMesh>().getByCell(cell.mId);
+            if (navMeshes.empty())
+                return false;
+
+            for (const ESM4::NavMesh* navMesh : navMeshes)
+            {
+                for (const ESM4::NavMesh::NVNMstruct& mesh : navMesh->mData)
+                {
+                    const int offset = static_cast<int>(vertices.size() / 3);
+                    for (const ESM4::Vertex& vertex : mesh.verticies)
+                    {
+                        vertices.push_back(vertex.x);
+                        vertices.push_back(vertex.y);
+                        vertices.push_back(vertex.z);
+                    }
+                    for (const ESM4::NavMesh::Triangle& triangle : mesh.triangles)
+                    {
+                        if (triangle.vertexIndex0 >= mesh.verticies.size()
+                            || triangle.vertexIndex1 >= mesh.verticies.size()
+                            || triangle.vertexIndex2 >= mesh.verticies.size())
+                            continue;
+                        indices.push_back(offset + triangle.vertexIndex0);
+                        indices.push_back(offset + triangle.vertexIndex1);
+                        indices.push_back(offset + triangle.vertexIndex2);
+                    }
+                }
+            }
+
+            return !indices.empty();
+        }
+    }
+
     void Scene::unloadCell(CellStore* cell, const DetourNavigator::UpdateGuard* navigatorUpdateGuard)
     {
         if (mActiveCells.find(cell) == mActiveCells.end())
@@ -399,6 +438,14 @@ namespace MWWorld
 
         if (cell->getCell()->hasWater())
             mNavigator.removeWater(osg::Vec2i(cellX, cellY), navigatorUpdateGuard);
+
+        ESM::visit(ESM::VisitOverload{
+                       [&](const ESM::Cell& /*c*/) {},
+                       [&](const ESM4::Cell& /*c*/) {
+                           mNavigator.removeNavMeshSurface(osg::Vec2i(cellX, cellY), navigatorUpdateGuard);
+                       },
+                   },
+            *cell->getCell());
 
         ESM::visit(ESM::VisitOverload{
                        [&](const ESM::Cell& c) {
@@ -484,7 +531,25 @@ namespace MWWorld
                            if (const auto pathgrid = mWorld.getStore().get<ESM::Pathgrid>().search(c))
                                mNavigator.addPathgrid(c, *pathgrid);
                        },
-                       [&](const ESM4::Cell& /*c*/) {},
+                       [&](const ESM4::Cell& c) {
+                           // where the game authored a navmesh for this cell, use
+                           // it instead of guessing one from collision
+                           std::vector<float> vertices;
+                           std::vector<int> indices;
+                           if (getNavMeshSurface(mWorld.getStore(), c, vertices, indices))
+                           {
+                               Log(Debug::Verbose) << "Using authored navmesh for cell " << c.mEditorId << ": "
+                                                   << (indices.size() / 3) << " triangles";
+                               mNavigator.addNavMeshSurface(osg::Vec2i(cellX, cellY), std::move(vertices),
+                                   std::move(indices), navigatorUpdateGuard);
+                           }
+                           else
+                           {
+                               Log(Debug::Verbose) << "No authored navmesh for cell " << c.mEditorId << " (" << c.mId
+                                                   << ", " << mWorld.getStore().get<ESM4::NavMesh>().getSize()
+                                                   << " loaded); generating one from collision";
+                           }
+                       },
                    },
             *cell.getCell());
 

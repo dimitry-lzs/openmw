@@ -586,7 +586,10 @@ namespace MWWorld
     class Store<ESM4::NavMesh> : public TypedDynamicStore<ESM4::NavMesh, ESM::FormId>
     {
     public:
-        void setUp() override
+        /// Called explicitly from ESMStore::setUp, like the reference stores:
+        /// a store keyed by FormId is not a DynamicStore, so it never reaches
+        /// the setUp() sweep.
+        void preprocessNavMeshes()
         {
             mPerCellNavMeshes.clear();
             for (auto& [_, navMesh] : mStatic)

@@ -35,7 +35,7 @@ namespace
         // GSDocMitchellHouse ships one record of 123 triangles
         store.insertStatic(makeNavMesh(0x175f7e, 0x103df9, 123));
         store.insertStatic(makeNavMesh(0x169dde, 0x0f0820, 28));
-        store.setUp();
+        store.preprocessNavMeshes();
 
         const auto docHouse = store.getByCell(ESM::RefId(ESM::FormId::fromUint32(0x103df9)));
         ASSERT_EQ(docHouse.size(), 1u);
@@ -50,7 +50,7 @@ namespace
     {
         MWWorld::Store<ESM4::NavMesh> store;
         store.insertStatic(makeNavMesh(0x175f7e, 0x103df9, 123));
-        store.setUp();
+        store.preprocessNavMeshes();
 
         // Lucky38Penthouse is populated but ships no NAVM; such cells must fall
         // back to generation rather than getting an empty navmesh
@@ -63,22 +63,22 @@ namespace
         MWWorld::Store<ESM4::NavMesh> store;
         store.insertStatic(makeNavMesh(0x0013830c, 0x0013830b, 200));
         store.insertStatic(makeNavMesh(0x0013830d, 0x0013830b, 163));
-        store.setUp();
+        store.preprocessNavMeshes();
 
         const auto combatTest = store.getByCell(ESM::RefId(ESM::FormId::fromUint32(0x0013830b)));
         ASSERT_EQ(combatTest.size(), 2u);
         EXPECT_EQ(countTriangles(combatTest), 363u);
     }
 
-    TEST(NavMeshStoreTest, shouldRebuildIndexOnSetUp)
+    TEST(NavMeshStoreTest, shouldRebuildIndexOnPreprocess)
     {
         MWWorld::Store<ESM4::NavMesh> store;
         store.insertStatic(makeNavMesh(0x175f7e, 0x103df9, 123));
-        store.setUp();
+        store.preprocessNavMeshes();
         store.insertStatic(makeNavMesh(0x175f7f, 0x103df9, 7));
-        store.setUp();
+        store.preprocessNavMeshes();
 
-        // a second setUp must not leave the first pass's pointers duplicated
+        // a second pass must not leave the first pass's pointers duplicated
         const auto docHouse = store.getByCell(ESM::RefId(ESM::FormId::fromUint32(0x103df9)));
         ASSERT_EQ(docHouse.size(), 2u);
         EXPECT_EQ(countTriangles(docHouse), 130u);
