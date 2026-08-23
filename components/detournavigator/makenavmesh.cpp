@@ -226,10 +226,20 @@ namespace DetourNavigator
                 mesh.getIndices().data(), areas.data(), static_cast<int>(areas.size()), solid, params.mWalkableClimb);
         }
 
+        // \a demoteGround strips collision geometry of its ability to be floor,
+        // leaving it able only to block. Recast's own span merging then applies
+        // the step rule for free: an obstacle whose top is within walkableClimb
+        // of authored floor merges with it and keeps the higher area, so the
+        // actor steps onto it, while anything taller stays an obstacle. Both
+        // sides of that are the same 34 units physics uses to climb.
         [[nodiscard]] bool rasterizeTriangles(RecastContext& context, const Mesh& mesh, const RecastSettings& settings,
-            const RecastParams& params, rcHeightfield& solid)
+            const RecastParams& params, rcHeightfield& solid, bool demoteGround)
         {
             std::vector<unsigned char> areas(mesh.getAreaTypes().begin(), mesh.getAreaTypes().end());
+
+            if (demoteGround)
+                std::replace(areas.begin(), areas.end(), static_cast<unsigned char>(AreaType_ground),
+                    static_cast<unsigned char>(AreaType_null));
             std::vector<float> vertices = mesh.getVertices();
 
             constexpr std::size_t verticesPerTriangle = 3;
@@ -322,7 +332,7 @@ namespace DetourNavigator
             for (const Heightfield& heightfield : heightfields)
             {
                 const Mesh mesh = makeMesh(heightfield);
-                if (!rasterizeTriangles(context, mesh, settings, params, solid))
+                if (!rasterizeTriangles(context, mesh, settings, params, solid, false))
                     return false;
             }
             return true;
@@ -334,7 +344,8 @@ namespace DetourNavigator
         {
             const TileBounds realTileBounds = makeRealTileBoundsWithBorder(settings, tilePosition);
             return rasterizeSurfaceTriangles(context, recastMesh.getSurface(), settings, params, solid)
-                && rasterizeTriangles(context, recastMesh.getMesh(), settings, params, solid)
+                && rasterizeTriangles(
+                    context, recastMesh.getMesh(), settings, params, solid, recastMesh.isSurfaceExclusive())
                 && rasterizeTriangles(
                     context, agentHalfExtentsZ, recastMesh.getWater(), settings, params, realTileBounds, solid)
                 && rasterizeTriangles(context, recastMesh.getHeightfields(), settings, params, solid)
@@ -570,7 +581,12 @@ namespace DetourNavigator
                 context, tilePosition, agentBounds.mHalfExtents.z(), recastMesh, settings, params, solid))
             return nullptr;
 
-        rcFilterLowHangingWalkableObstacles(&context, params.mWalkableClimb, solid);
+        // This filter is what puts polygons on beds: it re-marks any obstacle
+        // standing within walkableClimb of walkable floor as walkable itself.
+        // It exists to recover steps that collision-derived geometry loses, and
+        // an authored surface already contains every step the game intended.
+        if (!recastMesh.isSurfaceExclusive())
+            rcFilterLowHangingWalkableObstacles(&context, params.mWalkableClimb, solid);
         // The ledge filter nulls any span whose drop to a neighbour exceeds the
         // climb height, which is the catwalk and stair-top edges an authored
         // navmesh deliberately includes. Skip it where the surface is authored;

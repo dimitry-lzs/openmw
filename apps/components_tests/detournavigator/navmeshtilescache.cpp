@@ -100,7 +100,8 @@ namespace
         const std::vector<Heightfield> mHeightfields{};
         const std::vector<FlatHeightfield> mFlatHeightfields{};
         const std::vector<MeshSource> mSources{};
-        const RecastMesh mRecastMesh{ mVersion, mMesh, mSurface, mWater, mHeightfields, mFlatHeightfields, mSources };
+        const RecastMesh mRecastMesh{ mVersion, mMesh, mSurface, false, mWater, mHeightfields, mFlatHeightfields,
+            mSources };
         std::unique_ptr<PreparedNavMeshData> mPreparedNavMeshData{ makePeparedNavMeshData(3) };
 
         const std::size_t mRecastMeshSize = sizeof(mRecastMesh) + getSize(mRecastMesh);
@@ -189,7 +190,7 @@ namespace
         NavMeshTilesCache cache(maxSize);
         const std::vector<CellWater> water(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh unexistentRecastMesh(
-            mVersion, mMesh, mSurface, water, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, water, mHeightfields, mFlatHeightfields, mSources);
 
         cache.set(mAgentBounds, mTilePosition, mRecastMesh, std::move(mPreparedNavMeshData));
         EXPECT_FALSE(cache.get(mAgentBounds, mTilePosition, unexistentRecastMesh));
@@ -202,7 +203,7 @@ namespace
 
         const std::vector<CellWater> water(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh anotherRecastMesh(
-            mVersion, mMesh, mSurface, water, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, water, mHeightfields, mFlatHeightfields, mSources);
         auto anotherPreparedNavMeshData = makePeparedNavMeshData(3);
         const auto copy = clone(*anotherPreparedNavMeshData);
 
@@ -221,7 +222,7 @@ namespace
 
         const std::vector<CellWater> water(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh anotherRecastMesh(
-            mVersion, mMesh, mSurface, water, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, water, mHeightfields, mFlatHeightfields, mSources);
         auto anotherPreparedNavMeshData = makePeparedNavMeshData(3);
 
         const auto value = cache.set(mAgentBounds, mTilePosition, mRecastMesh, std::move(mPreparedNavMeshData));
@@ -236,12 +237,12 @@ namespace
 
         const std::vector<CellWater> leastRecentlySetWater(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh leastRecentlySetRecastMesh(
-            mVersion, mMesh, mSurface, leastRecentlySetWater, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, leastRecentlySetWater, mHeightfields, mFlatHeightfields, mSources);
         auto leastRecentlySetData = makePeparedNavMeshData(3);
 
         const std::vector<CellWater> mostRecentlySetWater(1, CellWater{ osg::Vec2i(), Water{ 2, 0.0f } });
         const RecastMesh mostRecentlySetRecastMesh(
-            mVersion, mMesh, mSurface, mostRecentlySetWater, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, mostRecentlySetWater, mHeightfields, mFlatHeightfields, mSources);
         auto mostRecentlySetData = makePeparedNavMeshData(3);
 
         ASSERT_TRUE(
@@ -262,13 +263,13 @@ namespace
 
         const std::vector<CellWater> leastRecentlyUsedWater(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh leastRecentlyUsedRecastMesh(
-            mVersion, mMesh, mSurface, leastRecentlyUsedWater, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, leastRecentlyUsedWater, mHeightfields, mFlatHeightfields, mSources);
         auto leastRecentlyUsedData = makePeparedNavMeshData(3);
         const auto leastRecentlyUsedCopy = clone(*leastRecentlyUsedData);
 
         const std::vector<CellWater> mostRecentlyUsedWater(1, CellWater{ osg::Vec2i(), Water{ 2, 0.0f } });
         const RecastMesh mostRecentlyUsedRecastMesh(
-            mVersion, mMesh, mSurface, mostRecentlyUsedWater, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, mostRecentlyUsedWater, mHeightfields, mFlatHeightfields, mSources);
         auto mostRecentlyUsedData = makePeparedNavMeshData(3);
         const auto mostRecentlyUsedCopy = clone(*mostRecentlyUsedData);
 
@@ -303,7 +304,7 @@ namespace
 
         const std::vector<CellWater> water(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh tooLargeRecastMesh(
-            mVersion, mMesh, mSurface, water, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, water, mHeightfields, mFlatHeightfields, mSources);
         auto tooLargeData = makePeparedNavMeshData(10);
 
         cache.set(mAgentBounds, mTilePosition, mRecastMesh, std::move(mPreparedNavMeshData));
@@ -319,12 +320,12 @@ namespace
 
         const std::vector<CellWater> anotherWater(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh anotherRecastMesh(
-            mVersion, mMesh, mSurface, anotherWater, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, anotherWater, mHeightfields, mFlatHeightfields, mSources);
         auto anotherData = makePeparedNavMeshData(3);
 
         const std::vector<CellWater> tooLargeWater(1, CellWater{ osg::Vec2i(), Water{ 2, 0.0f } });
         const RecastMesh tooLargeRecastMesh(
-            mVersion, mMesh, mSurface, tooLargeWater, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, tooLargeWater, mHeightfields, mFlatHeightfields, mSources);
         auto tooLargeData = makePeparedNavMeshData(10);
 
         const auto value = cache.set(mAgentBounds, mTilePosition, mRecastMesh, std::move(mPreparedNavMeshData));
@@ -343,7 +344,7 @@ namespace
 
         const std::vector<CellWater> water(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh anotherRecastMesh(
-            mVersion, mMesh, mSurface, water, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, water, mHeightfields, mFlatHeightfields, mSources);
         auto anotherData = makePeparedNavMeshData(3);
 
         const auto firstCopy = cache.set(mAgentBounds, mTilePosition, mRecastMesh, std::move(mPreparedNavMeshData));
@@ -363,7 +364,7 @@ namespace
 
         const std::vector<CellWater> water(1, CellWater{ osg::Vec2i(), Water{ 1, 0.0f } });
         const RecastMesh anotherRecastMesh(
-            mVersion, mMesh, mSurface, water, mHeightfields, mFlatHeightfields, mSources);
+            mVersion, mMesh, mSurface, false, water, mHeightfields, mFlatHeightfields, mSources);
         auto anotherData = makePeparedNavMeshData(3);
 
         cache.set(mAgentBounds, mTilePosition, mRecastMesh, std::move(mPreparedNavMeshData));

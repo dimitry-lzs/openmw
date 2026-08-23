@@ -8,8 +8,11 @@
 #include <components/detournavigator/settings.hpp>
 #include <components/detournavigator/tilebounds.hpp>
 
+#include <BulletCollision/CollisionShapes/btBoxShape.h>
 #include <BulletCollision/CollisionShapes/btBvhTriangleMeshShape.h>
 #include <BulletCollision/CollisionShapes/btTriangleMesh.h>
+
+#include <Recast.h>
 
 #include <gtest/gtest.h>
 
@@ -61,6 +64,82 @@ namespace
         {
             return prepareNavMeshTileData(
                 *recastMesh, mWorldspace, TilePosition(0, 0), mAgentBounds, mSettings.mRecast);
+        }
+
+        // how far above the lowest walkable polygon the highest one sits, in
+        // world units: a surface that stayed flat on the floor reads ~0, one
+        // that climbed onto an object reads roughly that object's height
+        float walkableRelief(const PreparedNavMeshData& data) const
+        {
+            if (data.mPolyMesh.nverts == 0)
+                return 0;
+            float min = std::numeric_limits<float>::max();
+            float max = -std::numeric_limits<float>::max();
+            for (int i = 0; i < data.mPolyMesh.nverts; ++i)
+            {
+                const float height = data.mPolyMesh.bmin[1] + data.mPolyMesh.verts[i * 3 + 1] * data.mPolyMesh.ch;
+                min = std::min(min, height);
+                max = std::max(max, height);
+            }
+            return (max - min) / mSettings.mRecast.mRecastScaleFactor;
+        }
+
+        // total walkable ground covered by the tile, in world units squared.
+        // An object that was carved out as an obstacle leaves a hole and shrinks
+        // this; an object the actor simply steps onto does not, because it stays
+        // inside the same walkable region.
+        float walkableArea(const PreparedNavMeshData& data) const
+        {
+            const rcPolyMesh& mesh = data.mPolyMesh;
+            float total = 0;
+            for (int i = 0; i < mesh.npolys; ++i)
+            {
+                const unsigned short* poly = &mesh.polys[i * mesh.nvp * 2];
+                int count = 0;
+                while (count < mesh.nvp && poly[count] != RC_MESH_NULL_IDX)
+                    ++count;
+                float doubleArea = 0;
+                for (int j = 0; j < count; ++j)
+                {
+                    const unsigned short* a = &mesh.verts[poly[j] * 3];
+                    const unsigned short* b = &mesh.verts[poly[(j + 1) % count] * 3];
+                    doubleArea += static_cast<float>(a[0]) * b[2] - static_cast<float>(b[0]) * a[2];
+                }
+                total += std::abs(doubleArea) / 2;
+            }
+            const float scale = mesh.cs / mSettings.mRecast.mRecastScaleFactor;
+            return total * scale * scale;
+        }
+
+        // the same floor with nothing standing on it, as the baseline every
+        // obstacle case is measured against
+        float bareFloorArea(bool exclusive) const
+        {
+            RecastMeshBuilder builder(mBounds);
+            addFloor(builder, exclusive);
+            const auto data = prepare(std::move(builder).create(mVersion));
+            return data == nullptr ? 0 : walkableArea(*data);
+        }
+
+        // a floor big enough that the ring around a centred object survives
+        // erosion by the agent radius
+        void addFloor(RecastMeshBuilder& builder, bool exclusive) const
+        {
+            std::vector<float> vertices;
+            std::vector<int> indices;
+            makeSlab(vertices, indices, 0, 600);
+            builder.addNavMeshSurface(vertices, indices, exclusive);
+        }
+
+        // an axis-aligned block standing on that floor, offered as collision
+        // the way any furniture reference is
+        static void addBlock(RecastMeshBuilder& builder, btBoxShape& shape, float height)
+        {
+            btTransform transform = btTransform::getIdentity();
+            transform.setOrigin(btVector3(300, 300, height / 2));
+            builder.addObject(static_cast<const btCollisionShape&>(shape), transform, AreaType_ground,
+                osg::ref_ptr<const Resource::BulletShape>(nullptr),
+                ObjectTransform{ ESM::Position{ { 0, 0, 0 }, { 0, 0, 0 } }, 0.0f });
         }
     };
 
@@ -141,5 +220,94 @@ namespace
         RecastMeshBuilder builder(mBounds);
         builder.addNavMeshSurface(vertices, indices);
         EXPECT_FALSE(isEmpty(*std::move(builder).create(mVersion)));
+    }
+
+    // Phase 6: in a cell whose navmesh the game authored, collision geometry is
+    // only allowed to block. This is the furniture-climbing bug: a bed is 50
+    // units tall, the authored mesh has no triangle on top of it, and the only
+    // reason a polygon appears there is that collision was treated as floor.
+    TEST_F(DetourNavigatorMakeNavMeshTest, tall_furniture_should_not_be_walkable_under_an_exclusive_surface)
+    {
+        btBoxShape shape(btVector3(100, 100, 25)); // 50 units tall, above maxClimb
+
+        RecastMeshBuilder builder(mBounds);
+        addFloor(builder, true);
+        addBlock(builder, shape, 50);
+        const auto data = prepare(std::move(builder).create(mVersion));
+
+        ASSERT_NE(data, nullptr);
+        EXPECT_GT(data->mPolyMesh.npolys, 0) << "the floor around the object must stay walkable";
+        EXPECT_LT(walkableRelief(*data), 34) << "no polygon may sit on top of the object";
+        EXPECT_LT(walkableArea(*data), 0.95f * bareFloorArea(true)) << "its footprint must be carved out";
+    }
+
+    TEST_F(DetourNavigatorMakeNavMeshTest, tall_furniture_stays_walkable_where_the_surface_is_not_exclusive)
+    {
+        // the differential: identical geometry, exterior rules. A tile out
+        // there can straddle a cell with no authored navmesh, so collision
+        // still contributes floor and the object top is still climbed.
+        btBoxShape shape(btVector3(100, 100, 25));
+
+        RecastMeshBuilder builder(mBounds);
+        addFloor(builder, false);
+        addBlock(builder, shape, 50);
+        const auto data = prepare(std::move(builder).create(mVersion));
+
+        ASSERT_NE(data, nullptr);
+        EXPECT_GT(walkableRelief(*data), 34) << "without exclusivity the object top is still walkable";
+    }
+
+    TEST_F(DetourNavigatorMakeNavMeshTest, low_clutter_should_stay_walkable_under_an_exclusive_surface)
+    {
+        // shorter than maxClimb, so physics genuinely steps over it. Nulling it
+        // would punch a hole in the floor that the actor can really cross.
+        btBoxShape shape(btVector3(100, 100, 10)); // 20 units tall
+
+        RecastMeshBuilder builder(mBounds);
+        addFloor(builder, true);
+        addBlock(builder, shape, 20);
+        const auto data = prepare(std::move(builder).create(mVersion));
+
+        ASSERT_NE(data, nullptr);
+        EXPECT_GT(data->mPolyMesh.npolys, 0);
+        // it merges into the floor region rather than punching a hole in it, so
+        // the walkable footprint is unchanged and the actor walks straight over
+        EXPECT_GE(walkableArea(*data), 0.99f * bareFloorArea(true))
+            << "a step-over obstacle must not remove walkable ground";
+        EXPECT_LT(walkableRelief(*data), 34) << "and must not become an island either";
+    }
+
+    TEST_F(DetourNavigatorMakeNavMeshTest, collision_only_tiles_are_never_exclusive)
+    {
+        // Morrowind, and every FNV cell that ships no NAVM, must be untouched:
+        // exclusivity can only ever be turned on by an authored surface
+        btTriangleMesh mesh;
+        std::unique_ptr<btBvhTriangleMeshShape> shape(makeSlabShape(mesh, 0, 300));
+
+        RecastMeshBuilder builder(mBounds);
+        builder.addObject(static_cast<const btCollisionShape&>(*shape), btTransform::getIdentity(), AreaType_ground,
+            osg::ref_ptr<const Resource::BulletShape>(nullptr),
+            ObjectTransform{ ESM::Position{ { 0, 0, 0 }, { 0, 0, 0 } }, 0.0f });
+        const auto recastMesh = std::move(builder).create(mVersion);
+
+        EXPECT_FALSE(recastMesh->isSurfaceExclusive());
+        const auto data = prepare(recastMesh);
+        ASSERT_NE(data, nullptr);
+        EXPECT_GT(data->mPolyMesh.npolys, 0);
+    }
+
+    TEST_F(DetourNavigatorMakeNavMeshTest, exclusivity_is_carried_by_the_surface_that_asked_for_it)
+    {
+        std::vector<float> vertices;
+        std::vector<int> indices;
+        makeSlab(vertices, indices, 0, 300);
+
+        RecastMeshBuilder exterior(mBounds);
+        exterior.addNavMeshSurface(vertices, indices, false);
+        EXPECT_FALSE(std::move(exterior).create(mVersion)->isSurfaceExclusive());
+
+        RecastMeshBuilder interior(mBounds);
+        interior.addNavMeshSurface(vertices, indices, true);
+        EXPECT_TRUE(std::move(interior).create(mVersion)->isSurfaceExclusive());
     }
 }

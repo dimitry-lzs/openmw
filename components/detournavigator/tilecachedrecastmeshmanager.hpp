@@ -67,7 +67,7 @@ namespace DetourNavigator
 
         /// Walkable surface authored by the game for this cell. A cell's NAVM
         /// records are merged into one surface by the caller.
-        void addNavMeshSurface(const osg::Vec2i& cellPosition, std::vector<float>&& vertices,
+        void addNavMeshSurface(const osg::Vec2i& cellPosition, bool exclusive, std::vector<float>&& vertices,
             std::vector<int>&& indices, const UpdateGuard* guard);
 
         void removeNavMeshSurface(const osg::Vec2i& cellPosition, const UpdateGuard* guard);
@@ -125,6 +125,7 @@ namespace DetourNavigator
         {
             std::vector<float> mVertices;
             std::vector<int> mIndices;
+            bool mExclusive;
             TilesPositionsRange mRange;
             std::size_t mRevision;
         };

@@ -538,9 +538,15 @@ namespace MWWorld
                            std::vector<int> indices;
                            if (getNavMeshSurface(mWorld.getStore(), c, vertices, indices))
                            {
-                               Log(Debug::Verbose) << "Using authored navmesh for cell " << c.mEditorId << ": "
-                                                   << (indices.size() / 3) << " triangles";
-                               mNavigator.addNavMeshSurface(osg::Vec2i(cellX, cellY), std::move(vertices),
+                               // an interior's authored mesh covers every tile of
+                               // the cell, so collision is demoted to obstacles
+                               // there; an exterior tile can straddle a cell that
+                               // ships no navmesh, so both sources stay walkable
+                               const bool exclusive = !c.isExterior();
+                               Log(Debug::Verbose)
+                                   << "Using authored navmesh for cell " << c.mEditorId << ": " << (indices.size() / 3)
+                                   << " triangles" << (exclusive ? ", exclusive" : ", merged with collision");
+                               mNavigator.addNavMeshSurface(osg::Vec2i(cellX, cellY), exclusive, std::move(vertices),
                                    std::move(indices), navigatorUpdateGuard);
                            }
                            else

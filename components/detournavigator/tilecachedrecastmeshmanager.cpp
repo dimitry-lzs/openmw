@@ -461,8 +461,8 @@ namespace DetourNavigator
         return IndexBox(makeIndexPoint(range.mBegin), makeIndexPoint(range.mEnd - TilePosition(1, 1)));
     }
 
-    void TileCachedRecastMeshManager::addNavMeshSurface(const osg::Vec2i& cellPosition, std::vector<float>&& vertices,
-        std::vector<int>&& indices, const UpdateGuard* guard)
+    void TileCachedRecastMeshManager::addNavMeshSurface(const osg::Vec2i& cellPosition, bool exclusive,
+        std::vector<float>&& vertices, std::vector<int>&& indices, const UpdateGuard* guard)
     {
         if (vertices.empty() || indices.empty())
             return;
@@ -488,6 +488,7 @@ namespace DetourNavigator
                 NavMeshSurfaceData{
                     .mVertices = std::move(vertices),
                     .mIndices = std::move(indices),
+                    .mExclusive = exclusive,
                     .mRange = range,
                     .mRevision = revision,
                 });
@@ -570,7 +571,7 @@ namespace DetourNavigator
                  ++it)
             {
                 const NavMeshSurfaceData& data = it->second->second;
-                builder.addNavMeshSurface(data.mVertices, data.mIndices);
+                builder.addNavMeshSurface(data.mVertices, data.mIndices, data.mExclusive);
                 hasInput = true;
             }
             objects.reserve(mObjects.size());

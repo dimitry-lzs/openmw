@@ -46,7 +46,7 @@ namespace DetourNavigator
 
         void removeHeightfield(const osg::Vec2i& cellPosition, const UpdateGuard* guard);
 
-        void addNavMeshSurface(const osg::Vec2i& cellPosition, std::vector<float>&& vertices,
+        void addNavMeshSurface(const osg::Vec2i& cellPosition, bool exclusive, std::vector<float>&& vertices,
             std::vector<int>&& indices, const UpdateGuard* guard);
 
         void removeNavMeshSurface(const osg::Vec2i& cellPosition, const UpdateGuard* guard);

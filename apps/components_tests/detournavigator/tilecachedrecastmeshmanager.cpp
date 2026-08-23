@@ -585,7 +585,7 @@ namespace
         // a quad around the origin, small enough to land in one tile
         std::vector<float> vertices{ -10, -10, 0, 10, -10, 0, -10, 10, 0, 10, 10, 0 };
         std::vector<int> indices{ 0, 1, 2, 1, 3, 2 };
-        manager.addNavMeshSurface(osg::Vec2i(0, 0), std::move(vertices), std::move(indices), nullptr);
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, std::move(vertices), std::move(indices), nullptr);
 
         EXPECT_FALSE(manager.takeChangedTiles(nullptr).empty());
         const auto mesh = manager.getMesh(mWorldspace, TilePosition(0, 0));
@@ -601,7 +601,7 @@ namespace
         manager.setWorldspace(mWorldspace, nullptr);
         std::vector<float> vertices{ -10, -10, 0, 10, -10, 0, -10, 10, 0 };
         std::vector<int> indices{ 0, 1, 2 };
-        manager.addNavMeshSurface(osg::Vec2i(0, 0), std::move(vertices), std::move(indices), nullptr);
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, std::move(vertices), std::move(indices), nullptr);
         manager.takeChangedTiles(nullptr);
 
         EXPECT_EQ(manager.getMesh(mWorldspace, TilePosition(100, 100)), nullptr);
@@ -613,7 +613,7 @@ namespace
         manager.setWorldspace(mWorldspace, nullptr);
         std::vector<float> vertices{ -10, -10, 0, 10, -10, 0, -10, 10, 0 };
         std::vector<int> indices{ 0, 1, 2 };
-        manager.addNavMeshSurface(osg::Vec2i(0, 0), std::move(vertices), std::move(indices), nullptr);
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, std::move(vertices), std::move(indices), nullptr);
         manager.takeChangedTiles(nullptr);
 
         manager.removeNavMeshSurface(osg::Vec2i(0, 0), nullptr);
@@ -628,7 +628,7 @@ namespace
         const std::size_t before = manager.getRevision();
         std::vector<float> vertices{ -10, -10, 0, 10, -10, 0, -10, 10, 0 };
         std::vector<int> indices{ 0, 1, 2 };
-        manager.addNavMeshSurface(osg::Vec2i(0, 0), std::move(vertices), std::move(indices), nullptr);
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, std::move(vertices), std::move(indices), nullptr);
 
         // a stale cached tile would otherwise survive the surface appearing
         EXPECT_NE(manager.getRevision(), before);
@@ -638,7 +638,7 @@ namespace
     {
         TileCachedRecastMeshManager manager(mSettings);
         manager.setWorldspace(mWorldspace, nullptr);
-        manager.addNavMeshSurface(osg::Vec2i(0, 0), {}, {}, nullptr);
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, {}, {}, nullptr);
 
         EXPECT_TRUE(manager.takeChangedTiles(nullptr).empty());
         EXPECT_EQ(manager.getMesh(mWorldspace, TilePosition(0, 0)), nullptr);

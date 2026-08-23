@@ -289,7 +289,8 @@ namespace DetourNavigator
         mHeightfields.push_back(std::move(heightfield));
     }
 
-    void RecastMeshBuilder::addNavMeshSurface(std::span<const float> vertices, std::span<const int> indices)
+    void RecastMeshBuilder::addNavMeshSurface(
+        std::span<const float> vertices, std::span<const int> indices, bool exclusive)
     {
         for (std::size_t i = 0; i + 2 < indices.size(); i += 3)
         {
@@ -325,6 +326,7 @@ namespace DetourNavigator
                 continue;
 
             mSurfaceTriangles.push_back(triangle);
+            mSurfaceExclusive = mSurfaceExclusive || exclusive;
         }
     }
 
@@ -340,8 +342,8 @@ namespace DetourNavigator
         std::sort(mFlatHeightfields.begin(), mFlatHeightfields.end());
         Mesh mesh = makeMesh(std::move(mTriangles));
         Mesh surface = makeMesh(std::move(mSurfaceTriangles));
-        return std::make_shared<RecastMesh>(version, std::move(mesh), std::move(surface), std::move(mWater),
-            std::move(mHeightfields), std::move(mFlatHeightfields), std::move(mSources));
+        return std::make_shared<RecastMesh>(version, std::move(mesh), std::move(surface), mSurfaceExclusive,
+            std::move(mWater), std::move(mHeightfields), std::move(mFlatHeightfields), std::move(mSources));
     }
 
     void RecastMeshBuilder::addObject(

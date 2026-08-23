@@ -165,10 +165,13 @@ namespace DetourNavigator
          * @brief addNavMeshSurface adds the walkable surface the game authored for a cell.
          * Where a cell provides one, it replaces guessing a surface from collision.
          * @param cellPosition allows to distinguish cells if there is many in one world.
+         * @param exclusive makes the surface the tile's only source of walkable area,
+         * so collision can block but never contribute floor. Set for interiors; see
+         * RecastMesh::isSurfaceExclusive.
          * @param vertices worldspace xyz triples.
          * @param indices triangle vertex indices into vertices.
          */
-        virtual void addNavMeshSurface(const osg::Vec2i& cellPosition, std::vector<float>&& vertices,
+        virtual void addNavMeshSurface(const osg::Vec2i& cellPosition, bool exclusive, std::vector<float>&& vertices,
             std::vector<int>&& indices, const UpdateGuard* guard)
             = 0;
 

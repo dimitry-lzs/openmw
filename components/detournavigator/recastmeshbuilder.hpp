@@ -66,7 +66,10 @@ namespace DetourNavigator
         /// Triangles are filtered against the tile bounds rather than clipped,
         /// matching how object geometry is collected; Recast clips whatever
         /// crosses the edge when it rasterizes.
-        void addNavMeshSurface(std::span<const float> vertices, std::span<const int> indices);
+        /// \a exclusive marks the surface as the tile's only source of walkable
+        /// area, so collision can block but never contribute floor. See
+        /// RecastMesh::isSurfaceExclusive.
+        void addNavMeshSurface(std::span<const float> vertices, std::span<const int> indices, bool exclusive = false);
 
         std::shared_ptr<RecastMesh> create(const Version& version) &&;
 
@@ -74,6 +77,7 @@ namespace DetourNavigator
         const TileBounds mBounds;
         std::vector<RecastMeshTriangle> mTriangles;
         std::vector<RecastMeshTriangle> mSurfaceTriangles;
+        bool mSurfaceExclusive = false;
         std::vector<CellWater> mWater;
         std::vector<Heightfield> mHeightfields;
         std::vector<FlatHeightfield> mFlatHeightfields;
