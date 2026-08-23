@@ -18,7 +18,10 @@ simulation largely unstarted)
   Remaining: less-common record types as gameplay systems start needing them.
 - [x] **World rendering — 75%**: interior and exterior cells render with
   statics, lighting, and FO3-era BSShader materials (skin/hair shader fixes:
-  see [reports/facegen](reports/facegen/facegen.md) and the NPC milestone).
+  see [reports/facegen](reports/facegen/facegen.md) and the NPC milestone;
+  no-lighting shapes blended through their vertex-alpha flag, so baked
+  blob shadows, light beams and glows no longer draw as solid sheets:
+  [reports/fo3-shader-alpha](reports/fo3-shader-alpha/fo3-shader-alpha.md)).
   Remaining: distant LOD/terrain polish, weather/imagespace effects, water.
 - [x] **Physics & collision — 80%**: native bhk Havok→Bullet collision with
   layer filtering (`feature/bhk-collision`); NPCs are physics actors with

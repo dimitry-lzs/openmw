@@ -201,6 +201,9 @@ namespace
                     case Nif::RC_NiVertexColorProperty:
                     case Nif::RC_NiSpecularProperty:
                     case Nif::RC_NiAlphaProperty:
+                    // FO3/FNV keep the shader property in this list (later Bethesda versions attach it to
+                    // the geometry); its flags decide blending and decal rendering of the drawable.
+                    case Nif::RC_BSShaderNoLightingProperty:
                         out.push_back(property.getPtr());
                         break;
                     default:
@@ -2849,6 +2852,8 @@ namespace NifOsg
 
             bool hasMatCtrl = false;
             bool hasSortAlpha = false;
+            bool hasAlphaProperty = false;
+            const Nif::BSShaderNoLightingProperty* noLightingProp = nullptr;
 
             auto setBinBackToFront = [](osg::StateSet* ss) { ss->setRenderBinDetails(0, "SORT_BACK_TO_FRONT"); };
             auto setBinTraversal = [](osg::StateSet* ss) { ss->setRenderBinDetails(2, "TraversalOrderBin"); };
@@ -2937,6 +2942,7 @@ namespace NifOsg
                     case Nif::RC_NiAlphaProperty:
                     {
                         const Nif::NiAlphaProperty* alphaprop = static_cast<const Nif::NiAlphaProperty*>(property);
+                        hasAlphaProperty = true;
                         handleAlphaBlending(alphaprop->useAlphaBlending(), alphaprop->sourceBlendMode(),
                             alphaprop->destinationBlendMode(), !alphaprop->noSorter(), hasSortAlpha, *node);
                         handleAlphaTesting(alphaprop->useAlphaTesting(), getTestMode(alphaprop->alphaTestMode()),
@@ -2947,6 +2953,11 @@ namespace NifOsg
                     {
                         auto shaderprop = static_cast<const Nif::BSShaderPPLightingProperty*>(property);
                         specEnabled = shaderprop->specular();
+                        break;
+                    }
+                    case Nif::RC_BSShaderNoLightingProperty:
+                    {
+                        noLightingProp = static_cast<const Nif::BSShaderNoLightingProperty*>(property);
                         break;
                     }
                     case Nif::RC_BSLightingShaderProperty:
@@ -2998,6 +3009,19 @@ namespace NifOsg
                     default:
                         break;
                 }
+            }
+
+            if (noLightingProp != nullptr)
+            {
+                // FO3/FNV no-lighting shapes that set the vertex alpha shader flag but carry no NiAlphaProperty
+                // are still blended by the game through the vertex colour alpha: baked blob shadows under
+                // furniture (Gurney01's plane is black at alpha 0.6 fading to 0 at its rim), light beams,
+                // lamp glows and window glass. Drawn opaque they become solid sheets.
+                constexpr int srcAlpha = 6, oneMinusSrcAlpha = 7;
+                if (!hasAlphaProperty && noLightingProp->vertexAlpha())
+                    handleAlphaBlending(true, srcAlpha, oneMinusSrcAlpha, true, hasSortAlpha, *node);
+                // Same flag bit and meaning as on the Skyrim-era shader properties handled above.
+                handleDecal(noLightingProp->decal(), hasSortAlpha, *node);
             }
 
             // While NetImmerse and Gamebryo support specular lighting, Morrowind has its support disabled.
