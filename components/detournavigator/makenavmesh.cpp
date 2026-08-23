@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string_view>
 
 namespace DetourNavigator
 {
@@ -484,36 +485,52 @@ namespace DetourNavigator
                 polyMesh.flags[i] = getFlag(static_cast<AreaType>(polyMesh.areas[i]));
         }
 
+        // Every one of these stages can drop a tile on the floor, and a tile that
+        // silently produces nothing is indistinguishable from a cell the engine
+        // was never asked about. Name the stage that gave up.
+        [[nodiscard]] bool bail(RecastContext& context, std::string_view stage)
+        {
+            Log(Debug::Verbose) << context.getPrefix() << "No navmesh for this tile: " << stage;
+            return false;
+        }
+
         [[nodiscard]] bool fillPolyMesh(RecastContext& context, const RecastSettings& settings,
             const RecastParams& params, rcHeightfield& solid, rcPolyMesh& polyMesh, rcPolyMeshDetail& polyMeshDetail)
         {
             rcCompactHeightfield compact;
             if (!buildCompactHeightfield(context, params.mWalkableHeight, params.mWalkableClimb, solid, compact))
-                return false;
+                return bail(context, "failed to build compact heightfield");
+
+            if (compact.spanCount == 0)
+                return bail(context, "no walkable spans survived rasterization and filtering");
 
             if (!erodeWalkableArea(context, params.mWalkableRadius, compact))
-                return false;
+                return bail(context, "failed to erode walkable area");
 
             if (!buildDistanceField(context, compact))
-                return false;
+                return bail(context, "failed to build distance field");
 
             if (!buildRegions(
                     context, compact, settings.mBorderSize, settings.mRegionMinArea, settings.mRegionMergeArea))
-                return false;
+                return bail(context, "failed to build regions");
 
             rcContourSet contourSet;
             if (!buildContours(context, compact, settings.mMaxSimplificationError, params.mMaxEdgeLen, contourSet))
-                return false;
+                return bail(context, "failed to build contours");
 
+            // rcBuildRegions culls a region by zeroing its id rather than by
+            // dropping the region count, so this is where a tile holding only a
+            // sliver of floor lands: eroded by the agent radius, what is left is
+            // below the minimum region area and every region is discarded.
             if (contourSet.nconts == 0)
-                return false;
+                return bail(context, "no walkable region survived erosion and the minimum region area");
 
             if (!buildPolyMesh(context, contourSet, settings.mMaxVertsPerPoly, polyMesh))
-                return false;
+                return bail(context, "failed to build poly mesh");
 
             if (!buildPolyMeshDetail(
                     context, polyMesh, compact, params.mSampleDist, params.mSampleMaxError, polyMeshDetail))
-                return false;
+                return bail(context, "failed to build detail poly mesh");
 
             setPolyMeshFlags(polyMesh);
 
