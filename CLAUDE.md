@@ -79,6 +79,37 @@ choosing a room by eye once cost most of a session.
    capture while the machine is in use — the Dock, a notification or another
    desktop will land in the file.
 
+## Verifying anything that moves
+
+These rules exist because a milestone was reported as verified, and merged,
+while an NPC was visibly standing in mid-air above a chair. Position was
+sampled every five seconds, the two samples that did catch it were dismissed as
+"the stand-up animation", and a single still frame was taken at a moment when
+nothing was wrong. Every one of those was avoidable.
+
+1. **Telemetry is a search tool, never the verdict.** A number that says the
+   actor was 40 units off the floor is a reason to go and look at that moment,
+   not something to interpret. No behavioural claim ships without frames.
+2. **Sample faster than the event.** Anything that moves gets
+   `tools/filmstrip.sh <name> <seconds> [interval-ms]` at 500 ms or better, and
+   `tools/contactsheet.py` tiles the frames so the whole run gets looked at in
+   a few images. A 5-second sample cannot see a 2-second bug.
+3. **Cover the transitions, not the steady state.** The failures live in
+   approach, enter, exit and spawn — not in the middle of a stable loop. Time
+   the capture around those, and confirm from the log that the capture window
+   actually contains one.
+4. **Never explain a deviation away.** "Probably the animation" is not a
+   finding. Either open the frame at that timestamp, or report it as
+   unexplained. Explaining beats looking in the short run and is wrong in the
+   long run.
+5. **Say what the instrument could not have seen.** A report states the sample
+   rate and the observation window, so the reader can judge the gaps rather
+   than inheriting them. Absence of evidence at 0.2 Hz is not evidence.
+6. **The navmesh can be right while the actor is wrong.** `togglenavmesh` in
+   the console draws the mesh (the setting alone does not build the geometry).
+   A carved-out navmesh proves the mesh; it says nothing about where physics
+   and the AI actually put the body.
+
 ## Code conventions
 
 - Follow upstream OpenMW style (clang-format config in repo, `m`-prefixed
