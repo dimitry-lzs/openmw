@@ -6,7 +6,9 @@ Progress tracker and roadmap: `docs/openfallout/ROADMAP.md`.
 
 ## Branch and remote policy
 
-- Feature work happens on feature branches (currently `feature/fnv-navmesh`).
+- Feature work happens on feature branches, one per roadmap item; the
+  branch is cut from `master` after the design spec is approved. Last
+  merged: `feature/fnv-navmesh` (2026-08-23).
 - **Never push or touch any remote without an explicit user instruction for
   that specific push.** `origin` is the user's fork; `upstream` is OpenMW —
   never push to upstream.
