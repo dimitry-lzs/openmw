@@ -156,6 +156,33 @@ namespace MWRender
             path /= name;
             addSingleAnimSource(path, baseModel, &renames);
         }
+
+        // Furniture-use set: per-direction chair enters/exits, stool
+        // enter/exit and the seated loops, mapped from their SpecialIdle_*/
+        // DynamicIdle_* sequence names onto the group tokens AiUseFurniture
+        // requests. The seated loops have plain start/end keys; they loop via
+        // the sitloop/stoolloop entries in Animation::isLoopingAnimation.
+        constexpr VFS::Path::NormalizedView idleAnims("meshes/characters/_male/idleanims");
+        static const std::pair<std::string_view, std::map<std::string, std::string, std::less<>>> furnitureAnims[] = {
+            { "chair_forwardenter.kf", { { "specialidle_chair_forwardenter", "sitenterfront" } } },
+            { "chair_leftenter.kf", { { "specialidle_chair_leftenter", "sitenterleft" } } },
+            { "chair_rightenter.kf", { { "specialidle_chair_rightenter", "sitenterright" } } },
+            { "chair_backenter.kf", { { "specialidle_chair_backenter", "sitenterback" } } },
+            { "chair_forwardexit.kf", { { "specialidle_chair_forwardexit", "sitexitfront" } } },
+            { "chair_leftexit.kf", { { "specialidle_chair_leftexit", "sitexitleft" } } },
+            { "chair_rightexit.kf", { { "specialidle_chair_rightexit", "sitexitright" } } },
+            { "chair_backexit.kf", { { "specialidle_chair_backexit", "sitexitback" } } },
+            { "dynamicidle_sit.kf", { { "dynamicidle_sit", "sitloop" } } },
+            { "stoolenter.kf", { { "specialidle_stoolenter", "stoolenter" } } },
+            { "stoolexit.kf", { { "specialidle_stoolexit", "stoolexit" } } },
+            { "dynamicidle_sitstool.kf", { { "dynamicidle_sitstool", "stoolloop" } } },
+        };
+        for (const auto& [name, renames] : furnitureAnims)
+        {
+            VFS::Path::Normalized path(idleAnims);
+            path /= name;
+            addSingleAnimSource(path, baseModel, &renames);
+        }
     }
 
     void ESM4NpcAnimation::updateParts()

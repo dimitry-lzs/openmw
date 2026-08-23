@@ -58,8 +58,7 @@ namespace NifOsg
         const std::vector<std::int16_t>& points = interp.mSplineData->mCompactControlPoints;
         const auto copyChannel
             = [&](std::uint32_t handle, std::uint32_t components, float offset, float halfRange, Channel& channel) {
-                  // 0xFFFF (and the 32-bit variant) mark unused channels.
-                  if (handle == 0xFFFF || handle == 0xFFFFFFFF)
+                  if (!Nif::isUsedBSplineHandle(handle))
                       return;
                   const std::size_t begin = handle;
                   const std::size_t count = static_cast<std::size_t>(mControlPointCount) * components;

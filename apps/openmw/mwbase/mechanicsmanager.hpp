@@ -204,6 +204,10 @@ namespace MWBase
 
         virtual bool checkAnimationPlaying(const MWWorld::Ptr& ptr, std::string_view groupName) = 0;
 
+        /// Progress through the group's animation, 0..1, or -1 if it is not
+        /// playing. For driving movement in step with an animation.
+        virtual float getAnimationCompletion(const MWWorld::Ptr& ptr, std::string_view groupName) = 0;
+
         virtual bool checkScriptedAnimationPlaying(const MWWorld::Ptr& ptr) const = 0;
 
         /// Save the current animation state of managed references to their RefData.

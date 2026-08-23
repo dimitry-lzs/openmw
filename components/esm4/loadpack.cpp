@@ -49,13 +49,16 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
             {
                 if (subHdr.dataSize == sizeof(PKDT)) // TES4: flags u4, type i4
                     reader.get(mData);
-                else if (subHdr.dataSize == 12) // FO3/FNV: flags u4, type u1, pad u1,
-                {                               // fallout behavior flags u2, type-specific flags u4
+                else if (subHdr.dataSize == 12) // FO3/FNV: flags u4, type u1, pad u1, fallout
+                {                               // behavior flags u2, type-specific flags u2, pad u2
                     reader.get(mData.flags);
                     std::uint8_t type = 0;
                     reader.get(type);
                     mData.type = type;
-                    reader.skipSubRecordData(7);
+                    reader.skipSubRecordData(1); // uninitialized pad
+                    reader.get(mFalloutBehaviorFlags);
+                    reader.get(mTypeSpecificFlags);
+                    reader.skipSubRecordData(2); // uninitialized pad (0xCDCD fill observed)
                 }
                 else if (subHdr.dataSize == 4)
                 {
@@ -96,7 +99,7 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
                 else
                 {
                     reader.get(mTarget); // TES4
-                    if (mLocation.type != 2)
+                    if (mTarget.type != 2) // target is an object type, not a FormId, when 2
                         reader.adjustFormId(mTarget.target);
                 }
 

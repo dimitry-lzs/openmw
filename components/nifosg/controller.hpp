@@ -248,6 +248,13 @@ namespace NifOsg
         KeyframeController(const Nif::NiTransformInterpolator* interp);
         KeyframeController(const Nif::NiBSplineCompTransformInterpolator* interp);
 
+        /// Pin the channels this interpolator does not spline to the constants
+        /// in its static transform. Only meaningful for a sequence's declared
+        /// accumulation root, whose transform is engine-owned and therefore
+        /// fully specified by every sequence; ordinary bones keep the value the
+        /// previous sequence left, which is how Gamebryo blends partial tracks.
+        void pinUnsplinedChannels(const Nif::NiBSplineCompTransformInterpolator& interp);
+
         META_Object(NifOsg, KeyframeController)
 
         osg::Vec3f getTranslation(float time) const override;
@@ -272,6 +279,8 @@ namespace NifOsg
         BSplineTransform mBSpline;
 
         void loadTransformInterpolator(const Nif::NiTransformInterpolator* interp);
+
+        void loadStaticChannels(const Nif::NiQuatTransform& transform, bool rotation, bool translation, bool scale);
 
         osg::Quat getXYZRotation(float time) const;
     };

@@ -290,6 +290,11 @@ namespace MWMechanics
         void enableLuaAnimations(bool enable);
         void skipAnim();
         bool isAnimPlaying(std::string_view groupName) const;
+
+        /// How far through the group's animation we are, 0..1, or -1 when it is
+        /// not playing. Lets a caller drive something in step with an animation
+        /// rather than against a duration it has to know separately.
+        float getAnimationCompletion(std::string_view groupName) const;
         bool isScriptedAnimPlaying() const;
         void clearAnimQueue(bool clearScriptedAnims = false);
 

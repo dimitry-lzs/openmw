@@ -124,6 +124,46 @@ namespace NifOsg
         }
     }
 
+    void KeyframeController::loadStaticChannels(
+        const Nif::NiQuatTransform& transform, bool rotation, bool translation, bool scale)
+    {
+        // Gamebryo writes a huge sentinel (-FLT_MAX) into the components of a
+        // static transform the track does not use; a finite component is the
+        // constant the channel is pinned to. Synthesize single-key channels for
+        // those, because a null key map reads as "channel absent" and would
+        // leave the bone wherever the previously playing sequence left it.
+        const auto finite = [](float value) { return std::isfinite(value) && std::abs(value) < 1e30f; };
+        if (rotation && finite(transform.mRotation.x()) && finite(transform.mRotation.y())
+            && finite(transform.mRotation.z()) && finite(transform.mRotation.w()) && transform.mRotation.length() > 0.5)
+        {
+            auto rotations = std::make_shared<Nif::QuaternionKeyMap>();
+            rotations->mInterpolationType = Nif::InterpolationType_Constant;
+            rotations->mKeys.emplace_back(0.f, Nif::QuaternionKeyMap::KeyType{ transform.mRotation, {}, {} });
+            mRotations = QuaternionInterpolator(std::move(rotations), transform.mRotation);
+        }
+        if (translation && finite(transform.mTranslation.x()) && finite(transform.mTranslation.y())
+            && finite(transform.mTranslation.z()))
+        {
+            auto translations = std::make_shared<Nif::Vector3KeyMap>();
+            translations->mInterpolationType = Nif::InterpolationType_Constant;
+            translations->mKeys.emplace_back(0.f, Nif::Vector3KeyMap::KeyType{ transform.mTranslation, {}, {} });
+            mTranslations = Vec3Interpolator(std::move(translations), transform.mTranslation);
+        }
+        if (scale && finite(transform.mScale))
+        {
+            auto scales = std::make_shared<Nif::FloatKeyMap>();
+            scales->mInterpolationType = Nif::InterpolationType_Constant;
+            scales->mKeys.emplace_back(0.f, Nif::FloatKeyMap::KeyType{ transform.mScale, {}, {} });
+            mScales = FloatInterpolator(std::move(scales), transform.mScale);
+        }
+    }
+
+    void KeyframeController::pinUnsplinedChannels(const Nif::NiBSplineCompTransformInterpolator& interp)
+    {
+        loadStaticChannels(interp.mValue, !Nif::isUsedBSplineHandle(interp.mRotationHandle),
+            !Nif::isUsedBSplineHandle(interp.mTranslationHandle), !Nif::isUsedBSplineHandle(interp.mScaleHandle));
+    }
+
     KeyframeController::KeyframeController(const Nif::NiTransformInterpolator* interp)
     {
         if (!interp->mData.empty())
@@ -132,36 +172,8 @@ namespace NifOsg
             return;
         }
         // kf ControlledBlocks use data-less transform interpolators as
-        // constant tracks that pin the bone at the default pose, so synthesize
-        // single-key channels (a null key map reads as "channel absent" and
-        // would leave the bone at its current transform instead). Unused
-        // channels carry huge sentinel values and stay absent.
-        const Nif::NiQuatTransform& defaultTransform = interp->mDefaultValue;
-        const auto finite = [](float value) { return std::isfinite(value) && std::abs(value) < 1e30f; };
-        if (finite(defaultTransform.mRotation.x()) && finite(defaultTransform.mRotation.y())
-            && finite(defaultTransform.mRotation.z()) && finite(defaultTransform.mRotation.w())
-            && defaultTransform.mRotation.length() > 0.5)
-        {
-            auto rotations = std::make_shared<Nif::QuaternionKeyMap>();
-            rotations->mInterpolationType = Nif::InterpolationType_Constant;
-            rotations->mKeys.emplace_back(0.f, Nif::QuaternionKeyMap::KeyType{ defaultTransform.mRotation });
-            mRotations = QuaternionInterpolator(std::move(rotations), defaultTransform.mRotation);
-        }
-        if (finite(defaultTransform.mTranslation.x()) && finite(defaultTransform.mTranslation.y())
-            && finite(defaultTransform.mTranslation.z()))
-        {
-            auto translations = std::make_shared<Nif::Vector3KeyMap>();
-            translations->mInterpolationType = Nif::InterpolationType_Constant;
-            translations->mKeys.emplace_back(0.f, Nif::Vector3KeyMap::KeyType{ defaultTransform.mTranslation });
-            mTranslations = Vec3Interpolator(std::move(translations), defaultTransform.mTranslation);
-        }
-        if (finite(defaultTransform.mScale))
-        {
-            auto scales = std::make_shared<Nif::FloatKeyMap>();
-            scales->mInterpolationType = Nif::InterpolationType_Constant;
-            scales->mKeys.emplace_back(0.f, Nif::FloatKeyMap::KeyType{ defaultTransform.mScale });
-            mScales = FloatInterpolator(std::move(scales), defaultTransform.mScale);
-        }
+        // constant tracks that pin the bone at the default pose.
+        loadStaticChannels(interp->mDefaultValue, true, true, true);
     }
 
     KeyframeController::KeyframeController(const Nif::NiBSplineCompTransformInterpolator* interp)

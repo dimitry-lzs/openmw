@@ -1,5 +1,6 @@
 #include "esm4npc.hpp"
 
+#include <components/debug/debuglog.hpp>
 #include <components/esm4/loadarmo.hpp>
 #include <components/esm4/loadclot.hpp>
 #include <components/esm4/loadlvli.hpp>
@@ -243,12 +244,21 @@ namespace MWClass
             data.mAiInitialized = true;
             // Milestone approximation: package schedules and conditions are
             // ignored; the first wander-like package makes the NPC stroll
-            // around its spawn point all day.
+            // around its spawn point all day. Sandbox packages additionally
+            // let the NPC use furniture within the radius.
             if (const auto wander = ESM4::selectWanderPackage(data.mAiPackages))
-                data.mCreatureStats.getAiSequence().stack(
-                    MWMechanics::AiWander(
-                        wander->mRadius, /*duration*/ 0, /*timeOfDay*/ 0, /*idle*/ {}, /*repeat*/ true),
-                    ptr, /*cancelOther*/ false);
+            {
+                MWMechanics::AiWander aiWander(
+                    wander->mRadius, /*duration*/ 0, /*timeOfDay*/ 0, /*idle*/ {}, /*repeat*/ true);
+                if (wander->mIsSandbox)
+                    aiWander.setFonvSandbox(wander->mSandboxFlags);
+                Log(Debug::Verbose) << "ESM4 AI: " << ptr.getCellRef().getRefId() << " wanders r=" << wander->mRadius
+                                    << " sandbox=" << wander->mIsSandbox << " flags=" << wander->mSandboxFlags;
+                data.mCreatureStats.getAiSequence().stack(aiWander, ptr, /*cancelOther*/ false);
+            }
+            else
+                Log(Debug::Verbose) << "ESM4 AI: " << ptr.getCellRef().getRefId()
+                                    << " has no wander-like package (of " << data.mAiPackages.size() << ")";
         }
         return data.mCreatureStats;
     }

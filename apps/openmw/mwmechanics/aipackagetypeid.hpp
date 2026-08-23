@@ -21,7 +21,12 @@ namespace MWMechanics
         Face = 8,
         Breathe = 9,
         InternalTravel = 10,
-        Cast = 11
+        Cast = 11,
+
+        // Engine-internal like the above (outside the isActualAiPackage
+        // range, not persisted): FNV furniture use, stacked by the sandbox
+        // AiWander.
+        UseFurniture = 12
     };
 }
 

@@ -49,6 +49,20 @@ namespace ESM4
             Type_Sandbox = 12,
         };
 
+        // FO3/FNV Sandbox packages: the PKDT type-specific flags are a "No X"
+        // behavior mask. Bits 0/1/2/5 decoded empirically from FalloutNV.esm
+        // DefaultSandbox*NoSleep/NoConv/NoWander* records; bits 3/4 inferred
+        // from the GECK checkbox order and not yet observed in data.
+        enum SandboxFlags : std::uint16_t
+        {
+            Sandbox_NoEating = 0x01,
+            Sandbox_NoSleeping = 0x02,
+            Sandbox_NoConversation = 0x04,
+            Sandbox_NoSitting = 0x08,
+            Sandbox_NoIdleMarkers = 0x10,
+            Sandbox_NoWandering = 0x20,
+        };
+
 #pragma pack(push, 1)
         struct PKDT // data
         {
@@ -102,6 +116,9 @@ namespace ESM4
         std::string mEditorId;
 
         PKDT mData;
+        // FO3/FNV only (bytes 6-9 of the 12-byte PKDT); zero for TES4.
+        std::uint16_t mFalloutBehaviorFlags = 0;
+        std::uint16_t mTypeSpecificFlags = 0; // SandboxFlags for Type_Sandbox
         PSDT mSchedule;
         PLDT mLocation;
         PTDT mTarget;

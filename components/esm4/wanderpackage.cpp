@@ -12,9 +12,17 @@ namespace ESM4
                 continue;
             if (package->mData.type != AIPackage::Type_Wander && package->mData.type != AIPackage::Type_Sandbox)
                 continue;
-            if (package->mLocation.radius <= 0)
+            const bool isSandbox = package->mData.type == AIPackage::Type_Sandbox;
+            int radius = static_cast<int>(package->mLocation.radius);
+            // Sandbox "In cell" (PLDT type 1) packages carry radius 0 and
+            // cover the whole cell — e.g. the Prospector Saloon patrons'
+            // GSPGSaloonSandboxPackage. Substitute a generous radius.
+            if (radius <= 0 && isSandbox && package->mLocation.type == 1)
+                radius = 1536;
+            if (radius <= 0)
                 continue;
-            return WanderSelection{ static_cast<int>(package->mLocation.radius) };
+            const std::uint16_t sandboxFlags = isSandbox ? package->mTypeSpecificFlags : std::uint16_t(0);
+            return WanderSelection{ radius, sandboxFlags, isSandbox };
         }
         return std::nullopt;
     }
