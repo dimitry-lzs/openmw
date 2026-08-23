@@ -194,6 +194,38 @@ namespace DetourNavigator
             return std::all_of(begin, end, isSupportedCoordinate);
         }
 
+        // An authored surface is walkable by definition, so it skips
+        // rcClearUnwalkableTriangles: that filter rejects steep collision faces
+        // that were never meant to be floor, and an authored navmesh has none.
+        // Running it anyway would discard the ramps and steep stairs the game
+        // deliberately marked walkable.
+        [[nodiscard]] bool rasterizeSurfaceTriangles(RecastContext& context, const Mesh& mesh,
+            const RecastSettings& settings, const RecastParams& params, rcHeightfield& solid)
+        {
+            if (mesh.getIndices().empty())
+                return true;
+
+            std::vector<unsigned char> areas(mesh.getAreaTypes().begin(), mesh.getAreaTypes().end());
+            std::vector<float> vertices = mesh.getVertices();
+
+            constexpr std::size_t verticesPerTriangle = 3;
+
+            for (std::size_t i = 0; i < vertices.size(); i += verticesPerTriangle)
+            {
+                for (std::size_t j = 0; j < verticesPerTriangle; ++j)
+                {
+                    const float coordinate = toNavMeshCoordinates(settings, vertices[i + j]);
+                    if (!isSupportedCoordinate(coordinate))
+                        return false;
+                    vertices[i + j] = coordinate;
+                }
+                std::swap(vertices[i + 1], vertices[i + 2]);
+            }
+
+            return rcRasterizeTriangles(&context, vertices.data(), static_cast<int>(mesh.getVerticesCount()),
+                mesh.getIndices().data(), areas.data(), static_cast<int>(areas.size()), solid, params.mWalkableClimb);
+        }
+
         [[nodiscard]] bool rasterizeTriangles(RecastContext& context, const Mesh& mesh, const RecastSettings& settings,
             const RecastParams& params, rcHeightfield& solid)
         {
@@ -301,7 +333,8 @@ namespace DetourNavigator
             const RecastParams& params, rcHeightfield& solid)
         {
             const TileBounds realTileBounds = makeRealTileBoundsWithBorder(settings, tilePosition);
-            return rasterizeTriangles(context, recastMesh.getMesh(), settings, params, solid)
+            return rasterizeSurfaceTriangles(context, recastMesh.getSurface(), settings, params, solid)
+                && rasterizeTriangles(context, recastMesh.getMesh(), settings, params, solid)
                 && rasterizeTriangles(
                     context, agentHalfExtentsZ, recastMesh.getWater(), settings, params, realTileBounds, solid)
                 && rasterizeTriangles(context, recastMesh.getHeightfields(), settings, params, solid)
@@ -482,11 +515,14 @@ namespace DetourNavigator
             float minZ = 0;
             float maxZ = 0;
 
-            const std::vector<float>& vertices = recastMesh.getMesh().getVertices();
-            for (std::size_t i = 0, n = vertices.size(); i < n; i += 3)
+            for (const Mesh* mesh : { &recastMesh.getMesh(), &recastMesh.getSurface() })
             {
-                minZ = std::min(minZ, vertices[i + 2]);
-                maxZ = std::max(maxZ, vertices[i + 2]);
+                const std::vector<float>& vertices = mesh->getVertices();
+                for (std::size_t i = 0, n = vertices.size(); i < n; i += 3)
+                {
+                    minZ = std::min(minZ, vertices[i + 2]);
+                    maxZ = std::max(maxZ, vertices[i + 2]);
+                }
             }
 
             for (const CellWater& water : recastMesh.getWater())
@@ -535,7 +571,13 @@ namespace DetourNavigator
             return nullptr;
 
         rcFilterLowHangingWalkableObstacles(&context, params.mWalkableClimb, solid);
-        rcFilterLedgeSpans(&context, params.mWalkableHeight, params.mWalkableClimb, solid);
+        // The ledge filter nulls any span whose drop to a neighbour exceeds the
+        // climb height, which is the catwalk and stair-top edges an authored
+        // navmesh deliberately includes. Skip it where the surface is authored;
+        // keep it wherever the surface was guessed from collision.
+        if (recastMesh.getSurface().getIndices().empty())
+            rcFilterLedgeSpans(&context, params.mWalkableHeight, params.mWalkableClimb, solid);
+        // headroom is physically real regardless of where the surface came from
         rcFilterWalkableLowHeightSpans(&context, params.mWalkableHeight, solid);
 
         std::unique_ptr<PreparedNavMeshData> result = std::make_unique<PreparedNavMeshData>();

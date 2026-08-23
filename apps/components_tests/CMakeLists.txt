@@ -38,6 +38,7 @@ file(GLOB UNITTEST_SRC_FILES
     detournavigator/recastmeshbuilder.cpp
     detournavigator/gettilespositions.cpp
     detournavigator/recastmeshobject.cpp
+    detournavigator/makenavmesh.cpp
     detournavigator/navmeshtilescache.cpp
     detournavigator/tilecachedrecastmeshmanager.cpp
     detournavigator/navmeshdb.cpp

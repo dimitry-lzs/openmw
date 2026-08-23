@@ -39,8 +39,9 @@ namespace DetourNavigator
 
     inline bool isEmpty(const RecastMesh& recastMesh)
     {
-        return recastMesh.getMesh().getIndices().empty() && recastMesh.getWater().empty()
-            && recastMesh.getHeightfields().empty() && recastMesh.getFlatHeightfields().empty();
+        return recastMesh.getMesh().getIndices().empty() && recastMesh.getSurface().getIndices().empty()
+            && recastMesh.getWater().empty() && recastMesh.getHeightfields().empty()
+            && recastMesh.getFlatHeightfields().empty();
     }
 
     std::unique_ptr<PreparedNavMeshData> prepareNavMeshTileData(const RecastMesh& recastMesh, ESM::RefId worldspace,
