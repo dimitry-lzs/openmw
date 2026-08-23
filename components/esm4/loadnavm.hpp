@@ -32,6 +32,7 @@
 
 #include <components/esm/defs.hpp>
 #include <components/esm/formid.hpp>
+#include <components/esm/refid.hpp>
 
 #include "cellgrid.hpp"
 #include "vertex.hpp"
@@ -100,6 +101,7 @@ namespace ESM4
         std::vector<NVNMstruct> mData; // Up to 4 skywind cells in one Morrowind cell
 
         ESM::FormId mId; // from the header
+        ESM::RefId mParent; // cell FormId, from the loading sequence
         std::uint32_t mFlags; // from the header, see enum type RecordFlag for details
 
         void load(ESM4::Reader& reader);

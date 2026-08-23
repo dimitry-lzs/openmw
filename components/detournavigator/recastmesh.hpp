@@ -127,13 +127,26 @@ namespace DetourNavigator
     class RecastMesh
     {
     public:
-        explicit RecastMesh(const Version& version, Mesh mesh, std::vector<CellWater> water,
-            std::vector<Heightfield> heightfields, std::vector<FlatHeightfield> flatHeightfields,
-            std::vector<MeshSource> sources);
+        explicit RecastMesh(const Version& version, Mesh mesh, Mesh surface, bool surfaceExclusive,
+            std::vector<CellWater> water, std::vector<Heightfield> heightfields,
+            std::vector<FlatHeightfield> flatHeightfields, std::vector<MeshSource> sources);
 
         const Version& getVersion() const noexcept { return mVersion; }
 
         const Mesh& getMesh() const noexcept { return mMesh; }
+
+        /// Walkable surface taken from the game's own authored navmesh, kept
+        /// apart from the collision-derived mesh because the two are rasterized
+        /// under different rules: an authored surface must not be put through
+        /// the slope and ledge filters, which exist to clean up guessed geometry.
+        const Mesh& getSurface() const noexcept { return mSurface; }
+
+        /// True when the authored surface is the only thing allowed to make
+        /// this tile walkable, so collision geometry can block but never
+        /// contribute floor. Set for interiors, where a cell's authored mesh
+        /// covers the whole tile; false in exteriors, where a tile can straddle
+        /// a cell that ships no navmesh and would lose its floor entirely.
+        bool isSurfaceExclusive() const noexcept { return mSurfaceExclusive; }
 
         const std::vector<CellWater>& getWater() const { return mWater; }
 
@@ -146,6 +159,8 @@ namespace DetourNavigator
     private:
         Version mVersion;
         Mesh mMesh;
+        Mesh mSurface;
+        bool mSurfaceExclusive;
         std::vector<CellWater> mWater;
         std::vector<Heightfield> mHeightfields;
         std::vector<FlatHeightfield> mFlatHeightfields;
@@ -153,7 +168,7 @@ namespace DetourNavigator
 
         friend inline std::size_t getSize(const RecastMesh& value) noexcept
         {
-            return getSize(value.mMesh) + value.mWater.size() * sizeof(CellWater)
+            return getSize(value.mMesh) + getSize(value.mSurface) + value.mWater.size() * sizeof(CellWater)
                 + value.mHeightfields.size() * sizeof(Heightfield)
                 + std::accumulate(value.mHeightfields.begin(), value.mHeightfields.end(), std::size_t{ 0 },
                     [](std::size_t r, const Heightfield& v) { return r + v.mHeights.size() * sizeof(float); })

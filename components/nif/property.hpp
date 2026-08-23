@@ -108,6 +108,7 @@ namespace Nif
     enum BSShaderFlags1
     {
         BSSFlag1_Specular = 0x00000001,
+        BSSFlag1_VertexAlpha = 0x00000008,
         BSSFlag1_Refraction = 0x00008000,
         BSSFlag1_FireRefraction = 0x00010000,
         BSSFlag1_Hair = 0x00040000,
@@ -148,6 +149,7 @@ namespace Nif
         // These flags are shared between BSShader and BSLightingShader
         // Shader-specific flag methods must be handled on per-record basis
         bool specular() const { return mShaderFlags1 & BSSFlag1_Specular; }
+        bool vertexAlpha() const { return mShaderFlags1 & BSSFlag1_VertexAlpha; }
         bool hair() const { return mShaderFlags1 & BSSFlag1_Hair; }
         bool decal() const { return mShaderFlags1 & BSSFlag1_Decal; }
         bool depthTest() const { return mShaderFlags1 & BSSFlag1_DepthTest; }

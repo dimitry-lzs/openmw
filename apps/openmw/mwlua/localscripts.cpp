@@ -110,6 +110,8 @@ namespace MWLua
                     return "Breathe";
                 case MWMechanics::AiPackageTypeId::Cast:
                     return "Cast";
+                case MWMechanics::AiPackageTypeId::UseFurniture:
+                    return "UseFurniture";
                 default:
                     return "Unknown";
             }

@@ -6,9 +6,9 @@ checklist and percentage, and links its report under
 [`docs/openfallout/reports/`](reports/). Percentages are honest engineering
 estimates of *player-visible* completeness, not lines of code.
 
-**Overall progress: ~20%**
+**Overall progress: ~22%**
 
-`██████░░░░░░░░░░░░░░░░░░░░░░░░` (foundation and rendering strong, gameplay
+`███████░░░░░░░░░░░░░░░░░░░░░░░` (foundation and rendering strong, gameplay
 simulation largely unstarted)
 
 ## Foundation
@@ -18,33 +18,59 @@ simulation largely unstarted)
   Remaining: less-common record types as gameplay systems start needing them.
 - [x] **World rendering — 75%**: interior and exterior cells render with
   statics, lighting, and FO3-era BSShader materials (skin/hair shader fixes:
-  see [reports/facegen](reports/facegen/facegen.md) and the NPC milestone).
+  see [reports/facegen](reports/facegen/facegen.md) and the NPC milestone;
+  no-lighting shapes blended through their vertex-alpha flag, so baked
+  blob shadows, light beams and glows no longer draw as solid sheets:
+  [reports/fo3-shader-alpha](reports/fo3-shader-alpha/fo3-shader-alpha.md)).
   Remaining: distant LOD/terrain polish, weather/imagespace effects, water.
 - [x] **Physics & collision — 80%**: native bhk Havok→Bullet collision with
   layer filtering (`feature/bhk-collision`); NPCs are physics actors with
   BSBound half-extents, ground-clamped and collidable, and the navmesh
   digests bhk convex hulls
   ([reports/fnv-locomotion](reports/fnv-locomotion/fnv-locomotion.md)).
-  Remaining: `animateCollisionShapes` support, ragdoll/constraints, and the
-  navmesh-generation gaps below.
-- [ ] **Navmesh generation — known gaps**: OpenMW builds navmesh from
-  collision and ignores FNV's hand-authored `NAVM` records, and the result
-  is neither complete nor faithful. Found while building the furniture test
-  rig ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)):
-  - Some interiors get **no navmesh at all** — `GreenRoom` and
-    `HDCombatTest` are large, flat, empty cells that ship vanilla `NAVM`
-    and in which an actor reports no navmesh under his own feet and cannot
-    move. Cause unknown; generation itself is healthy (proved from a cold
-    cache in cells that do work).
-  - Where it works the mesh is **smaller than the vanilla one**, so a spot
-    picked from `NAVM` can be unreachable in-engine.
-  - Polygons are generated **on top of low furniture** (beds, gurneys),
-    which is why a sandbox actor's walk to a chair can climb the bed beside
-    it. Furniture is not excluded from the source geometry.
+  Remaining: `animateCollisionShapes` support and ragdoll/constraints.
+- [x] **Navmesh — 70%**: FNV's hand-authored `NAVM` records are parsed,
+  indexed by cell and fed to the navmesh builder as a walkable surface in
+  their own right, rasterized under their own filter rules (no slope or
+  ledge filtering — 3.04% of vanilla triangles are steeper than OpenMW's
+  46° limit and are meant to be walked). In interiors, collision may then
+  only block: it can no longer invent floor, so the navmesh no longer puts
+  polygons on beds and tables
+  ([reports/fnv-navmesh](reports/fnv-navmesh/fnv-navmesh.md)). Navmesh
+  build is ~20% cheaper per cell; the store costs 18 MiB.
 
-  Fixing this properly means either excluding furniture bounds from
-  generation or loading the `NAVM` records the ESM already carries; both are
-  their own milestone.
+  The actor side needed fixing too, and the first version of this entry
+  claimed it was done when it was not: the furniture package's walked
+  approach still stepped onto the chair, its stand-up slid the actor 70–80
+  units sideways, and its "collision off" had never been in effect
+  (`Actors::update` re-enabled it every frame). Now measured per frame over
+  repeated approaches rather than sampled: the walked leg stops before
+  contact (a swept sphere a stride ahead), the last stretch is walked with
+  collision genuinely off (`CreatureStats::setNoclip`), the stand-up follows
+  the exit animation onto the marker and walks off to walkable ground only
+  when the marker is not standable, and an actor the content placed on a
+  seat starts seated instead of being lifted onto the chair by collision.
+
+  This closed one of the three gaps the furniture milestone recorded and
+  corrected the other two. The mesh being "smaller than vanilla" is mostly
+  erosion by the agent radius, which is *correct* for a centre-point
+  navmesh and must be kept. And **both cells named as having no navmesh at
+  all do generate one**, before and after this work — `GreenRoom` walks
+  fine. Remaining:
+  - **Ten interiors of 358 are disconnected by erosion** (`Gomorrah01`,
+    `2EOVault21`, `HiddenValley01`, `Vault11a` among them): a corridor
+    narrower than two agent radii closes and splits the room. Measured by
+    `tools/naverode.py`; the fix is per-agent-radius handling, not
+    disabling erosion. This is the largest open risk.
+  - **Exteriors keep the union** of authored surface and collision, so
+    furniture is still walkable outdoors. Widening it needs the seam at
+    tiles straddling a cell without `NAVM` measured first (~32% of
+    populated exterior cells).
+  - **`HDCombatTest` actors still cannot move** despite standing on a
+    navmesh with polygons — pre-existing, unaffected by this work, and now
+    isolated to the pathing side rather than generation.
+  - `NVEX` cross-cell links and `NVCA` cover triangles are parsed and
+    stored but unused.
 
 ## Characters
 
@@ -78,7 +104,9 @@ simulation largely unstarted)
   sandbox NPCs now use sittable furniture: they claim a free chair or stool
   from the NIF's `BSFurnitureMarker` data, walk to it, sit, hold the seated
   loop and get back up
-  ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)).
+  ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md); the
+  approach and stand-up were reworked and measured in
+  [reports/fnv-navmesh](reports/fnv-navmesh/fnv-navmesh.md)).
   Remaining: package schedules/conditions, travel (including the
   travel-to-furniture-REFR idiom Doc's own fallback package uses), beds and
   idle markers, detection/aggro, combat AI. Blocked on scripting: the

@@ -1713,8 +1713,10 @@ namespace MWMechanics
                 }
 
                 actor.getPtr().getRefData().getBaseNode()->setNodeMask(MWRender::Mask_Actor);
-                world->setActorCollisionMode(actor.getPtr(), true,
-                    !actor.getPtr().getClass().getCreatureStats(actor.getPtr()).isDeathAnimationFinished());
+                {
+                    const CreatureStats& stats = actor.getPtr().getClass().getCreatureStats(actor.getPtr());
+                    world->setActorCollisionMode(actor.getPtr(), !stats.getNoclip(), !stats.isDeathAnimationFinished());
+                }
 
                 if (!actor.getPositionAdjusted())
                 {

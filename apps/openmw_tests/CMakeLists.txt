@@ -6,6 +6,7 @@ file(GLOB UNITTEST_SRC_FILES
 
     options.cpp
 
+    mwworld/testnavmeshstore.cpp
     mwworld/teststore.cpp
     mwworld/testduration.cpp
     mwworld/testtimestamp.cpp

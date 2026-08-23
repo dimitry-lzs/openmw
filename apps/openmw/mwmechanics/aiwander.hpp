@@ -69,6 +69,8 @@ namespace MWMechanics
 
         // FNV sandbox: delay between furniture-use attempts
         float mSitCooldown{ 0.f };
+        // Whether the one-off "is this actor standing in a chair" check has run.
+        bool mCheckedPlacedSeat{ false };
 
         AiWanderStorage();
 
@@ -193,6 +195,9 @@ namespace MWMechanics
         /// stack the package that walks to it and sits. False (with a rescan
         /// cooldown set) when nothing nearby is both free and reachable.
         bool useNearbyFurniture(const MWWorld::Ptr& actor, AiWanderStorage& storage);
+
+        /// Sit the actor straight down on the seat it was placed in, if any.
+        bool usePlacedSeat(const MWWorld::Ptr& actor, AiWanderStorage& storage);
 
         bool canReachSeat(const MWWorld::Ptr& actor, const SeatTarget& seat) const;
 

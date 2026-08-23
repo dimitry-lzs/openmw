@@ -26,8 +26,11 @@
 */
 #include "loadnavm.hpp"
 
+#include <cstdint>
 #include <cstring>
 #include <stdexcept>
+#include <variant>
+#include <vector>
 
 #include <components/debug/debuglog.hpp>
 
@@ -189,21 +192,39 @@ void ESM4::NavMesh::NVNMstruct::load(ESM4::Reader& reader)
 #endif
 }
 
+namespace
+{
+    // FO3/FNV split the navmesh across sibling subrecords instead of using the
+    // single packed NVNM blob of later games. Element counts are taken from the
+    // subrecord size rather than from DATA: DATA agrees with every one of the
+    // 4771 records in FalloutNV.esm, but the subrecord size is what actually
+    // bounds the stream, so trusting DATA over it would let a corrupt record
+    // read past its own data.
+    template <class T>
+    void readArray(ESM4::Reader& reader, std::uint32_t dataSize, std::vector<T>& out)
+    {
+        out.resize(dataSize / sizeof(T));
+        if (!out.empty())
+            reader.get(out.data(), out.size() * sizeof(T));
+        if (const std::uint32_t partial = dataSize % sizeof(T); partial != 0)
+            reader.skipSubRecordData(partial);
+    }
+}
+
 void ESM4::NavMesh::load(ESM4::Reader& reader)
 {
     mId = reader.getFormIdFromHeader();
+    mParent = reader.currCell();
     mFlags = reader.hdr().record.flags;
 
     std::uint32_t esmVer = reader.esmVersion();
-    // std::cout << "NavMesh 0x" << std::hex << this << std::endl; // FIXME
 
-// FIXME: debugging only
-#if 0
-    std::string padding;
-    padding.insert(0, reader.stackSize()*2, ' ');
-    std::cout << padding << "NAVM flags 0x" << std::hex << reader.hdr().record.flags << std::endl;
-    std::cout << padding << "NAVM id 0x" << std::hex << reader.hdr().record.id << std::endl;
-#endif
+    // FO3/FNV accumulate into one mesh from sibling subrecords
+    NVNMstruct fo3;
+    bool isFO3 = false;
+    std::uint32_t fo3Counts[5] = {};
+    bool hasFo3Counts = false;
+
     while (reader.getSubRecordHeader())
     {
         const ESM4::SubRecordHeader& subHdr = reader.subRecordHeader();
@@ -224,17 +245,132 @@ void ESM4::NavMesh::load(ESM4::Reader& reader)
                 mData.push_back(std::move(nvnm)); // FIXME try swap
                 break;
             }
+            case ESM::fourCC("NVER"): // FO3
+            {
+                reader.get(fo3.unknownNVER);
+                isFO3 = true;
+                break;
+            }
+            case ESM::fourCC("DATA"): // FO3
+            {
+                // cell FormId, then the vertex, triangle, external connection,
+                // cover triangle and door triangle counts
+                ESM::FormId cellId;
+                reader.getFormId(cellId);
+                fo3.cellGrid = cellId;
+                for (std::uint32_t& count : fo3Counts)
+                    reader.get(count);
+                hasFo3Counts = true;
+                isFO3 = true;
+                break;
+            }
+            case ESM::fourCC("NVVX"): // FO3
+            {
+                readArray(reader, subHdr.dataSize, fo3.verticies);
+                isFO3 = true;
+                break;
+            }
+            case ESM::fourCC("NVTR"): // FO3
+            {
+                readArray(reader, subHdr.dataSize, fo3.triangles);
+                isFO3 = true;
+                break;
+            }
+            case ESM::fourCC("NVCA"): // FO3
+            {
+                readArray(reader, subHdr.dataSize, fo3.coverTriangles);
+                isFO3 = true;
+                break;
+            }
+            case ESM::fourCC("NVDP"): // FO3
+            {
+                // 8 bytes per entry here, against 10 in the packed NVNM layout:
+                // door REFR FormId first, then the triangle index
+                constexpr std::uint32_t entrySize = 8;
+                fo3.doorTriangles.resize(subHdr.dataSize / entrySize);
+                for (DoorTriangle& door : fo3.doorTriangles)
+                {
+                    ESM::FormId32 doorRef = 0;
+                    std::uint16_t triangleIndex = 0;
+                    std::uint16_t unknown = 0;
+                    reader.get(doorRef);
+                    reader.get(triangleIndex);
+                    reader.get(unknown);
+                    reader.adjustFormId(doorRef);
+                    // the triangle index is left as read: one real FNV record
+                    // points past the end of its own triangle array
+                    door.triangleIndex = triangleIndex;
+                    door.unknown = unknown;
+                    door.doorRef = doorRef;
+                }
+                if (const std::uint32_t partial = subHdr.dataSize % entrySize; partial != 0)
+                    reader.skipSubRecordData(partial);
+                isFO3 = true;
+                break;
+            }
+            case ESM::fourCC("NVEX"): // FO3
+            {
+                readArray(reader, subHdr.dataSize, fo3.extConns);
+                for (ExtConnection& conn : fo3.extConns)
+                    reader.adjustFormId(conn.navMesh);
+                isFO3 = true;
+                break;
+            }
+            case ESM::fourCC("NVGD"): // FO3
+            {
+                // divisor, the two max distances, the bounding box, then
+                // divisor^2 segments of triangle indices
+                std::uint32_t remaining = subHdr.dataSize;
+                const auto take = [&remaining](std::uint32_t size) {
+                    if (remaining < size)
+                        return false;
+                    remaining -= size;
+                    return true;
+                };
+
+                if (!take(sizeof(fo3.divisor) + 8 * sizeof(float)))
+                {
+                    reader.skipSubRecordData(remaining);
+                    isFO3 = true;
+                    break;
+                }
+
+                reader.get(fo3.divisor);
+                reader.get(fo3.maxXDist);
+                reader.get(fo3.maxYDist);
+                reader.get(fo3.minX);
+                reader.get(fo3.minY);
+                reader.get(fo3.minZ);
+                reader.get(fo3.maxX);
+                reader.get(fo3.maxY);
+                reader.get(fo3.maxZ);
+
+                const std::uint64_t segments = std::uint64_t(fo3.divisor) * fo3.divisor;
+                for (std::uint64_t i = 0; i < segments; ++i)
+                {
+                    std::uint32_t count = 0;
+                    if (!take(sizeof(count)))
+                        break;
+                    reader.get(count);
+
+                    std::vector<std::uint16_t> indices;
+                    const std::uint32_t size = count * sizeof(std::uint16_t);
+                    if (!take(size))
+                        break;
+                    indices.resize(count);
+                    if (count != 0)
+                        reader.get(indices.data(), size);
+                    fo3.triSegments.push_back(std::move(indices));
+                }
+
+                if (remaining != 0)
+                    reader.skipSubRecordData(remaining);
+                isFO3 = true;
+                break;
+            }
             case ESM::fourCC("ONAM"):
             case ESM::fourCC("PNAM"):
             case ESM::fourCC("NNAM"):
-            case ESM::fourCC("NVER"): // FO3
-            case ESM::fourCC("DATA"): // FO3
-            case ESM::fourCC("NVVX"): // FO3
-            case ESM::fourCC("NVTR"): // FO3
-            case ESM::fourCC("NVCA"): // FO3
-            case ESM::fourCC("NVDP"): // FO3
-            case ESM::fourCC("NVGD"): // FO3
-            case ESM::fourCC("NVEX"): // FO3
             case ESM::fourCC("EDID"): // FO3
             case ESM::fourCC("MNAM"): // FO4
                 reader.skipSubRecordData();
@@ -243,7 +379,31 @@ void ESM4::NavMesh::load(ESM4::Reader& reader)
                 throw std::runtime_error("ESM4::NAVM::load - Unknown subrecord " + ESM::printName(subHdr.typeId));
         }
     }
-    // std::cout << "num nvnm " << std::dec << mData.size() << std::endl; // FIXME
+
+    if (!isFO3)
+        return;
+
+    if (hasFo3Counts
+        && (fo3Counts[0] != fo3.verticies.size() || fo3Counts[1] != fo3.triangles.size()
+            || fo3Counts[2] != fo3.extConns.size() || fo3Counts[3] != fo3.coverTriangles.size()
+            || fo3Counts[4] != fo3.doorTriangles.size()))
+    {
+        Log(Debug::Warning) << "ESM4::NAVM::load - " << mId
+                            << " DATA counts disagree with the subrecord sizes; using the sizes";
+    }
+
+    // the cell the navmesh belongs to is named twice: by the enclosing GRUP and
+    // again in DATA. They agree on every record in FalloutNV.esm, and the store
+    // indexes on the GRUP one, so say so when a file disagrees rather than
+    // silently filing the mesh under the wrong cell.
+    if (const ESM::FormId* dataCell = std::get_if<ESM::FormId>(&fo3.cellGrid);
+        dataCell != nullptr && *dataCell != ESM::FormId() && ESM::RefId(*dataCell) != mParent)
+    {
+        Log(Debug::Warning) << "ESM4::NAVM::load - " << mId << " DATA names cell " << *dataCell
+                            << " but it is stored under " << mParent;
+    }
+
+    mData.push_back(std::move(fo3));
 }
 
 // void ESM4::NavMesh::save(ESM4::Writer& writer) const

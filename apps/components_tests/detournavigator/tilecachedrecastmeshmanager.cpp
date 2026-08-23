@@ -577,4 +577,70 @@ namespace
             for (int y = -1; y < 1; ++y)
                 EXPECT_NE(manager.getMesh(mWorldspace, TilePosition(x, y)), nullptr) << x << " " << y;
     }
+
+    TEST_F(DetourNavigatorTileCachedRecastMeshManagerTest, add_nav_mesh_surface_should_add_tiles)
+    {
+        TileCachedRecastMeshManager manager(mSettings);
+        manager.setWorldspace(mWorldspace, nullptr);
+        // a quad around the origin, small enough to land in one tile
+        std::vector<float> vertices{ -10, -10, 0, 10, -10, 0, -10, 10, 0, 10, 10, 0 };
+        std::vector<int> indices{ 0, 1, 2, 1, 3, 2 };
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, std::move(vertices), std::move(indices), nullptr);
+
+        EXPECT_FALSE(manager.takeChangedTiles(nullptr).empty());
+        const auto mesh = manager.getMesh(mWorldspace, TilePosition(0, 0));
+        ASSERT_NE(mesh, nullptr);
+        EXPECT_EQ(mesh->getSurface().getTrianglesCount(), 2u);
+        // an authored surface must not show up as collision geometry
+        EXPECT_EQ(mesh->getMesh().getTrianglesCount(), 0u);
+    }
+
+    TEST_F(DetourNavigatorTileCachedRecastMeshManagerTest, nav_mesh_surface_should_not_reach_distant_tiles)
+    {
+        TileCachedRecastMeshManager manager(mSettings);
+        manager.setWorldspace(mWorldspace, nullptr);
+        std::vector<float> vertices{ -10, -10, 0, 10, -10, 0, -10, 10, 0 };
+        std::vector<int> indices{ 0, 1, 2 };
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, std::move(vertices), std::move(indices), nullptr);
+        manager.takeChangedTiles(nullptr);
+
+        EXPECT_EQ(manager.getMesh(mWorldspace, TilePosition(100, 100)), nullptr);
+    }
+
+    TEST_F(DetourNavigatorTileCachedRecastMeshManagerTest, remove_nav_mesh_surface_should_remove_tiles)
+    {
+        TileCachedRecastMeshManager manager(mSettings);
+        manager.setWorldspace(mWorldspace, nullptr);
+        std::vector<float> vertices{ -10, -10, 0, 10, -10, 0, -10, 10, 0 };
+        std::vector<int> indices{ 0, 1, 2 };
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, std::move(vertices), std::move(indices), nullptr);
+        manager.takeChangedTiles(nullptr);
+
+        manager.removeNavMeshSurface(osg::Vec2i(0, 0), nullptr);
+        EXPECT_FALSE(manager.takeChangedTiles(nullptr).empty());
+        EXPECT_EQ(manager.getMesh(mWorldspace, TilePosition(0, 0)), nullptr);
+    }
+
+    TEST_F(DetourNavigatorTileCachedRecastMeshManagerTest, add_nav_mesh_surface_should_bump_revision)
+    {
+        TileCachedRecastMeshManager manager(mSettings);
+        manager.setWorldspace(mWorldspace, nullptr);
+        const std::size_t before = manager.getRevision();
+        std::vector<float> vertices{ -10, -10, 0, 10, -10, 0, -10, 10, 0 };
+        std::vector<int> indices{ 0, 1, 2 };
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, std::move(vertices), std::move(indices), nullptr);
+
+        // a stale cached tile would otherwise survive the surface appearing
+        EXPECT_NE(manager.getRevision(), before);
+    }
+
+    TEST_F(DetourNavigatorTileCachedRecastMeshManagerTest, add_empty_nav_mesh_surface_should_be_ignored)
+    {
+        TileCachedRecastMeshManager manager(mSettings);
+        manager.setWorldspace(mWorldspace, nullptr);
+        manager.addNavMeshSurface(osg::Vec2i(0, 0), false, {}, {}, nullptr);
+
+        EXPECT_TRUE(manager.takeChangedTiles(nullptr).empty());
+        EXPECT_EQ(manager.getMesh(mWorldspace, TilePosition(0, 0)), nullptr);
+    }
 }

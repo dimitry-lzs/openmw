@@ -215,8 +215,8 @@ namespace
         {
             std::array<osg::Vec3f, 3> triangle;
             for (std::size_t j = 0; j < 3; ++j)
-                triangle[j] = osg::Vec3f(vertices[indices[i + j] * 3], vertices[indices[i + j] * 3 + 1],
-                    vertices[indices[i + j] * 3 + 2]);
+                triangle[j] = osg::Vec3f(
+                    vertices[indices[i + j] * 3], vertices[indices[i + j] * 3 + 1], vertices[indices[i + j] * 3 + 2]);
             const osg::Vec3f normal = (triangle[1] - triangle[0]) ^ (triangle[2] - triangle[0]);
             const osg::Vec3f centroid = (triangle[0] + triangle[1] + triangle[2]) / 3.f;
             EXPECT_GT(normal * centroid, 0.f) << "inward-facing triangle at index " << i;
@@ -238,8 +238,8 @@ namespace
         {
             std::array<osg::Vec3f, 3> triangle;
             for (std::size_t j = 0; j < 3; ++j)
-                triangle[j] = osg::Vec3f(vertices[indices[i + j] * 3], vertices[indices[i + j] * 3 + 1],
-                    vertices[indices[i + j] * 3 + 2]);
+                triangle[j] = osg::Vec3f(
+                    vertices[indices[i + j] * 3], vertices[indices[i + j] * 3 + 1], vertices[indices[i + j] * 3 + 2]);
             const osg::Vec3f normal = (triangle[1] - triangle[0]) ^ (triangle[2] - triangle[0]);
             const osg::Vec3f centroid = (triangle[0] + triangle[1] + triangle[2]) / 3.f;
             EXPECT_GT(normal * centroid, 0.f) << "inward-facing triangle at index " << i;
@@ -633,5 +633,107 @@ namespace
         expected.mMinX = 1;
         expected.mMinY = 1;
         EXPECT_EQ(recastMesh->getHeightfields(), std::vector<Heightfield>({ expected }));
+    }
+}
+
+namespace
+{
+    // The game's own navmesh enters as a separate walkable surface rather than
+    // joining the collision soup, so the two can be rasterized under different
+    // filter rules.
+    TEST_F(DetourNavigatorRecastMeshBuilderTest, add_nav_mesh_surface)
+    {
+        const std::array<float, 12> vertices{
+            0, 0, 10, // vertex 0
+            10, 0, 10, // vertex 1
+            0, 10, 10, // vertex 2
+            10, 10, 10, // vertex 3
+        };
+        const std::array<int, 6> indices{ 0, 1, 2, 1, 3, 2 };
+
+        RecastMeshBuilder builder(mBounds);
+        builder.addNavMeshSurface(vertices, indices);
+        const auto recastMesh = std::move(builder).create(mVersion);
+
+        EXPECT_EQ(recastMesh->getSurface().getTrianglesCount(), 2u);
+        EXPECT_EQ(recastMesh->getSurface().getVerticesCount(), 4u);
+        // and it must not leak into the collision mesh
+        EXPECT_EQ(recastMesh->getMesh().getTrianglesCount(), 0u);
+    }
+
+    TEST_F(DetourNavigatorRecastMeshBuilderTest, nav_mesh_surface_is_walkable)
+    {
+        const std::array<float, 9> vertices{ 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+        const std::array<int, 3> indices{ 0, 1, 2 };
+
+        RecastMeshBuilder builder(mBounds);
+        builder.addNavMeshSurface(vertices, indices);
+        const auto recastMesh = std::move(builder).create(mVersion);
+
+        EXPECT_EQ(recastMesh->getSurface().getAreaTypes(), std::vector<AreaType>({ AreaType_ground }));
+    }
+
+    TEST_F(DetourNavigatorRecastMeshBuilderTest, nav_mesh_surface_outside_tile_bounds_is_dropped)
+    {
+        // one triangle inside the tile, one far outside it
+        const std::array<float, 18> vertices{
+            0, 0, 0, // vertex 0
+            1, 0, 0, // vertex 1
+            0, 1, 0, // vertex 2
+            1000, 1000, 0, // vertex 3
+            1001, 1000, 0, // vertex 4
+            1000, 1001, 0, // vertex 5
+        };
+        const std::array<int, 6> indices{ 0, 1, 2, 3, 4, 5 };
+
+        TileBounds bounds;
+        bounds.mMin = osg::Vec2f(-10, -10);
+        bounds.mMax = osg::Vec2f(10, 10);
+        RecastMeshBuilder builder(bounds);
+        builder.addNavMeshSurface(vertices, indices);
+        const auto recastMesh = std::move(builder).create(mVersion);
+
+        EXPECT_EQ(recastMesh->getSurface().getTrianglesCount(), 1u);
+    }
+
+    TEST_F(DetourNavigatorRecastMeshBuilderTest, nav_mesh_surface_straddling_the_tile_edge_is_kept_whole)
+    {
+        // Recast clips at rasterization; dropping a triangle that only pokes
+        // out would leave a gap at every tile seam
+        const std::array<float, 9> vertices{ 5, 5, 0, 50, 5, 0, 5, 50, 0 };
+        const std::array<int, 3> indices{ 0, 1, 2 };
+
+        TileBounds bounds;
+        bounds.mMin = osg::Vec2f(-10, -10);
+        bounds.mMax = osg::Vec2f(10, 10);
+        RecastMeshBuilder builder(bounds);
+        builder.addNavMeshSurface(vertices, indices);
+        const auto recastMesh = std::move(builder).create(mVersion);
+
+        EXPECT_EQ(recastMesh->getSurface().getTrianglesCount(), 1u);
+    }
+
+    TEST_F(DetourNavigatorRecastMeshBuilderTest, nav_mesh_surface_with_out_of_range_index_is_skipped)
+    {
+        const std::array<float, 9> vertices{ 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+        const std::array<int, 6> indices{ 0, 1, 2, 0, 1, 99 };
+
+        RecastMeshBuilder builder(mBounds);
+        builder.addNavMeshSurface(vertices, indices);
+        const auto recastMesh = std::move(builder).create(mVersion);
+
+        EXPECT_EQ(recastMesh->getSurface().getTrianglesCount(), 1u);
+    }
+
+    TEST_F(DetourNavigatorRecastMeshBuilderTest, nav_mesh_surface_ignores_trailing_partial_triangle)
+    {
+        const std::array<float, 9> vertices{ 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+        const std::array<int, 5> indices{ 0, 1, 2, 0, 1 };
+
+        RecastMeshBuilder builder(mBounds);
+        builder.addNavMeshSurface(vertices, indices);
+        const auto recastMesh = std::move(builder).create(mVersion);
+
+        EXPECT_EQ(recastMesh->getSurface().getTrianglesCount(), 1u);
     }
 }

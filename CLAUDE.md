@@ -6,7 +6,7 @@ Progress tracker and roadmap: `docs/openfallout/ROADMAP.md`.
 
 ## Branch and remote policy
 
-- Feature work happens on feature branches (currently `feature/fnv-furniture`).
+- Feature work happens on feature branches (currently `feature/fnv-navmesh`).
 - **Never push or touch any remote without an explicit user instruction for
   that specific push.** `origin` is the user's fork; `upstream` is OpenMW —
   never push to upstream.
@@ -55,12 +55,15 @@ choosing a room by eye once cost most of a session.
    game's own NAVM polygons (workspace `tools/navroom.py` — it also prints
    an ASCII map). Never infer floor from object bounds: a large rubble prop's
    bounding box reads as a paved floor and invents open space over a hole.
-3. **Prove the room is walkable before dressing it.** OpenMW generates
-   navmesh from collision and does not cover every cell — `GreenRoom` and
-   `HDCombatTest` have none at all. Drop the actor in first, watch him
+3. **Prove the room is walkable before dressing it.** A cell having a
+   navmesh does not mean an actor can move in it: `HDCombatTest` builds one
+   and its actors still stand still. Drop the actor in first, watch him
    wander for a minute, and take the rig coordinates from where he actually
-   went. Vanilla NAVM says where Bethesda allowed walking, not where we
-   generate it.
+   went — never from where the mesh says he could go. (An earlier version of
+   this note claimed `GreenRoom` and `HDCombatTest` had no navmesh at all.
+   Both build one; that claim was wrong and cost a session. See
+   `docs/openfallout/reports/fnv-navmesh/fnv-navmesh.md`.) Where a cell has
+   no navmesh at all, the engine now logs which stage dropped each tile.
 4. **Place props at their own origin, not at floor level.** Object origins
    are offset from the base (`Chair01F`'s OBND starts at z = -26); copy the
    offset from an existing vanilla ref of the same record.
@@ -75,6 +78,62 @@ choosing a room by eye once cost most of a session.
    the window occupies, so look at every shot before keeping it and never
    capture while the machine is in use — the Dock, a notification or another
    desktop will land in the file.
+
+## Verifying anything that moves
+
+These rules exist because a milestone was reported as verified, and merged,
+while an NPC was visibly standing in mid-air above a chair. Position was
+sampled every five seconds, the two samples that did catch it were dismissed as
+"the stand-up animation", and a single still frame was taken at a moment when
+nothing was wrong. Every one of those was avoidable.
+
+1. **Telemetry is a search tool, never the verdict.** A number that says the
+   actor was 40 units off the floor is a reason to go and look at that moment,
+   not something to interpret. No behavioural claim ships without frames.
+2. **Sample faster than the event.** Anything that moves gets
+   `tools/filmstrip.sh <name> <seconds> [interval-ms]` at 500 ms or better, and
+   `tools/contactsheet.py` tiles the frames so the whole run gets looked at in
+   a few images. A 5-second sample cannot see a 2-second bug. The filmstrip
+   records the window as video (`screencapture -v`, ~56 fps) and cuts frames
+   out of it with the venv's ffmpeg, so 250 ms is real; stills could not do
+   better than one every ~0.65 s while the game rendered. The recording is
+   kept as `capture.mp4` beside the frames.
+2a. **Measure the path; do not infer it.** The `navlab` rig attaches a
+   per-frame tracer to the actor under test (position, heading, on-ground,
+   AI package, animation group) and dumps every object footprint in the room
+   once. `tools/navtrace.py <log> --frames <filmstrip> --out <dir>` turns
+   that into a path map over the real furniture, a timeline, and a list of
+   off-floor episodes and speed bursts each matched to the nearest frame.
+   A claim about where an actor went is made from that, not from a
+   screenshot that happened to catch him somewhere. The engine's own
+   `AiUseFurniture` stage lines (Verbose) say which spot each stage chose
+   and why a walked leg ended; read them against the trace.
+3. **Cover the transitions, not the steady state.** The failures live in
+   approach, enter, exit and spawn — not in the middle of a stable loop. Time
+   the capture around those, and confirm from the log that the capture window
+   actually contains one.
+4. **Never explain a deviation away.** "Probably the animation" is not a
+   finding. Either open the frame at that timestamp, or report it as
+   unexplained. Explaining beats looking in the short run and is wrong in the
+   long run.
+5. **Say what the instrument could not have seen.** A report states the sample
+   rate and the observation window, so the reader can judge the gaps rather
+   than inheriting them. Absence of evidence at 0.2 Hz is not evidence.
+6. **The navmesh can be right while the actor is wrong.** `togglenavmesh` in
+   the console draws the mesh (the setting alone does not build the geometry).
+   A carved-out navmesh proves the mesh; it says nothing about where physics
+   and the AI actually put the body.
+7. **Check that a switch is actually in effect before reasoning from it.**
+   The furniture package ran for a whole milestone "with collision off"
+   while `Actors::update` switched collision back on every frame; a comment
+   blamed collision for behaviour that was simply collision being on. The
+   tracer's on-ground flag (which the engine only reports with collision
+   enabled) would have said so in one line. When behaviour contradicts a
+   flag, trace the flag, not the behaviour.
+8. **Repeat the transition.** One approach or one stand-up is an anecdote.
+   `./play.sh --mitchell-rechair` puts the actor back on the floor near the
+   chair whenever he wanders off, so a five-minute run holds four or five
+   of each; a fix is argued from all of them.
 
 ## Code conventions
 

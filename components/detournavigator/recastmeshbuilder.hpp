@@ -12,6 +12,7 @@
 
 #include <array>
 #include <memory>
+#include <span>
 #include <tuple>
 #include <vector>
 
@@ -61,11 +62,22 @@ namespace DetourNavigator
         void addHeightfield(const osg::Vec2i& cellPosition, int cellSize, const float* heights, std::size_t size,
             float minHeight, float maxHeight);
 
+        /// Add walkable triangles taken from the game's own authored navmesh.
+        /// Triangles are filtered against the tile bounds rather than clipped,
+        /// matching how object geometry is collected; Recast clips whatever
+        /// crosses the edge when it rasterizes.
+        /// \a exclusive marks the surface as the tile's only source of walkable
+        /// area, so collision can block but never contribute floor. See
+        /// RecastMesh::isSurfaceExclusive.
+        void addNavMeshSurface(std::span<const float> vertices, std::span<const int> indices, bool exclusive = false);
+
         std::shared_ptr<RecastMesh> create(const Version& version) &&;
 
     private:
         const TileBounds mBounds;
         std::vector<RecastMeshTriangle> mTriangles;
+        std::vector<RecastMeshTriangle> mSurfaceTriangles;
+        bool mSurfaceExclusive = false;
         std::vector<CellWater> mWater;
         std::vector<Heightfield> mHeightfields;
         std::vector<FlatHeightfield> mFlatHeightfields;

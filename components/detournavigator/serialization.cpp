@@ -14,6 +14,7 @@
 #include <components/serialization/sizeaccumulator.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 #include <vector>
@@ -109,11 +110,23 @@ namespace DetourNavigator
             }
 
             template <class Visitor>
+            void operator()(Visitor&& visitor, const Mesh& value) const
+            {
+                visitor(*this, value.getIndices());
+                visitor(*this, value.getVertices());
+            }
+
+            template <class Visitor>
             void operator()(Visitor&& visitor, const RecastMesh& value) const
             {
                 visitor(*this, value.getWater());
                 visitor(*this, value.getHeightfields());
                 visitor(*this, value.getFlatHeightfields());
+                // the authored surface is part of what the tile was built from,
+                // so it has to be part of the key the tile is cached under, and
+                // so is the rule under which it was rasterized
+                visitor(*this, value.getSurface());
+                visitor(*this, static_cast<std::uint8_t>(value.isSurfaceExclusive()));
             }
 
             template <class Visitor>

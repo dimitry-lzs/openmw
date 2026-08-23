@@ -23,6 +23,7 @@
 #include <components/esm4/loadachr.hpp>
 #include <components/esm4/loadcell.hpp>
 #include <components/esm4/loadland.hpp>
+#include <components/esm4/loadnavm.hpp>
 #include <components/esm4/loadrefr.hpp>
 #include <components/misc/rng.hpp>
 #include <components/misc/strings/algorithm.hpp>
@@ -577,6 +578,36 @@ namespace MWWorld
     template <>
     class Store<ESM4::ActorCreature> : public ESM4RefsStore<ESM4::ActorCreature>
     {
+    };
+
+    // FNV ships a hand-authored navmesh per cell, so the navigator asks for a
+    // cell's records rather than for one record by id.
+    template <>
+    class Store<ESM4::NavMesh> : public TypedDynamicStore<ESM4::NavMesh, ESM::FormId>
+    {
+    public:
+        /// Called explicitly from ESMStore::setUp, like the reference stores:
+        /// a store keyed by FormId is not a DynamicStore, so it never reaches
+        /// the setUp() sweep.
+        void preprocessNavMeshes()
+        {
+            mPerCellNavMeshes.clear();
+            for (auto& [_, navMesh] : mStatic)
+                mPerCellNavMeshes[navMesh.mParent].push_back(&navMesh);
+        }
+
+        /// Empty when the cell ships no NAVM, which is the signal to fall back
+        /// to generating a navmesh from collision.
+        std::span<const ESM4::NavMesh* const> getByCell(ESM::RefId cellId) const
+        {
+            auto it = mPerCellNavMeshes.find(cellId);
+            if (it == mPerCellNavMeshes.end())
+                return {};
+            return it->second;
+        }
+
+    private:
+        std::unordered_map<ESM::RefId, std::vector<ESM4::NavMesh*>> mPerCellNavMeshes;
     };
 
 } // end namespace

@@ -11,6 +11,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <osg/BlendFunc>
+#include <osg/PolygonOffset>
 #include <osgDB/Registry>
 
 #include <array>
@@ -290,4 +292,119 @@ osg::Group {
 
     INSTANTIATE_TEST_SUITE_P(
         Params, NifOsgLoaderBSLightingShaderPrefixTest, ValuesIn(NifOsgLoaderBSLightingShaderPrefixTest::sParams));
+
+    // FO3/FNV shader properties can request blending and decal rendering through their own flags, without
+    // an NiAlphaProperty on the shape (e.g. the baked blob shadow plane in clutter/hospital/gurney01.nif).
+    struct NifOsgLoaderFO3ShaderFlagsTest : Test, BaseNifOsgLoaderTest
+    {
+        Nif::NiTriShape mShape;
+        Nif::NiTriShapeData mData;
+        Nif::NiAlphaProperty mAlphaProperty;
+
+        NifOsgLoaderFO3ShaderFlagsTest()
+        {
+            init(mShape);
+            mData.mVertices = { osg::Vec3f(0, 0, 0), osg::Vec3f(1, 0, 0), osg::Vec3f(0, 1, 0) };
+            mData.mNumVertices = 3;
+            mData.mColors = { osg::Vec4f(0, 0, 0, 0.6f), osg::Vec4f(0, 0, 0, 0.6f), osg::Vec4f(0, 0, 0, 0) };
+            mData.mTriangles = { 0, 1, 2 };
+            mShape.mData = Nif::NiGeometryDataPtr(&mData);
+            mShape.mShaderProperty = nullptr;
+            mShape.mAlphaProperty = nullptr;
+
+            init(static_cast<Nif::NiObjectNET&>(mAlphaProperty));
+            mAlphaProperty.mRecordType = Nif::RC_NiAlphaProperty;
+            mAlphaProperty.mFlags = 0; // blending off
+            mAlphaProperty.mThreshold = 0;
+        }
+
+        template <class Property>
+        void initShaderProperty(Property& property, Nif::RecordType type, unsigned int flags1)
+        {
+            init(static_cast<Nif::NiObjectNET&>(property));
+            property.mRecordType = type;
+            property.mType = static_cast<unsigned int>(Nif::BSShaderType::ShaderType_NoLighting);
+            property.mShaderFlags1 = flags1;
+            mShape.mProperties.push_back(Nif::RecordPtrT<Nif::NiProperty>(&property));
+        }
+
+        osg::ref_ptr<osg::Node> load()
+        {
+            Nif::NIFFile file(testNif);
+            file.mVersion = Nif::NIFFile::VER_BGS;
+            file.mBethVersion = Nif::NIFFile::BethVersion::BETHVER_FO3;
+            file.mRoots.push_back(&mShape);
+            return Loader::load(file, &mImageManager, &mMaterialManager);
+        }
+
+        // The drawable properties land on the group the loader creates for the shape's NIF node.
+        static const osg::StateSet* findStateSetWith(const osg::Node& node, osg::StateAttribute::Type type)
+        {
+            if (const osg::StateSet* stateset = node.getStateSet())
+                if (stateset->getAttribute(type) != nullptr)
+                    return stateset;
+            if (const osg::Group* group = node.asGroup())
+                for (unsigned int i = 0; i < group->getNumChildren(); ++i)
+                    if (const osg::StateSet* found = findStateSetWith(*group->getChild(i), type))
+                        return found;
+            return nullptr;
+        }
+    };
+
+    TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldBlendNoLightingShapeWithVertexAlphaFlagAndNoAlphaProperty)
+    {
+        Nif::BSShaderNoLightingProperty property;
+        initShaderProperty(property, Nif::RC_BSShaderNoLightingProperty, Nif::BSSFlag1_VertexAlpha);
+        auto result = load();
+        const osg::StateSet* stateset = findStateSetWith(*result, osg::StateAttribute::BLENDFUNC);
+        ASSERT_NE(stateset, nullptr);
+        const auto* blendFunc
+            = static_cast<const osg::BlendFunc*>(stateset->getAttribute(osg::StateAttribute::BLENDFUNC));
+        EXPECT_EQ(blendFunc->getSource(), osg::BlendFunc::SRC_ALPHA);
+        EXPECT_EQ(blendFunc->getDestination(), osg::BlendFunc::ONE_MINUS_SRC_ALPHA);
+        EXPECT_EQ(stateset->getMode(GL_BLEND) & osg::StateAttribute::ON, osg::StateAttribute::ON);
+        EXPECT_EQ(stateset->getRenderingHint(), osg::StateSet::TRANSPARENT_BIN);
+    }
+
+    TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldNotBlendNoLightingShapeWithoutVertexAlphaFlag)
+    {
+        Nif::BSShaderNoLightingProperty property;
+        initShaderProperty(property, Nif::RC_BSShaderNoLightingProperty, 0);
+        auto result = load();
+        EXPECT_EQ(findStateSetWith(*result, osg::StateAttribute::BLENDFUNC), nullptr);
+    }
+
+    TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldLetAlphaPropertyOverrideVertexAlphaFlag)
+    {
+        Nif::BSShaderNoLightingProperty property;
+        initShaderProperty(property, Nif::RC_BSShaderNoLightingProperty, Nif::BSSFlag1_VertexAlpha);
+        mShape.mProperties.push_back(Nif::RecordPtrT<Nif::NiProperty>(&mAlphaProperty));
+        auto result = load();
+        EXPECT_EQ(findStateSetWith(*result, osg::StateAttribute::BLENDFUNC), nullptr);
+    }
+
+    TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldNotBlendLitShapeWithVertexAlphaFlag)
+    {
+        Nif::BSShaderPPLightingProperty property;
+        property.mTextureSet = nullptr;
+        initShaderProperty(property, Nif::RC_BSShaderPPLightingProperty, Nif::BSSFlag1_VertexAlpha);
+        auto result = load();
+        EXPECT_EQ(findStateSetWith(*result, osg::StateAttribute::BLENDFUNC), nullptr);
+    }
+
+    TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldOffsetDecalShape)
+    {
+        Nif::BSShaderNoLightingProperty property;
+        initShaderProperty(property, Nif::RC_BSShaderNoLightingProperty, Nif::BSSFlag1_Decal);
+        auto result = load();
+        EXPECT_NE(findStateSetWith(*result, osg::StateAttribute::POLYGONOFFSET), nullptr);
+    }
+
+    TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldNotOffsetShapeWithoutDecalFlag)
+    {
+        Nif::BSShaderNoLightingProperty property;
+        initShaderProperty(property, Nif::RC_BSShaderNoLightingProperty, 0);
+        auto result = load();
+        EXPECT_EQ(findStateSetWith(*result, osg::StateAttribute::POLYGONOFFSET), nullptr);
+    }
 }

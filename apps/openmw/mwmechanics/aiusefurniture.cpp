@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <ostream>
 
 #include <components/debug/debuglog.hpp>
 #include <components/detournavigator/navigatorutils.hpp>
@@ -13,6 +14,9 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/world.hpp"
+
+#include "../mwphysics/collisiontype.hpp"
+#include "../mwphysics/raycasting.hpp"
 
 #include "../mwworld/class.hpp"
 
@@ -47,14 +51,46 @@ namespace MWMechanics
         // navmesh corridor ends short of it. Gives up on the timeout and lets
         // the stage machine carry on rather than stalling the actor at a chair.
         constexpr float sWalkTolerance = 24.f;
-        // Walking into furniture makes the physics actor step up onto it. Stop
-        // the leg as soon as that happens: better to stand at the bed's edge
-        // and let the sit-down cover the rest than to climb up and be dropped
-        // back down through the chair.
+        // The same stretch continued with collision off, where nothing can
+        // stop the actor short: walked to within a frame's travel of the
+        // spot, and the corrective step closes exactly that.
+        constexpr float sWalkThroughTolerance = 6.f;
+        constexpr float sWalkThroughTimeout = 3.f;
+        // A walked leg turns on the spot until it faces this close to where
+        // it is going, then sets off.
+        const float sWalkTurnFirst = osg::DegreesToRadians(40.f);
+        // Walking into furniture makes the physics actor step up onto it, in
+        // a single physics step: by the time the actor is measurably higher
+        // it is already standing on the chair. So the walked leg stops
+        // before contact instead: each frame a sphere of the actor's radius
+        // is swept a stride ahead along the walk, its underside just clear of
+        // the floor, and the leg ends on the first hit. The height check
+        // below stays as the backstop for a step the sweep did not see.
+        constexpr float sProbeLookAhead = 24.f;
+        constexpr float sProbeClearance = 4.f;
         constexpr float sClimbTolerance = 16.f;
         constexpr float sWalkInTimeout = 3.f;
+        // Longest corrective step the package will glide: the approach
+        // tolerance, the marker-to-ground distance the wander AI accepts
+        // when it picks a seat, and a stride of slack.
+        constexpr float sMaxStepLength = 192.f;
+        // A seated actor further than this from its seat spot was moved
+        // there by something else; the seat is abandoned rather than
+        // returned to.
+        constexpr float sMaxDisplacedWhileSeated = 96.f;
         // How long an actor may fail to gain ground before the leg is over.
         constexpr float sWalkStallTime = 0.4f;
+
+        struct Pos
+        {
+            const osg::Vec3f& mValue;
+        };
+
+        std::ostream& operator<<(std::ostream& stream, const Pos& position)
+        {
+            return stream << '(' << position.mValue.x() << ", " << position.mValue.y() << ", " << position.mValue.z()
+                          << ')';
+        }
 
         // smoothstep, so the correcting step eases in and out instead of
         // starting and stopping dead
@@ -65,8 +101,9 @@ namespace MWMechanics
         }
     }
 
-    AiUseFurniture::AiUseFurniture(const SeatTarget& seat)
+    AiUseFurniture::AiUseFurniture(const SeatTarget& seat, bool startSeated)
         : mSeat(seat)
+        , mStartSeated(startSeated)
     {
         auto& prng = MWBase::Environment::get().getWorld()->getPrng();
         mRemainingSitTime = 20.f + 70.f * Misc::Rng::rollProbability(prng);
@@ -84,6 +121,28 @@ namespace MWMechanics
 
         MWBase::World& world = *MWBase::Environment::get().getWorld();
         MWBase::MechanicsManager& mechanics = *MWBase::Environment::get().getMechanicsManager();
+
+        if (mStartSeated && mStage == Stage::Approach)
+        {
+            // Placed on the seat by the content: the editor put the actor
+            // in the chair, so the chair is where the actor starts. Walking
+            // up to a seat one is already standing in reads as the actor
+            // being lifted onto the chair by collision and climbing back
+            // down to sit in it.
+            mEntrySpot = mSeat.mEntryPosition;
+            mSeatSpot = mSeat.mSeatPosition;
+            disableCollision(actor);
+            world.moveObject(actor, mSeatSpot, true);
+            faceSeatedHeading(actor);
+            if (!mechanics.playAnimationGroup(actor, loopGroup(), 0, std::numeric_limits<uint32_t>::max()))
+                Log(Debug::Warning) << "AiUseFurniture: missing animation " << loopGroup();
+            Log(Debug::Info) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " starts seated at slot "
+                             << mSeat.mSlot << " of " << mSeat.mFurniture.getCellRef().getRefId() << ", seat "
+                             << Pos{ mSeatSpot } << " for " << mRemainingSitTime << "s";
+            FurnitureSeats::instance().noteSatDown(actor);
+            mStage = Stage::Seated;
+            return false;
+        }
 
         switch (mStage)
         {
@@ -130,12 +189,11 @@ namespace MWMechanics
                         characterController.getSupportedMovementDirections(), sEntryTolerance,
                         /*endTolerance*/ sEntryTolerance))
                 {
-                    // Where the path ran out: on the navmesh by construction,
-                    // and reached on foot, so it is the one spot the actor is
-                    // known to be able to stand and walk away from. The exit
-                    // animation puts it back down here when the marker itself
-                    // is not such a spot.
-                    mPathEnd = actor.getRefData().getPosition().asVec3();
+                    const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
+                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " path ended at "
+                                        << Pos{ pos } << ", approach " << Pos{ mSeat.mApproachPosition } << ", entry "
+                                        << Pos{ mSeat.mEntryPosition } << ", seat " << Pos{ mSeat.mSeatPosition }
+                                        << "; walking the last " << (mSeat.mEntryPosition - pos).length() << " units";
                     beginWalk();
                     mStage = Stage::WalkToEntry;
                 }
@@ -143,18 +201,63 @@ namespace MWMechanics
             }
             case Stage::WalkToEntry:
             {
-                // The navmesh corridor to a chair regularly ends on top of the
-                // furniture beside it -- Doc's bed abuts his chair, and its top
-                // is walkable while the strip of floor holding the marker is
-                // eroded away -- so "arrived" can mean standing 30 units up and
-                // a stride short. Cover that last stretch on foot with
-                // collision still on: the actor steps down off the furniture
-                // under gravity instead of the sit-down gliding it down
-                // through the chair.
+                // The navmesh corridor ends on walkable floor beside the seat,
+                // a stride or two short of the marker: the strip of floor the
+                // marker stands on is eroded out of the navmesh by the
+                // furniture around it. Cover what can be covered on foot with
+                // collision on, and stop short of touching anything; the
+                // corrective step below closes the rest.
                 mWalkDuration += duration;
-                if (walkTowards(actor, mSeat.mEntryPosition, duration) && mWalkDuration < sWalkInTimeout)
+                if (walkTowards(actor, mSeat.mEntryPosition, duration, /*solid*/ true, sWalkTolerance)
+                    && mWalkDuration < sWalkInTimeout)
+                    return false;
+                {
+                    const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
+                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " walked leg over ("
+                                        << mWalkEndReason << ") after " << mWalkDuration << "s at " << Pos{ pos }
+                                        << ", " << (mSeat.mEntryPosition - pos).length() << " units from entry, "
+                                        << (pos.z() - mSeat.mEntryPosition.z()) << " above it";
+                }
+                // Further than the approach tolerance plus the walked stretch
+                // could leave it: the actor was moved while it was walking
+                // up. Walking it across the room with collision off would be
+                // worse than giving the seat up.
+                if ((mSeat.mEntryPosition - actor.getRefData().getPosition().asVec3()).length() > sMaxStepLength)
+                {
+                    actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
+                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " is "
+                                        << (mSeat.mEntryPosition - actor.getRefData().getPosition().asVec3()).length()
+                                        << " units from the entry marker after the walk-up, giving the seat up";
+                    cleanUp(actor);
+                    return true;
+                }
+                // From here the marker is reached with collision off: the
+                // strip of floor it stands on is by definition one the
+                // physics actor cannot walk into (that is why the navmesh
+                // and the solid leg both stop short of it). Walking it rather
+                // than gliding it keeps the legs moving under the body; the
+                // price is a few frames of the body clipping whatever edge
+                // is in the way, and that edge is what the solid leg just
+                // stopped in front of.
+                disableCollision(actor);
+                beginWalk();
+                mStage = Stage::WalkThrough;
+                return false;
+            }
+            case Stage::WalkThrough:
+            {
+                mWalkDuration += duration;
+                if (walkTowards(actor, mSeat.mEntryPosition, duration, /*solid*/ false, sWalkThroughTolerance)
+                    && mWalkDuration < sWalkThroughTimeout)
                     return false;
                 actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
+                {
+                    const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
+                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " walked through ("
+                                        << mWalkEndReason << ") after " << mWalkDuration << "s at " << Pos{ pos }
+                                        << ", " << (mSeat.mEntryPosition - pos).length() << " units from entry, pitch "
+                                        << osg::RadiansToDegrees(actor.getRefData().getPosition().rot[0]) << " deg";
+                }
                 mSettleTime = 0.f;
                 mStage = Stage::Turn;
                 return false;
@@ -181,19 +284,19 @@ namespace MWMechanics
                 mSettleTime += duration;
                 if (mSettleTime < 0.6f)
                     return false;
-                // Whatever the walked leg could not cover -- a chair standing
-                // between the actor and its own marker, a marker overlapping
-                // the bed beside it -- is closed here, with a short step onto
-                // the marker itself. The enter animation is authored to start
-                // exactly there; correcting from inside the sit instead drags
-                // the actor down through the chair.
+                // Whatever the walked legs left -- a frame's travel, or more
+                // when they timed out -- is closed here with a short step
+                // onto the marker itself. The enter animation is authored to
+                // start exactly there; correcting from inside the sit instead
+                // drags the actor down through the chair.
                 mSlideStart = actor.getRefData().getPosition().asVec3();
                 mEntrySpot = mSeat.mEntryPosition;
                 mSeatSpot = mSeat.mSeatPosition;
-                world.setActorCollisionMode(actor, false, false);
-                mCollisionDisabled = true;
                 mSlideProgress = 0.f;
                 mStepDuration = std::max(sMinStepDuration, (mEntrySpot - mSlideStart).length() / sStepSpeed);
+                Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " stepping from "
+                                    << Pos{ mSlideStart } << " onto entry " << Pos{ mEntrySpot } << " over "
+                                    << mStepDuration << "s";
                 mStage = Stage::StepToEntry;
                 return false;
             }
@@ -226,12 +329,14 @@ namespace MWMechanics
                 // out from the seat), so following its clock keeps the body in
                 // step with its own feet from the first frame to the last.
                 //
-                // The travel cannot simply be left to that root motion: with
-                // collision off the physics actor still resolves against the
-                // chair and the bed it passes over and gets stood on top of
-                // them, climbing 55 units by the end and dropping back when the
-                // animation finishes. Driving the position ourselves keeps it
-                // on the marker's floor plane the whole way.
+                // The travel is driven here rather than left to the root
+                // motion so the body stays on the marker's floor plane and
+                // ends exactly on the seat spot whatever the animation's own
+                // accumulated drift. (An earlier note here blamed collision
+                // for lifting the actor onto the chair during this slide;
+                // collision was in fact never off -- Actors::update switched
+                // it back on every frame -- which CreatureStats::setNoclip
+                // now prevents.)
                 const float completion = mechanics.getAnimationCompletion(actor, enterGroup());
                 if (completion >= 0.f)
                 {
@@ -252,6 +357,19 @@ namespace MWMechanics
             case Stage::Seated:
             {
                 mRemainingSitTime -= duration;
+                // Moved off the seat from outside -- a script or a test rig
+                // teleporting the actor mid-sit. The exit animation would
+                // drag it back across the room to stand up; give the seat up
+                // where it is instead.
+                if ((actor.getRefData().getPosition().asVec3() - mSeatSpot).length() > sMaxDisplacedWhileSeated)
+                {
+                    const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
+                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " was moved "
+                                        << (pos - mSeatSpot).length() << " units off its seat to " << Pos{ pos }
+                                        << ", giving it up";
+                    cleanUp(actor);
+                    return true;
+                }
                 // The character controller drops an animation from its queue as
                 // soon as it stops playing, and the seated loops do not always
                 // re-arm themselves, which would leave the actor standing in
@@ -270,15 +388,30 @@ namespace MWMechanics
                 if (mRemainingSitTime > 0.f)
                     return false;
                 mechanics.clearAnimationQueue(actor, false);
-                // Where the exit animation puts the actor down. Normally the
-                // marker it entered from, but that marker is sometimes inside
-                // the collision of the furniture beside it (Doc's chair stands
-                // in the corner of his bed): restoring collision there pops the
-                // actor up onto the bed, off the navmesh, unable to path
-                // anywhere for the rest of the session. Stand up where the
-                // approach path ended instead -- known-walkable, reached on
-                // foot -- and let the exit animation carry the extra distance.
-                mExitSpot = isOnNavMesh(actor, mEntrySpot) ? mEntrySpot : mPathEnd;
+                // The exit animation is authored to put the actor down on the
+                // entry marker, and its own root motion is what the eye
+                // follows, so that is where the body goes. The marker is not
+                // always somewhere the actor can stand with collision back on
+                // (Doc's chair stands in the corner of his bed, and the marker
+                // is inside the bed's edge): then the stand-up is followed by
+                // a short step to the walkable ground the approach came in
+                // over, rather than the whole stand-up being dragged sideways
+                // to it while the animation steps forward.
+                mExitWalkable = isOnNavMesh(actor, mEntrySpot);
+                if (mExitWalkable)
+                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId()
+                                        << " standing up to the entry marker " << Pos{ mEntrySpot };
+                else
+                {
+                    // The ground the approach came in over, when there was
+                    // an approach; an actor that started seated looks the
+                    // nearest walkable ground up now instead.
+                    mStepTarget = mStartSeated ? groundSpot(actor, mEntrySpot) : mSeat.mApproachPosition;
+                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId()
+                                        << " standing up to the entry marker " << Pos{ mEntrySpot }
+                                        << ", which is off the navmesh, then stepping "
+                                        << (mStepTarget - mEntrySpot).length() << " units to " << Pos{ mStepTarget };
+                }
                 // The exit animation resumes exactly where the enter animation
                 // finished, which is the seated pose turned back by the entry's
                 // turn. Step the actor's heading the other way first so the two
@@ -299,49 +432,103 @@ namespace MWMechanics
                 if (completion >= 0.f)
                 {
                     mSlideProgress = std::max(mSlideProgress, completion);
-                    world.moveObject(actor, lerpEased(mSeatSpot, mExitSpot, mSlideProgress), true);
+                    world.moveObject(actor, lerpEased(mSeatSpot, mEntrySpot, mSlideProgress), true);
                     return false;
                 }
-                world.moveObject(actor, mExitSpot, true);
+                world.moveObject(actor, mEntrySpot, true);
                 // Every chair and stool exit ends on the same pose, a half
                 // turn from the standing one, so the actor steps 180 degrees
                 // whichever way it entered -- it stands up facing away from the
                 // seat, ready to walk off. Adopt that before the wander AI
                 // takes over, or its first idle frame snaps the body round.
                 setActorHeading(actor, Misc::normalizeAngle(mSeat.mApproachHeading + osg::PIf));
-                // Releases the seat and puts collision back.
-                cleanUp(actor);
-                Log(Debug::Info) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " stood up from "
-                                 << mSeat.mFurniture.getCellRef().getRefId();
-                // Safety net: the pocket a chair stands in can be ringed by
-                // furniture, and an actor left off the navmesh is done for --
-                // no wander legs, no further seats, for the rest of the
-                // session. A visible step onto walkable ground beats that.
-                const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
-                if (!isOnNavMesh(actor, position))
+                if (mExitWalkable)
+                    return finish(actor);
+                // Mirror of the walk-through: collision is still off, so the
+                // actor walks off over whatever made the marker unstandable,
+                // and is handed back on ground it can path from.
+                beginWalk();
+                mStage = Stage::WalkOff;
+                return false;
+            }
+            case Stage::WalkOff:
+            {
+                mWalkDuration += duration;
+                if (walkTowards(actor, mStepTarget, duration, /*solid*/ false, sWalkThroughTolerance)
+                    && mWalkDuration < sWalkThroughTimeout)
+                    return false;
+                actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
                 {
-                    const osg::Vec3f ground = groundSpot(actor, position);
-                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId()
-                                        << " stood up off the navmesh, moved " << (ground - position).length()
-                                        << " units onto it";
-                    world.moveObject(actor, ground, true);
+                    const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
+                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " walked off ("
+                                        << mWalkEndReason << ") after " << mWalkDuration << "s at " << Pos{ pos }
+                                        << ", " << (mStepTarget - pos).length() << " units from the ground spot";
                 }
-                return true;
+                // The remaining frame's travel, so collision comes back on
+                // exactly the spot the navmesh vouched for.
+                world.moveObject(actor, mStepTarget, true);
+                return finish(actor);
             }
         }
         return true;
     }
 
-    bool AiUseFurniture::walkTowards(const MWWorld::Ptr& actor, const osg::Vec3f& destination, float duration)
+    bool AiUseFurniture::finish(const MWWorld::Ptr& actor)
+    {
+        MWBase::World& world = *MWBase::Environment::get().getWorld();
+        // Releases the seat and puts collision back.
+        cleanUp(actor);
+        const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
+        Log(Debug::Info) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " stood up from "
+                         << mSeat.mFurniture.getCellRef().getRefId() << " at " << Pos{ position };
+        // Safety net: the pocket a chair stands in can be ringed by
+        // furniture, and an actor left off the navmesh is done for -- no
+        // wander legs, no further seats, for the rest of the session. A
+        // visible step onto walkable ground beats that.
+        if (!isOnNavMesh(actor, position))
+        {
+            const osg::Vec3f ground = groundSpot(actor, position);
+            Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId()
+                                << " stood up off the navmesh, moved " << (ground - position).length()
+                                << " units onto it";
+            world.moveObject(actor, ground, true);
+        }
+        return true;
+    }
+
+    bool AiUseFurniture::walkTowards(
+        const MWWorld::Ptr& actor, const osg::Vec3f& destination, float duration, bool solid, float tolerance)
     {
         const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
         // Horizontal only: the destination and the actor are routinely a
         // furniture height apart, and that gap is for gravity to close.
         const float distance = osg::Vec2f(destination.x() - position.x(), destination.y() - position.y()).length();
-        if (distance <= sWalkTolerance)
+        if (distance <= tolerance)
+        {
+            mWalkEndReason = "arrived";
             return false;
-        if (position.z() > destination.z() + sClimbTolerance)
+        }
+        if (solid && position.z() > destination.z() + sClimbTolerance)
+        {
+            mWalkEndReason = "climbed";
             return false;
+        }
+        if (solid && isBlockedAhead(actor, destination))
+        {
+            mWalkEndReason = "blocked";
+            return false;
+        }
+
+        // Facing well away from the destination -- a stand-up leaves the
+        // actor facing away from the seat, and the ground to walk off to is
+        // usually behind it -- turn on the spot first. Walking while turning
+        // would carry the actor the wrong way and read as a stall below.
+        if (!facesTowards(actor, destination))
+        {
+            zTurn(actor, getZAngleToPoint(position, destination));
+            actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
+            return true;
+        }
         // Walked legs have no navmesh to steer by, so they can run into the
         // very furniture they are heading for (a chair standing between the
         // actor and its own entry marker). Stop as soon as the actor stops
@@ -355,15 +542,54 @@ namespace MWMechanics
         {
             mWalkStall += duration;
             if (mWalkStall > sWalkStallTime)
+            {
+                mWalkEndReason = "stalled";
                 return false;
+            }
         }
         zTurn(actor, getZAngleToPoint(position, destination));
         actor.getClass().getMovementSettings(actor).mPosition[1] = 1.f;
         return true;
     }
 
+    bool AiUseFurniture::facesTowards(const MWWorld::Ptr& actor, const osg::Vec3f& destination) const
+    {
+        const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
+        const float error
+            = Misc::normalizeAngle(getZAngleToPoint(position, destination) - actor.getRefData().getPosition().rot[2]);
+        return std::abs(error) <= sWalkTurnFirst;
+    }
+
+    bool AiUseFurniture::isBlockedAhead(const MWWorld::Ptr& actor, const osg::Vec3f& destination) const
+    {
+        MWBase::World& world = *MWBase::Environment::get().getWorld();
+        const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
+        const osg::Vec3f halfExtents = world.getHalfExtents(actor);
+        const float radius = std::max(halfExtents.x(), halfExtents.y());
+        osg::Vec3f direction(destination.x() - position.x(), destination.y() - position.y(), 0.f);
+        if (direction.normalize() == 0.f)
+            return false;
+        // The reference position is the actor's feet. Start the sphere with
+        // its underside just above them and sweep it a stride ahead, so the
+        // floor itself is never a hit but anything the actor could step onto
+        // is. Only the world and doors: the sweep starts inside the actor's
+        // own capsule, and other actors are handled by the walk itself.
+        const osg::Vec3f from = position + osg::Vec3f(0.f, 0.f, sProbeClearance + radius);
+        const osg::Vec3f to = from + direction * (sProbeLookAhead + radius);
+        const MWPhysics::RayCastingResult hit = world.getRayCasting()->castSphere(
+            from, to, radius, MWPhysics::CollisionType_World | MWPhysics::CollisionType_Door);
+        if (hit.mHit)
+            Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " walk-up blocked by "
+                                << (hit.mHitObject.isEmpty() ? std::string("<no object>")
+                                                             : hit.mHitObject.getCellRef().getRefId().toDebugString())
+                                << " at " << Pos{ hit.mHitPos } << ", sweep from " << Pos{ from } << " to "
+                                << Pos{ to };
+        return hit.mHit;
+    }
+
     void AiUseFurniture::beginWalk()
     {
+        mWalkEndReason = "timed out";
         mWalkDuration = 0.f;
         mWalkStall = 0.f;
         mWalkClosest = std::numeric_limits<float>::max();
@@ -396,6 +622,25 @@ namespace MWMechanics
         return *ground;
     }
 
+    void AiUseFurniture::disableCollision(const MWWorld::Ptr& actor)
+    {
+        // Both halves are needed: the world call takes effect this frame,
+        // and the flag stops Actors::update from switching collision back on
+        // for every living actor next frame, which it does unconditionally.
+        // Internal only: the actor stops colliding with the world, but keeps
+        // its body, so the player still cannot walk through someone sitting.
+        actor.getClass().getCreatureStats(actor).setNoclip(true);
+        MWBase::Environment::get().getWorld()->setActorCollisionMode(actor, false, true);
+        mCollisionDisabled = true;
+        // With collision off the movement solver steers by pitch as well as
+        // heading (that is how noclip follows the player's camera), and some
+        // references are placed with a pitch (Doc Mitchell's is -4 degrees).
+        // Actors stand upright: drop it.
+        const ESM::Position& position = actor.getRefData().getPosition();
+        if (position.rot[0] != 0.f || position.rot[1] != 0.f)
+            MWBase::Environment::get().getWorld()->rotateObject(actor, osg::Vec3f(0.f, 0.f, position.rot[2]));
+    }
+
     void AiUseFurniture::faceApproachHeading(const MWWorld::Ptr& actor) const
     {
         setActorHeading(actor, mSeat.mApproachHeading);
@@ -425,6 +670,7 @@ namespace MWMechanics
         if (mCollisionDisabled)
         {
             MWBase::Environment::get().getMechanicsManager()->clearAnimationQueue(actor, false);
+            actor.getClass().getCreatureStats(actor).setNoclip(false);
             MWBase::Environment::get().getWorld()->setActorCollisionMode(actor, true, true);
             mCollisionDisabled = false;
         }
