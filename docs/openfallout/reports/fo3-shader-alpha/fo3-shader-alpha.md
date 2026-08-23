@@ -138,3 +138,47 @@ Crops of the same region:
    inspected) all show hair from the first frame through the seated loop
    and the stand-up. Hair uses the lit shader, which this change does not
    touch. Unexplained, not reproduced; recorded rather than dismissed.
+
+## Review
+
+Pre-merge pass over the whole change (`components/nif/property.hpp`,
+`components/nifosg/nifloader.cpp`, `apps/components_tests/nifosg/testnifloader.cpp`),
+re-read after the branch was rebuilt.
+
+- **Correctness.** `BSSFlag1_VertexAlpha` is bit 3 of `mShaderFlags1`,
+  read through the shared `BSShaderProperty` accessor next to `specular()`,
+  `hair()` and `decal()`, which are the same bit layout. The blend constants
+  passed to `handleAlphaBlending` are NIF blend-mode indices, not GL enums:
+  6 → `SRC_ALPHA` and 7 → `ONE_MINUS_SRC_ALPHA` in the loader's own
+  `getBlendMode`, so the call means what the comment says. The
+  `!hasAlphaProperty` guard is set inside the same property loop and read
+  after it, so an `NiAlphaProperty` anywhere in the collected chain still
+  decides blending on its own — including the case where it disables it.
+- **No double handling.** `BSShaderNoLightingProperty` was already handled
+  for its texture set in `handleProperty`; the new case is in
+  `applyDrawableProperties`, which walks the separately collected drawable
+  property list. The two do not overlap, and the record is now collected
+  only for this type — the lit property is deliberately left out to avoid
+  turning on specular gating for 8,856 shapes as a side effect.
+- **Morrowind and Skyrim regression.** `RC_BSShaderNoLightingProperty` is an
+  FO3/FNV-era record: Morrowind files cannot contain it, and Skyrim-era
+  files carry their shader property on the geometry rather than in the node
+  property list, so neither reaches the new branch. Nothing else in the
+  property loop changed.
+- **Template/instance safety.** The `BlendFunc` and `PolygonOffset` go
+  through `shareAttribute`, matching how every other blended shape in the
+  loader gets them; no cached stateset or drawable is mutated in place.
+- **Performance.** Load-time only, as measured above: one flag test per FO3
+  no-lighting shape and one shared state attribute. The 197 affected shapes
+  move into the transparent bin, which is the cost the game pays for them
+  too.
+- **Test coverage.** Six loader cases cover both directions of both flags
+  plus the `NiAlphaProperty` override and the lit-shader exclusion. What
+  they cannot cover is the on-screen result, which is why the rug brightness
+  was measured from the frames instead.
+- **Code quality.** `clang-format` clean; the comment states the game-side
+  reason and names the mesh the numbers came from.
+
+**Verdict: ready to merge**, with the report's known deltas unchanged —
+one of the 197 shapes was looked at on screen, and the unexplained
+single-frame hair observation stays recorded rather than dismissed.

@@ -605,3 +605,14 @@ claims above, with the user's approval of the measured work as given.
 **Verdict: ready to commit.** Suggested as two commits: the actor-side
 work with this report and the roadmap entry, and the shader-alpha fix with
 its own report.
+
+### Pre-merge check (2026-08-23)
+
+The branch was rebuilt from its committed state and both suites re-run
+before the merge to `master`: `components-tests` 1,548 pass (the same 7
+`MiscToEulerAnglesZYXQuatTest` failures this machine has on a clean tree),
+`openmw-tests` 495 pass, `openmw` links. The eleven commits carry the code,
+the two reports, the `ROADMAP.md` entry and the `CHANGELOG.md` lines
+together, which is what the merge rule asks for.
+
+**Verdict: merged.**
