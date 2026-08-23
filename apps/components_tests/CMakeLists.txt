@@ -73,6 +73,7 @@ file(GLOB UNITTEST_SRC_FILES
     toutf8/toutf8.cpp
 
     esm4/includes.cpp
+    esm4/testloadnavm.cpp
     esm4/testloadpack.cpp
     esm4/testwanderpackage.cpp
 
