@@ -93,7 +93,21 @@ nothing was wrong. Every one of those was avoidable.
 2. **Sample faster than the event.** Anything that moves gets
    `tools/filmstrip.sh <name> <seconds> [interval-ms]` at 500 ms or better, and
    `tools/contactsheet.py` tiles the frames so the whole run gets looked at in
-   a few images. A 5-second sample cannot see a 2-second bug.
+   a few images. A 5-second sample cannot see a 2-second bug. The filmstrip
+   records the window as video (`screencapture -v`, ~56 fps) and cuts frames
+   out of it with the venv's ffmpeg, so 250 ms is real; stills could not do
+   better than one every ~0.65 s while the game rendered. The recording is
+   kept as `capture.mp4` beside the frames.
+2a. **Measure the path; do not infer it.** The `navlab` rig attaches a
+   per-frame tracer to the actor under test (position, heading, on-ground,
+   AI package, animation group) and dumps every object footprint in the room
+   once. `tools/navtrace.py <log> --frames <filmstrip> --out <dir>` turns
+   that into a path map over the real furniture, a timeline, and a list of
+   off-floor episodes and speed bursts each matched to the nearest frame.
+   A claim about where an actor went is made from that, not from a
+   screenshot that happened to catch him somewhere. The engine's own
+   `AiUseFurniture` stage lines (Verbose) say which spot each stage chose
+   and why a walked leg ended; read them against the trace.
 3. **Cover the transitions, not the steady state.** The failures live in
    approach, enter, exit and spawn — not in the middle of a stable loop. Time
    the capture around those, and confirm from the log that the capture window
@@ -109,6 +123,17 @@ nothing was wrong. Every one of those was avoidable.
    the console draws the mesh (the setting alone does not build the geometry).
    A carved-out navmesh proves the mesh; it says nothing about where physics
    and the AI actually put the body.
+7. **Check that a switch is actually in effect before reasoning from it.**
+   The furniture package ran for a whole milestone "with collision off"
+   while `Actors::update` switched collision back on every frame; a comment
+   blamed collision for behaviour that was simply collision being on. The
+   tracer's on-ground flag (which the engine only reports with collision
+   enabled) would have said so in one line. When behaviour contradicts a
+   flag, trace the flag, not the behaviour.
+8. **Repeat the transition.** One approach or one stand-up is an anecdote.
+   `./play.sh --mitchell-rechair` puts the actor back on the floor near the
+   chair whenever he wanders off, so a five-minute run holds four or five
+   of each; a fix is argued from all of them.
 
 ## Code conventions
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include <components/debug/debuglog.hpp>
 #include <components/esm4/loadfurn.hpp>
@@ -18,6 +19,8 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/livecellref.hpp"
 
+#include "pathfinding.hpp"
+
 namespace MWMechanics
 {
     namespace
@@ -26,6 +29,11 @@ namespace MWMechanics
         // the same cluster (one table's chairs, one couch's cushions) and are
         // offered in random order.
         constexpr float sSeatClusterRadius = 192.f;
+        // An actor standing this close to a seat spot is standing in the
+        // chair: a chair's half-extent is about 22 units and an actor's
+        // radius 16, so one standing beside a chair is at least 38 out.
+        constexpr float sOnSeatRadius = 36.f;
+        constexpr float sOnSeatHeight = 64.f;
     }
 
     FurnitureSeats& FurnitureSeats::instance()
@@ -58,7 +66,7 @@ namespace MWMechanics
         return it->second;
     }
 
-    std::vector<SeatTarget> FurnitureSeats::findFreeSeats(const MWWorld::Ptr& actor, float radius, std::size_t limit)
+    std::vector<SeatTarget> FurnitureSeats::collectFreeSeats(const MWWorld::Ptr& actor, float radius)
     {
         MWWorld::CellStore* cell = actor.getCell();
         if (cell == nullptr)
@@ -102,6 +110,30 @@ namespace MWMechanics
             }
             return true;
         });
+        return candidates;
+    }
+
+    std::optional<SeatTarget> FurnitureSeats::findSeatUnderActor(const MWWorld::Ptr& actor)
+    {
+        const osg::Vec3f actorPos = actor.getRefData().getPosition().asVec3();
+        std::optional<SeatTarget> best;
+        float bestDistance = sOnSeatRadius;
+        for (const SeatTarget& seat : collectFreeSeats(actor, sOnSeatRadius + 128.f))
+        {
+            const float distance = distanceIgnoreZ(seat.mSeatPosition, actorPos);
+            if (distance < bestDistance && std::abs(seat.mSeatPosition.z() - actorPos.z()) <= sOnSeatHeight)
+            {
+                bestDistance = distance;
+                best = seat;
+            }
+        }
+        return best;
+    }
+
+    std::vector<SeatTarget> FurnitureSeats::findFreeSeats(const MWWorld::Ptr& actor, float radius, std::size_t limit)
+    {
+        const osg::Vec3f actorPos = actor.getRefData().getPosition().asVec3();
+        std::vector<SeatTarget> candidates = collectFreeSeats(actor, radius);
         if (candidates.empty())
             return {};
         // Nearest first. Picking at random among the nearest few was tried

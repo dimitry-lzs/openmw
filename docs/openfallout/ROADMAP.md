@@ -34,10 +34,22 @@ simulation largely unstarted)
   their own right, rasterized under their own filter rules (no slope or
   ledge filtering — 3.04% of vanilla triangles are steeper than OpenMW's
   46° limit and are meant to be walked). In interiors, collision may then
-  only block: it can no longer invent floor, so **actors no longer walk on
-  beds and tables**
+  only block: it can no longer invent floor, so the navmesh no longer puts
+  polygons on beds and tables
   ([reports/fnv-navmesh](reports/fnv-navmesh/fnv-navmesh.md)). Navmesh
   build is ~20% cheaper per cell; the store costs 18 MiB.
+
+  The actor side needed fixing too, and the first version of this entry
+  claimed it was done when it was not: the furniture package's walked
+  approach still stepped onto the chair, its stand-up slid the actor 70–80
+  units sideways, and its "collision off" had never been in effect
+  (`Actors::update` re-enabled it every frame). Now measured per frame over
+  repeated approaches rather than sampled: the walked leg stops before
+  contact (a swept sphere a stride ahead), the last stretch is walked with
+  collision genuinely off (`CreatureStats::setNoclip`), the stand-up follows
+  the exit animation onto the marker and walks off to walkable ground only
+  when the marker is not standable, and an actor the content placed on a
+  seat starts seated instead of being lifted onto the chair by collision.
 
   This closed one of the three gaps the furniture milestone recorded and
   corrected the other two. The mesh being "smaller than vanilla" is mostly
@@ -92,7 +104,9 @@ simulation largely unstarted)
   sandbox NPCs now use sittable furniture: they claim a free chair or stool
   from the NIF's `BSFurnitureMarker` data, walk to it, sit, hold the seated
   loop and get back up
-  ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)).
+  ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md); the
+  approach and stand-up were reworked and measured in
+  [reports/fnv-navmesh](reports/fnv-navmesh/fnv-navmesh.md)).
   Remaining: package schedules/conditions, travel (including the
   travel-to-furniture-REFR idiom Doc's own fallback package uses), beds and
   idle markers, detection/aggro, combat AI. Blocked on scripting: the

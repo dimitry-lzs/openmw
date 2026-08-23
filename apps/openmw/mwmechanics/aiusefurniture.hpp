@@ -8,13 +8,16 @@
 
 namespace MWMechanics
 {
-    /// \brief Engine-internal package driving FNV furniture use: walk to a
-    /// claimed seat's entry marker, turn to the seated heading, then play
-    /// the in-place enter animation with collision disabled while sliding
-    /// the actor onto the seat, hold the seated loop for a while, then exit,
-    /// slide back to the entry spot and hand control back to the package
-    /// below (normally the sandbox AiWander that stacked it). Not persisted:
-    /// on reload the actor simply resumes wandering.
+    /// \brief Engine-internal package driving FNV furniture use: path to
+    /// walkable ground beside a claimed seat, walk up to its entry marker
+    /// (solid until the next stride would touch something, then with
+    /// collision off onto the marker itself), turn, play the enter animation
+    /// while sliding the actor onto the seat, hold the seated loop for a
+    /// while, then exit back onto the marker and -- if the marker is not
+    /// ground the actor can stand on -- walk off to the ground the approach
+    /// came in over, and hand control back to the package below (normally
+    /// the sandbox AiWander that stacked it). Not persisted: on reload the
+    /// actor simply resumes wandering.
     class AiUseFurniture final : public TypedAiPackage<AiUseFurniture>
     {
     public:
@@ -25,7 +28,9 @@ namespace MWMechanics
         static constexpr float sEntryTolerance = 48.f;
 
         /// The seat must already be claimed for this actor by the caller.
-        explicit AiUseFurniture(const SeatTarget& seat);
+        /// \a startSeated skips the approach: the actor is put straight
+        /// onto the seat, for one the content placed there to begin with.
+        explicit AiUseFurniture(const SeatTarget& seat, bool startSeated = false);
 
         bool execute(const MWWorld::Ptr& actor, CharacterController& characterController, AiState& state,
             float duration) override;
@@ -52,12 +57,14 @@ namespace MWMechanics
         enum class Stage
         {
             Approach,
-            WalkToEntry,
+            WalkToEntry, // on foot, collision on, stops short of touching anything
+            WalkThrough, // on foot, collision off, onto the marker itself
             Turn,
             StepToEntry,
             SitDown,
             Seated,
             StandUp,
+            WalkOff, // on foot, collision off, from an unstandable marker to walkable ground
         };
 
         SeatTarget mSeat;
@@ -72,19 +79,39 @@ namespace MWMechanics
         float mWalkDuration = 0.f; // time spent in the current walked stretch
         float mWalkStall = 0.f; // time spent in it without gaining ground
         float mWalkClosest = 0.f; // best distance to the target reached in it
-        osg::Vec3f mPathEnd; // where the approach path ran out, on the navmesh
-        osg::Vec3f mExitSpot; // where the exit animation puts the actor down
+        const char* mWalkEndReason = ""; // why the walked stretch ended, for the log
+        bool mExitWalkable = false; // whether the entry marker can be stood on once collision is back
+        osg::Vec3f mStepTarget; // walkable ground the stand-up steps onto when the marker is not
         bool mSeatedLogged = false; // one seated-state diagnostic per sit
         float mRemainingSitTime;
+        bool mStartSeated = false;
         bool mCollisionDisabled = false;
         bool mCleanedUp = false;
 
-        /// Walk one step of the way toward a spot no path could be built to,
-        /// with collision on. False once it is close enough horizontally.
-        bool walkTowards(const MWWorld::Ptr& actor, const osg::Vec3f& destination, float duration);
+        /// Walk one step of the way toward a spot no path could be built to.
+        /// False once it is within tolerance horizontally, or stops gaining
+        /// ground. With \a solid set the leg also ends before the next
+        /// stride would touch anything, or once the actor has climbed.
+        bool walkTowards(
+            const MWWorld::Ptr& actor, const osg::Vec3f& destination, float duration, bool solid, float tolerance);
+
+        /// Whether the actor's heading is close enough to the direction of
+        /// a spot to set off toward it.
+        bool facesTowards(const MWWorld::Ptr& actor, const osg::Vec3f& destination) const;
+
+        /// Whether a stride ahead along the walk would touch anything the
+        /// physics actor could step onto.
+        bool isBlockedAhead(const MWWorld::Ptr& actor, const osg::Vec3f& destination) const;
 
         /// Reset the progress trackers a walked stretch is bounded by.
         void beginWalk();
+
+        /// Take the actor out of collision until cleanUp puts it back.
+        void disableCollision(const MWWorld::Ptr& actor);
+
+        /// Release the seat, restore collision and hand the actor back on
+        /// walkable ground. Always returns true (the package is over).
+        bool finish(const MWWorld::Ptr& actor);
 
         /// Whether the actor is standing where the navigator can path from.
         bool isOnNavMesh(const MWWorld::Ptr& actor, const osg::Vec3f& position) const;

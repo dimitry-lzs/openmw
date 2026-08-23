@@ -1,6 +1,7 @@
 #include "aiwander.hpp"
 
 #include <algorithm>
+#include <optional>
 
 #include <osg/Matrixf>
 
@@ -337,6 +338,17 @@ namespace MWMechanics
         if (mFonvSandbox && FurnitureSeats::instance().consumeSatDown(actor))
             storage.mSitCooldown = sSitRestCooldown;
 
+        // Placed on a seat by the content: start there. Checked once, on the
+        // first tick, before any walk leg can carry the actor off the chair
+        // collision has lifted it onto.
+        if (mFonvSandbox && !storage.mCheckedPlacedSeat)
+        {
+            storage.mCheckedPlacedSeat = true;
+            if ((mSandboxFlags & ESM4::AIPackage::Sandbox_NoSitting) == 0
+                && actor.getCell()->getCell()->getId().is<ESM::FormId>() && usePlacedSeat(actor, storage))
+                return false;
+        }
+
         MWBase::World& world = *MWBase::Environment::get().getWorld();
 
         auto& prng = world.getPrng();
@@ -444,9 +456,9 @@ namespace MWMechanics
             {
                 Log(Debug::Verbose) << "AiWander: " << actor.getCellRef().getRefId() << " skipping seat slot "
                                     << seat.mSlot << " of " << seat.mFurniture.getCellRef().getRefId()
-                                    << ": no navmesh within " << sSeatGroundSearchExtents.x()
-                                    << " units of its entry (" << seat.mEntryPosition.x() << ", "
-                                    << seat.mEntryPosition.y() << ", " << seat.mEntryPosition.z() << ")";
+                                    << ": no navmesh within " << sSeatGroundSearchExtents.x() << " units of its entry ("
+                                    << seat.mEntryPosition.x() << ", " << seat.mEntryPosition.y() << ", "
+                                    << seat.mEntryPosition.z() << ")";
                 continue;
             }
             seat.mApproachPosition = *ground;
@@ -475,6 +487,28 @@ namespace MWMechanics
         }
         storage.mSitCooldown = sSitScanCooldown;
         return false;
+    }
+
+    bool AiWander::usePlacedSeat(const MWWorld::Ptr& actor, AiWanderStorage& storage)
+    {
+        std::optional<SeatTarget> seat = FurnitureSeats::instance().findSeatUnderActor(actor);
+        if (!seat.has_value())
+            return false;
+        // No navmesh query here: on the first tick of a cell the navmesh is
+        // still being built. The ground to stand up onto is looked up when
+        // the actor stands, by which time it exists.
+        const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
+        Log(Debug::Verbose) << "AiWander: " << actor.getCellRef().getRefId() << " is placed on seat slot "
+                            << seat->mSlot << " of " << seat->mFurniture.getCellRef().getRefId() << " ("
+                            << (seat->mSeatPosition - position).length()
+                            << " units from its seat spot), starting seated";
+        FurnitureSeats::instance().claim(*seat, actor);
+        storage.mSitCooldown = sSitRetryCooldown;
+        stopWalking(actor);
+        storage.setState(AiWanderStorage::Wander_IdleNow);
+        actor.getClass().getCreatureStats(actor).getAiSequence().stack(
+            AiUseFurniture(*seat, /*startSeated*/ true), actor, false);
+        return true;
     }
 
     bool AiWander::canReachSeat(const MWWorld::Ptr& actor, const SeatTarget& seat) const

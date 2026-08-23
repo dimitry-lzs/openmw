@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -55,6 +56,12 @@ namespace MWMechanics
         /// seat is not necessarily a reachable one.
         std::vector<SeatTarget> findFreeSeats(const MWWorld::Ptr& actor, float radius, std::size_t limit);
 
+        /// The unclaimed seat the actor is standing in, if any: the content
+        /// places some actors on their chairs (Doc Mitchell sits by the bed
+        /// for the intro), and such an actor should start seated rather
+        /// than be lifted onto the chair by collision and climb down to it.
+        std::optional<SeatTarget> findSeatUnderActor(const MWWorld::Ptr& actor);
+
         void claim(const SeatTarget& seat, const MWWorld::Ptr& occupant);
         void release(const SeatTarget& seat);
 
@@ -75,6 +82,9 @@ namespace MWMechanics
 
         const std::vector<SceneUtil::FurnitureMarker>& markersFor(const MWWorld::Ptr& furniture);
         bool isClaimed(const MWWorld::ConstPtr& furniture, int slot) const;
+        /// Every unclaimed seat whose entry spot lies within radius of the
+        /// actor, unordered.
+        std::vector<SeatTarget> collectFreeSeats(const MWWorld::Ptr& actor, float radius);
     };
 }
 

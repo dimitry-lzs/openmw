@@ -97,6 +97,11 @@ namespace MWMechanics
         signed char mDeathAnimation = -1;
 
         bool mTeleported = false;
+        // Collision switched off by the AI for a stretch it drives itself
+        // (an FNV furniture package walking an actor onto a seat marker
+        // the physics actor cannot reach). Not saved: the package that set
+        // it is not saved either, and clears it when it ends.
+        bool mNoclip = false;
 
     public:
         CreatureStats();
@@ -282,6 +287,11 @@ namespace MWMechanics
 
         bool wasTeleported() const { return mTeleported; }
         void setTeleported(bool v) { mTeleported = v; }
+
+        /// Whether the AI is currently moving this actor with collision off.
+        /// Actors::update would otherwise switch collision back on every frame.
+        bool getNoclip() const { return mNoclip; }
+        void setNoclip(bool value) { mNoclip = value; }
 
         const std::map<ESM::RefId, AttributeValue>& getAttributes() const { return mAttributes; }
 
