@@ -42,6 +42,9 @@
     Feature: Fallout: New Vegas sandbox NPCs sit on chairs and stools (BSFurnitureMarker consumption, FURN MNAM active-marker masks, PKDT sandbox behavior flags, enter/loop/exit sit animations)
     Feature: Use Fallout 3/New Vegas hand-authored NAVM navmesh records instead of generating one from collision, so furniture is no longer walkable in cells that ship one
     Feature: Fallout: New Vegas furniture use walks up to a seat without stepping onto it, stands up along the exit animation, and starts actors the content placed on a seat seated; AI packages can take an actor out of collision (CreatureStats::setNoclip) without Actors::update switching it back on
+    Feature: Compile and run Fallout 3/New Vegas scripts: SCPT/QUST/GLOB records reach the store, Obscript source compiles as a dialect of the existing compiler (99.7% of FalloutNV.esm's 2576 scripts), placed references carry their XPRM trigger volume, and GameMode/OnLoad/OnActivate/OnTriggerEnter/OnTriggerLeave blocks run against per-reference and per-quest locals
+    Bug: The ESM4 script subrecords (SCHR/SCDA/SCTX/SLSD/SCVR/SCRV/SCRO) were parsed by three divergent copies in SCPT, QUST and INFO, each misreading the SLSD type flag, dropping repeated SCRO entries and discarding the compiled data; they now share one parser
+    Bug: Compiler::Extensions asserted rather than threw when a function's opcode fell outside its segment's range, so a release build silently truncated it onto another instruction
     Bug: Fallout 3/New Vegas no-lighting shapes that rely on the vertex-alpha shader flag without an NiAlphaProperty (baked blob shadows, light beams, glows, window glass) drew opaque; they are now alpha-blended, and no-lighting decals get the decal polygon offset
     Task #9084: cell:getAll() adds cell data to the save file
     Task #9116: element.content["name"] causes an error if it doesn't exist

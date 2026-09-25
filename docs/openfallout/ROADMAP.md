@@ -6,16 +6,21 @@ checklist and percentage, and links its report under
 [`docs/openfallout/reports/`](reports/). Percentages are honest engineering
 estimates of *player-visible* completeness, not lines of code.
 
-**Overall progress: ~22%**
+**Overall progress: ~26%**
 
-`███████░░░░░░░░░░░░░░░░░░░░░░░` (foundation and rendering strong, gameplay
-simulation largely unstarted)
+`████████░░░░░░░░░░░░░░░░░░░░░░` (foundation and rendering strong; the
+simulation has its first working piece — the game's own scripts run)
 
 ## Foundation
 
-- [x] **Data formats — 90%**: ESM4 record loading, BSA v104 archives,
+- [x] **Data formats — 92%**: ESM4 record loading, BSA v104 archives,
   NIF 20.2.0.7 meshes, DDS textures (upstream OpenMW work plus fork fixes).
-  Remaining: less-common record types as gameplay systems start needing them.
+  The script subrecords (`SCHR`/`SCDA`/`SCTX`/`SLSD`/`SCVR`/`SCRV`/`SCRO`)
+  are now read by one shared parser instead of three divergent copies, and
+  `REFR` keeps its `XPRM` primitive; `SCPT`, `QUST` and `GLOB` have stores
+  ([reports/fnv-scripting](reports/fnv-scripting/fnv-scripting.md)).
+  Remaining: less-common record types as gameplay systems start needing them
+  — `FACT`, `MESG`, `NOTE`, `PERK` and `RCPE` are named by scripts today.
 - [x] **World rendering — 75%**: interior and exterior cells render with
   statics, lighting, and FO3-era BSShader materials (skin/hair shader fixes:
   see [reports/facegen](reports/facegen/facegen.md) and the NPC milestone;
@@ -109,13 +114,46 @@ simulation largely unstarted)
   [reports/fnv-navmesh](reports/fnv-navmesh/fnv-navmesh.md)).
   Remaining: package schedules/conditions, travel (including the
   travel-to-furniture-REFR idiom Doc's own fallback package uses), beds and
-  idle markers, detection/aggro, combat AI. Blocked on scripting: the
-  planned saloon patrons-on-stools scene needs the initially-disabled ACHRs
-  that vanilla enables by quest script.
+  idle markers, detection/aggro, combat AI. The saloon patrons-on-stools
+  scene is no longer blocked: the initially-disabled ACHRs it needs are now
+  enabled by the game's own trigger script
+  ([reports/fnv-scripting](reports/fnv-scripting/fnv-scripting.md)), and the
+  two that appear walk the room under their own packages.
 - [ ] **Dialogue & quests — 0%**: topic/dialogue UI, quest stages,
   objectives, reputation-gated branches.
-- [ ] **Scripting — 0%**: Obsidian's script bytecode/functions (the engine
-  behind every scripted door, trigger, and quest beat).
+- [ ] **Scripting — 35%**: FNV script source compiles and runs. **2,568 of
+  FalloutNV.esm's 2,576 scripts compile (99.7%)** and 1,116 of the add-ons'
+  1,134 (98.4%), as a dialect of OpenMW's own compiler rather than a fork of
+  it — the `scn` header, `begin ... end` blocks, `int`/`ref` declarations,
+  `&&`/`||`/`%` (which Morrowind's language does not have at all, and 39% of
+  FNV scripts use), and explicit calls on a reference or a `ref` local. Every
+  dialect behaviour is behind `Compiler::Dialect`; Morrowind's own script
+  tests are untouched.
+
+  Scripts also *run*: `SCPT`, `QUST` and `GLOB` records reach the store,
+  placed references carry their `XPRM` trigger volume, and a runtime
+  dispatches `GameMode`, `OnLoad`, `OnActivate` and
+  `OnTriggerEnter`/`OnTriggerLeave` against per-reference and per-quest
+  locals, with an 18-function set behind it. The verification is the scene
+  the AI entry below was blocked on: the player crosses the vanilla trigger
+  outside the Prospector Saloon, `GSSaloonExitTriggerScript` fires, and Trudy
+  and Joe Cobb — two of the game's 3,528 initially-disabled references — are
+  in the saloon when the player walks back in
+  ([reports/fnv-scripting](reports/fnv-scripting/fnv-scripting.md)). Dispatch
+  costs 48 µs/frame for 85 script instances, 0.23% of a frame.
+
+  A call the engine has no implementation for compiles to a logged no-op, so
+  a script runs everything it can from its first day and the engine can
+  *count* what is missing. That census is what the percentage above is drawn
+  from and what picks the next batch: 313 distinct calls, led by `evp` 1,060
+  sites, `showmessage` 797, `setobjectivedisplayed` 772, `setstage` 742.
+  Remaining, in that order: quest stages and objectives, the AI calls,
+  inventory, then the speech/UI set that needs the FNV HUD. Also outstanding:
+  `INFO` (23,247) and `PACK` (4,150) result scripts, which are statement
+  fragments in a different compilation mode; script state is not saved; and
+  only 41,980 of the game's 70,871 editor ids are indexed, because the engine
+  indexes the record types it has a store for — a name it does not know
+  becomes a no-op rather than an error.
 - [ ] **Gameplay systems — 0%**: SPECIAL, skills, perks, leveling, karma,
   factions, disposition.
 - [ ] **Combat — 0%**: weapon records to usable weapons, projectiles,
