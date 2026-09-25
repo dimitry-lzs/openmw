@@ -50,6 +50,28 @@ namespace Compiler
         return true;
     }
 
+    namespace
+    {
+        // An opcode outside its segment's range is truncated by the encoding
+        // and lands on some other instruction. This used to be an assert,
+        // which meant a release build corrupted the program instead of saying
+        // so -- and a Fallout function with an optional argument did exactly
+        // that.
+        void checkOpcodeRange(std::string_view keyword, int segment, int code, int codeExplicit)
+        {
+            const int low = segment == 3 ? 0x20000 : 0x2000000;
+            const int high = segment == 3 ? 0x2ffff : 0x3ffffff;
+            for (int value : { code, codeExplicit })
+            {
+                if (value == -1)
+                    continue;
+                if (value < low || value > high)
+                    throw std::logic_error("opcode for " + std::string(keyword) + " is outside segment "
+                        + std::to_string(segment) + "'s range");
+            }
+        }
+    }
+
     void Extensions::registerFunction(
         std::string_view keyword, ScriptReturn returnType, std::string_view argumentType, int code, int codeExplicit)
     {
@@ -58,14 +80,12 @@ namespace Compiler
         if (argumentType.find('/') == std::string_view::npos)
         {
             function.mSegment = 5;
-            assert(code >= 33554432 && code <= 67108863);
-            assert(codeExplicit == -1 || (codeExplicit >= 33554432 && codeExplicit <= 67108863));
+            checkOpcodeRange(keyword, 5, code, codeExplicit);
         }
         else
         {
             function.mSegment = 3;
-            assert(code >= 0x20000 && code <= 0x2ffff);
-            assert(codeExplicit == -1 || (codeExplicit >= 0x20000 && codeExplicit <= 0x2ffff));
+            checkOpcodeRange(keyword, 3, code, codeExplicit);
         }
 
         int keywordIndex = mNextKeywordIndex--;
@@ -88,14 +108,12 @@ namespace Compiler
         if (argumentType.find('/') == std::string_view::npos)
         {
             instruction.mSegment = 5;
-            assert(code >= 33554432 && code <= 67108863);
-            assert(codeExplicit == -1 || (codeExplicit >= 33554432 && codeExplicit <= 67108863));
+            checkOpcodeRange(keyword, 5, code, codeExplicit);
         }
         else
         {
             instruction.mSegment = 3;
-            assert(code >= 0x20000 && code <= 0x2ffff);
-            assert(codeExplicit == -1 || (codeExplicit >= 0x20000 && codeExplicit <= 0x2ffff));
+            checkOpcodeRange(keyword, 3, code, codeExplicit);
         }
 
         int keywordIndex = mNextKeywordIndex--;

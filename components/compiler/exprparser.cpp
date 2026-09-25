@@ -554,9 +554,10 @@ namespace Compiler
                         mTokenLoc = loc;
                         int optionals = parseArguments(argumentType, scanner);
 
-                        if (mExplicitIsLocal)
+                        if (getContext().getDialect() == Dialect::Fallout && !mExplicit.empty())
                         {
-                            Generator::fetchLocal(mCode, 'l', mLocals.getIndex(mExplicit));
+                            Generator::falloutExplicit(
+                                mCode, mLiterals, mExplicit, mExplicitIsLocal ? mLocals.getIndex(mExplicit) : -1);
                             extensions->generateFunctionCode(keyword, mCode, mLiterals, {}, optionals, true);
                         }
                         else

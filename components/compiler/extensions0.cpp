@@ -23,6 +23,7 @@ namespace Compiler
         if (consoleOnly)
         {
             Console::registerExtensions(extensions);
+            FalloutDebug::registerExtensions(extensions);
             User::registerExtensions(extensions);
         }
     }
@@ -536,6 +537,17 @@ namespace Compiler
             extensions.registerInstruction("resetactors", "", opcodeResetActors);
             extensions.registerInstruction("fixme", "", opcodeFixme);
             extensions.registerInstruction("ra", "", opcodeResetActors);
+        }
+    }
+
+    namespace FalloutDebug
+    {
+        void registerExtensions(Extensions& extensions)
+        {
+            extensions.registerInstruction("fnvsetvar", "ccf", FalloutDebug::opcodeSetVar);
+            extensions.registerFunction("fnvgetvar", 'f', "cc", FalloutDebug::opcodeGetVar);
+            extensions.registerInstruction("fnvscriptstats", "", FalloutDebug::opcodeScriptStats);
+            extensions.registerInstruction("fnvactivate", "c", FalloutDebug::opcodeActivate);
         }
     }
 

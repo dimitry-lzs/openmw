@@ -571,17 +571,36 @@ namespace Compiler
         const int opcodeGetDistance = 0x300001d;
         const int opcodeGetDistanceExplicit = 0x300001e;
         const int opcodeGetSecondsPassed = 0x300001f;
-        const int opcodeMoveTo = 0x3000020;
-        const int opcodeMoveToExplicit = 0x3000021;
+
         const int opcodeGetLinkedRef = 0x3000022;
         const int opcodeGetLinkedRefExplicit = 0x3000023;
         const int opcodeGetInCell = 0x3000024;
         const int opcodeGetInCellExplicit = 0x3000025;
         const int opcodeMarkForDelete = 0x3000026;
         const int opcodeMarkForDeleteExplicit = 0x3000027;
-        const int opcodeActivate = 0x3000028;
-        const int opcodeActivateExplicit = 0x3000029;
         const int opcodeGetRandomPercent = 0x300002a;
+        const int opcodeUnlock = 0x300002b;
+        const int opcodeUnlockExplicit = 0x300002c;
+
+        // Calls that take an optional argument live in segment 3, whose
+        // opcodes are 17 bits wide. Morrowind's own end at 0x20030.
+        const int opcodeActivate = 0x22000;
+        const int opcodeActivateExplicit = 0x22001;
+        const int opcodeMoveTo = 0x22002;
+        const int opcodeMoveToExplicit = 0x22003;
+        const int opcodeLock = 0x22004;
+        const int opcodeLockExplicit = 0x22005;
+    }
+
+    // Console-only debug access to the Fallout script runtime. Console
+    // commands are compiled in the Morrowind dialect, so these are ordinary
+    // Morrowind-shaped instructions that reach into the FNV side.
+    namespace FalloutDebug
+    {
+        const int opcodeSetVar = 0x2000180;
+        const int opcodeGetVar = 0x2000181;
+        const int opcodeScriptStats = 0x2000182;
+        const int opcodeActivate = 0x2000183;
     }
 
     namespace User

@@ -92,6 +92,14 @@ namespace Compiler
         /// a `ref` local is assigned and how two references are compared.
         void referenceValue(CodeContainer& code, Literals& literals, const std::string& id);
 
+        /// Put the target of a Fallout explicit call on the stack as a FormId:
+        /// \a localIndex >= 0 reads a `ref` local, otherwise \a id is the name
+        /// the source wrote. One shape serves `TrudyRef.Enable` and
+        /// `rTarget.Enable` alike, so the opcode does not have to guess which
+        /// of the two it is looking at. Morrowind keeps passing the name as a
+        /// string literal instead.
+        void falloutExplicit(CodeContainer& code, Literals& literals, const std::string& id, int localIndex);
+
         /// The same in expression position, where it has to leave a value: the
         /// no-op yields 0.
         void missingFunctionValue(CodeContainer& code, Literals& literals, const std::string& name);

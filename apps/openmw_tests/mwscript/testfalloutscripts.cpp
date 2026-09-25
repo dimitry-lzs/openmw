@@ -64,6 +64,27 @@ namespace
         std::vector<std::string> mEnabled;
         std::vector<std::string> mDisabled;
         int mDeadAnswer = 0;
+
+        /// Stands in for the store's editor-id index: a name in, a stable
+        /// integer out, and back again so an assertion can name the target.
+        int idOf(const std::string& name)
+        {
+            for (std::size_t i = 0; i < mNames.size(); ++i)
+                if (mNames[i] == name)
+                    return static_cast<int>(i) + 1;
+            mNames.push_back(name);
+            return static_cast<int>(mNames.size());
+        }
+
+        std::string nameOf(int id) const
+        {
+            if (id < 1 || static_cast<std::size_t>(id) > mNames.size())
+                return "<unknown>";
+            return mNames[id - 1];
+        }
+
+    private:
+        std::vector<std::string> mNames;
     };
 
     class EnableOpcode : public Interpreter::Opcode0
@@ -79,6 +100,29 @@ namespace
         void execute(Interpreter::Runtime& runtime) override { mLog.mEnabled.emplace_back("implicit"); }
     };
 
+    // Every explicit call reaches its opcode the same way: the target is an
+    // integer id on top of the stack, whether the source named it or held it
+    // in a `ref` local. In the engine that integer is a FormId; here it is
+    // whatever ReferenceValueOpcode below hands out, so a test can still say
+    // which reference the script called.
+    class ReferenceValueOpcode : public Interpreter::Opcode0
+    {
+        CallLog& mLog;
+
+    public:
+        explicit ReferenceValueOpcode(CallLog& log)
+            : mLog(log)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime) override
+        {
+            const std::string name(runtime.getStringLiteral(runtime[0].mInteger));
+            runtime.pop();
+            runtime.push(mLog.idOf(name));
+        }
+    };
+
     class EnableExplicitOpcode : public Interpreter::Opcode0
     {
         CallLog& mLog;
@@ -91,9 +135,9 @@ namespace
 
         void execute(Interpreter::Runtime& runtime) override
         {
-            const auto id = runtime.getStringLiteral(runtime[0].mInteger);
+            const int id = runtime[0].mInteger;
             runtime.pop();
-            mLog.mEnabled.emplace_back(id);
+            mLog.mEnabled.emplace_back(mLog.nameOf(id));
         }
     };
 
@@ -344,6 +388,7 @@ namespace
         ASSERT_NE(block, nullptr);
 
         CallLog log;
+        installOpcode<ReferenceValueOpcode>(Compiler::Fallout::opcodeReferenceValue, log);
         installOpcode<EnableExplicitOpcode>(Compiler::Fallout::opcodeEnableExplicit, log);
         TestInterpreterContext context;
         run(block->mProgram, context);
@@ -391,6 +436,7 @@ namespace
 
         CallLog log;
         log.mDeadAnswer = 1;
+        installOpcode<ReferenceValueOpcode>(Compiler::Fallout::opcodeReferenceValue, log);
         installOpcode<GetDeadExplicitOpcode>(Compiler::Fallout::opcodeGetDeadExplicit, log);
         TestInterpreterContext context;
         run(block->mProgram, context);

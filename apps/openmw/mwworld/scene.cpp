@@ -28,9 +28,12 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
+#include "../mwbase/scriptmanager.hpp"
 #include "../mwbase/soundmanager.hpp"
 #include "../mwbase/windowmanager.hpp"
 #include "../mwbase/world.hpp"
+
+#include "../mwscript/falloutscripts.hpp"
 
 #include "../mwrender/landmanager.hpp"
 #include "../mwrender/postprocessor.hpp"
@@ -462,6 +465,7 @@ namespace MWWorld
         MWBase::Environment::get().getWindowManager()->removeCell(cell);
 
         mWorld.getLocalScripts().clearCell(cell);
+        MWBase::Environment::get().getScriptManager()->getFalloutScripts().removeCell(cell);
 
         MWBase::Environment::get().getSoundManager()->stopSound(cell);
         mActiveCells.erase(cell);
@@ -562,6 +566,7 @@ namespace MWWorld
         // register local scripts
         // do this before insertCell, to make sure we don't add scripts from levelled creature spawning twice
         mWorld.getLocalScripts().addCell(&cell);
+        MWBase::Environment::get().getScriptManager()->getFalloutScripts().addCell(&cell);
 
         if (respawn)
             cell.respawn();

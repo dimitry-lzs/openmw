@@ -33,5 +33,10 @@ namespace Compiler
         extensions.registerFunction(
             "getincell", 'l', "c", Fallout::opcodeGetInCell, Fallout::opcodeGetInCellExplicit); // 81
         extensions.registerFunction("getrandompercent", 'l', "", Fallout::opcodeGetRandomPercent); // 61
+
+        // A locked door the trigger script opens: the verification scene's
+        // GSGasStationDoorRef.Unlock. Lock takes an optional level.
+        extensions.registerInstruction("unlock", "", Fallout::opcodeUnlock, Fallout::opcodeUnlockExplicit); // 57
+        extensions.registerInstruction("lock", "/l", Fallout::opcodeLock, Fallout::opcodeLockExplicit); // 41
     }
 }

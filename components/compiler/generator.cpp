@@ -511,6 +511,14 @@ namespace Compiler::Generator
         code.push_back(segment5(Fallout::opcodeReferenceValue));
     }
 
+    void falloutExplicit(CodeContainer& code, Literals& literals, const std::string& id, int localIndex)
+    {
+        if (localIndex >= 0)
+            fetchLocal(code, 'l', localIndex);
+        else
+            referenceValue(code, literals, id);
+    }
+
     void missingFunctionValue(CodeContainer& code, Literals& literals, const std::string& name)
     {
         pushString(code, literals, name);

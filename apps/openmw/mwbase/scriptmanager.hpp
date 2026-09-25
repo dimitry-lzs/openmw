@@ -21,6 +21,7 @@ namespace Compiler
 
 namespace MWScript
 {
+    class FalloutScripts;
     class GlobalScripts;
 }
 
@@ -57,6 +58,11 @@ namespace MWBase
         ///< Return locals for script \a name.
 
         virtual MWScript::GlobalScripts& getGlobalScripts() = 0;
+
+        /// The Fallout 3/New Vegas script runtime. Separate from the
+        /// Morrowind one: an FNV script is several named blocks over its own
+        /// symbol table, not one body run every frame.
+        virtual MWScript::FalloutScripts& getFalloutScripts() = 0;
 
         virtual const Compiler::Extensions& getExtensions() const = 0;
     };

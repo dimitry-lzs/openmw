@@ -10,6 +10,7 @@
 #include "containerextensions.hpp"
 #include "controlextensions.hpp"
 #include "dialogueextensions.hpp"
+#include "falloutdebugextensions.hpp"
 #include "guiextensions.hpp"
 #include "miscextensions.hpp"
 #include "skyextensions.hpp"
@@ -39,6 +40,7 @@ namespace MWScript
         if (consoleOnly)
         {
             Console::installOpcodes(interpreter);
+            FalloutDebug::installOpcodes(interpreter);
             User::installOpcodes(interpreter);
         }
     }

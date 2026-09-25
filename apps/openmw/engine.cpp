@@ -61,6 +61,7 @@
 #include "mwlua/luamanagerimp.hpp"
 #include "mwlua/worker.hpp"
 
+#include "mwscript/falloutscripts.hpp"
 #include "mwscript/interpretercontext.hpp"
 #include "mwscript/scriptmanagerimp.hpp"
 
@@ -176,6 +177,10 @@ namespace
 
 void OMW::Engine::executeLocalScripts()
 {
+    // Fallout scripts run their own blocks on their own occasions, so they
+    // are dispatched as a whole rather than one body per reference.
+    mScriptManager->getFalloutScripts().update(mEnvironment.getFrameDuration());
+
     MWWorld::LocalScripts& localScripts = mWorld->getLocalScripts();
 
     localScripts.startIteration();

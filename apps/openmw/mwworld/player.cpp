@@ -21,12 +21,15 @@
 #include "../mwbase/environment.hpp"
 #include "../mwbase/luamanager.hpp"
 #include "../mwbase/mechanicsmanager.hpp"
+#include "../mwbase/scriptmanager.hpp"
 #include "../mwbase/windowmanager.hpp"
 #include "../mwbase/world.hpp"
 
 #include "../mwmechanics/movement.hpp"
 #include "../mwmechanics/npcstats.hpp"
 #include "../mwmechanics/spellutil.hpp"
+
+#include "../mwscript/falloutscripts.hpp"
 
 #include "../mwrender/camera.hpp"
 #include "../mwrender/renderingmanager.hpp"
@@ -205,6 +208,11 @@ namespace MWWorld
             return;
 
         MWBase::Environment::get().getLuaManager()->objectActivated(toActivate, player);
+        // The FNV script side of the same event. Reached only for the ESM4
+        // classes that report a tooltip, which is what the check above gates
+        // on -- most ESM4 objects have none yet, so most OnActivate blocks are
+        // still only reachable from a script's own Activate call.
+        MWBase::Environment::get().getScriptManager()->getFalloutScripts().onActivate(toActivate, player);
     }
 
     bool Player::wasTeleported() const

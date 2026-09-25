@@ -15,6 +15,7 @@
 
 #include "../mwbase/scriptmanager.hpp"
 
+#include "falloutscripts.hpp"
 #include "globalscripts.hpp"
 
 namespace MWWorld
@@ -58,6 +59,7 @@ namespace MWScript
 
         std::unordered_map<ESM::RefId, CompiledScript> mScripts;
         GlobalScripts mGlobalScripts;
+        FalloutScripts mFalloutScripts;
         std::unordered_map<ESM::RefId, Compiler::Locals> mOtherLocals;
 
     public:
@@ -80,6 +82,8 @@ namespace MWScript
         ///< Return locals for script \a name.
 
         GlobalScripts& getGlobalScripts() override;
+
+        FalloutScripts& getFalloutScripts() override;
 
         const Compiler::Extensions& getExtensions() const override;
     };

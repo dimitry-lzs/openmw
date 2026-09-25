@@ -72,6 +72,11 @@ namespace Compiler
         void registerExtensions(Extensions& extensions);
     }
 
+    namespace FalloutDebug
+    {
+        void registerExtensions(Extensions& extensions);
+    }
+
     namespace User
     {
         void registerExtensions(Extensions& extensions);

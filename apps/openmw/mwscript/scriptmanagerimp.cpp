@@ -30,6 +30,7 @@ namespace MWScript
         , mCompilerContext(compilerContext)
         , mParser(mErrorHandler, mCompilerContext)
         , mGlobalScripts(store)
+        , mFalloutScripts(store, warningsMode)
     {
         installOpcodes(mInterpreter);
 
@@ -134,6 +135,7 @@ namespace MWScript
         }
 
         mGlobalScripts.clear();
+        mFalloutScripts.clear();
     }
 
     std::pair<int, int> ScriptManager::compileAll()
@@ -203,6 +205,11 @@ namespace MWScript
     GlobalScripts& ScriptManager::getGlobalScripts()
     {
         return mGlobalScripts;
+    }
+
+    FalloutScripts& ScriptManager::getFalloutScripts()
+    {
+        return mFalloutScripts;
     }
 
     const Compiler::Extensions& ScriptManager::getExtensions() const

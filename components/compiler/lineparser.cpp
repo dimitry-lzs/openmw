@@ -358,9 +358,10 @@ namespace Compiler
                     std::vector<Interpreter::Type_Code> code;
                     int optionals = mExprParser.parseArguments(argumentType, scanner, code, keyword);
                     mCode.insert(mCode.end(), code.begin(), code.end());
-                    if (mExplicitIsLocal)
+                    if (getContext().getDialect() == Dialect::Fallout && !mExplicit.empty())
                     {
-                        Generator::fetchLocal(mCode, 'l', mLocals.getIndex(mExplicit));
+                        Generator::falloutExplicit(
+                            mCode, mLiterals, mExplicit, mExplicitIsLocal ? mLocals.getIndex(mExplicit) : -1);
                         extensions->generateInstructionCode(keyword, mCode, mLiterals, {}, optionals, true);
                     }
                     else
@@ -392,9 +393,10 @@ namespace Compiler
                         std::vector<Interpreter::Type_Code> code;
                         int optionals = mExprParser.parseArguments(argumentType, scanner, code, keyword);
                         mCode.insert(mCode.end(), code.begin(), code.end());
-                        if (mExplicitIsLocal)
+                        if (getContext().getDialect() == Dialect::Fallout && !mExplicit.empty())
                         {
-                            Generator::fetchLocal(mCode, 'l', mLocals.getIndex(mExplicit));
+                            Generator::falloutExplicit(
+                                mCode, mLiterals, mExplicit, mExplicitIsLocal ? mLocals.getIndex(mExplicit) : -1);
                             extensions->generateFunctionCode(keyword, mCode, mLiterals, {}, optionals, true);
                         }
                         else
