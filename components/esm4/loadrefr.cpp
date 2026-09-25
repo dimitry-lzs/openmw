@@ -28,6 +28,8 @@
 
 #include <stdexcept>
 
+#include <components/debug/debuglog.hpp>
+
 #include "reader.hpp"
 // #include "writer.hpp"
 
@@ -39,16 +41,42 @@ void ESM4::Reference::load(ESM4::Reader& reader)
     mParent = reader.currCell();
 
     ESM::FormId mid;
-    ESM::FormId sid;
 
     while (reader.getSubRecordHeader())
     {
         const ESM4::SubRecordHeader& subHdr = reader.subRecordHeader();
+        // The embedded script uses the same subrecords as SCPT, read by the
+        // same code: they were skipped here and parsed twice elsewhere, each
+        // copy with its own bugs.
+        if (mScript.loadSubRecord(reader, subHdr.typeId))
+            continue;
+
         switch (subHdr.typeId)
         {
             case ESM::fourCC("EDID"):
                 reader.getZString(mEditorId);
                 break;
+            case ESM::fourCC("XPRM"):
+            {
+                // 32 bytes: three half-extents, an RGB colour, an unknown
+                // float, and the type. Every one of the base game's 5677 is
+                // that size; anything else is not this record.
+                if (subHdr.dataSize != 32)
+                {
+                    Log(Debug::Warning) << "ESM4 REFR " << mEditorId << ": XPRM is " << subHdr.dataSize
+                                        << " bytes, not 32; ignoring it";
+                    reader.skipSubRecordData();
+                    break;
+                }
+                float bounds[3];
+                reader.get(bounds);
+                float unused[4]; // colour and an unknown float
+                reader.get(unused);
+                std::uint32_t type;
+                reader.get(type);
+                mPrimitive = Primitive{ osg::Vec3f(bounds[0], bounds[1], bounds[2]), type };
+                break;
+            }
             case ESM::fourCC("FULL"):
                 reader.getLocalizedString(mFullName);
                 break;
@@ -238,13 +266,6 @@ void ESM4::Reference::load(ESM4::Reader& reader)
 
                 break;
             }
-            case ESM::fourCC("SCRO"): // FO3
-            {
-                reader.getFormId(sid);
-                // if (mFormId == 0x0016b74B)
-                // std::cout << "REFR SCRO : " << formIdToString(sid) << std::endl;// FIXME
-                break;
-            }
             case ESM::fourCC("XLOC"):
             {
                 mIsLocked = true;
@@ -286,11 +307,8 @@ void ESM4::Reference::load(ESM4::Reader& reader)
             case ESM::fourCC("XLCM"):
             case ESM::fourCC("ONAM"):
             case ESM::fourCC("VMAD"):
-            case ESM::fourCC("XPRM"):
             case ESM::fourCC("INAM"):
             case ESM::fourCC("PDTO"):
-            case ESM::fourCC("SCHR"):
-            case ESM::fourCC("SCTX"):
             case ESM::fourCC("XAPD"):
             case ESM::fourCC("XAPR"):
             case ESM::fourCC("XCVL"):
@@ -332,16 +350,12 @@ void ESM4::Reference::load(ESM4::Reader& reader)
             case ESM::fourCC("XIBS"): // FO3
             case ESM::fourCC("XORD"): // FO3
             case ESM::fourCC("XCLP"): // FO3
-            case ESM::fourCC("SCDA"): // FO3
             case ESM::fourCC("RCLR"): // FO3
             case ESM::fourCC("BNAM"): // FONV
             case ESM::fourCC("MMRK"): // FONV
             case ESM::fourCC("MNAM"): // FONV
             case ESM::fourCC("NNAM"): // FONV
             case ESM::fourCC("XATO"): // FONV
-            case ESM::fourCC("SCRV"): // FONV
-            case ESM::fourCC("SCVR"): // FONV
-            case ESM::fourCC("SLSD"): // FONV
             case ESM::fourCC("XSRF"): // FONV
             case ESM::fourCC("XSRD"): // FONV
             case ESM::fourCC("WMI1"): // FONV
@@ -367,8 +381,6 @@ void ESM4::Reference::load(ESM4::Reader& reader)
                 throw std::runtime_error("ESM4::REFR::load - Unknown subrecord " + ESM::printName(subHdr.typeId));
         }
     }
-    // if (mFormId == 0x0016B74B) // base is TACT vCasinoUltraLuxeRadio in cell ULCasino
-    // std::cout << "REFR SCRO " << formIdToString(sid) << std::endl;
 }
 
 // void ESM4::Reference::save(ESM4::Writer& writer) const

@@ -11,6 +11,8 @@
 #include <components/esm3/esmwriter.hpp>
 #include <components/esm3/readerscache.hpp>
 #include <components/esm4/common.hpp>
+#include <components/esm4/loadglob.hpp>
+#include <components/esm4/loadqust.hpp>
 #include <components/esm4/reader.hpp>
 #include <components/esm4/readerutils.hpp>
 #include <components/esmloader/load.hpp>
@@ -532,6 +534,7 @@ namespace MWWorld
         getWritable<ESM4::ActorCreature>().preprocessReferences(get<ESM4::Cell>());
         getWritable<ESM4::NavMesh>().preprocessNavMeshes();
         logScriptStore(get<ESM4::Script>());
+        buildEditorIdIndex();
 
         rebuildIdsIndex();
         mStoreImp->mStaticIds = mStoreImp->mIds;
@@ -553,6 +556,100 @@ namespace MWWorld
         }
         Log(Debug::Info) << "Loaded " << scripts.getSize() << " Fallout scripts: " << (source / 1024)
                          << " KiB of source, " << (compiled / 1024) << " KiB compiled, " << locals << " locals";
+    }
+
+    namespace
+    {
+        template <class T>
+        concept HasEditorId = requires(const T& record)
+        {
+            record.mEditorId;
+        };
+
+        template <class T>
+        concept HasScriptLink = requires(const T& record)
+        {
+            record.mScriptId;
+        };
+
+        template <class T>
+        concept HasQuestScript = requires(const T& record)
+        {
+            record.mQuestScript;
+        };
+
+        template <class T>
+        void indexEditorIds(const Store<T>& store,
+            std::unordered_map<std::string_view, ESM::RefId, Misc::StringUtils::CiHash, Misc::StringUtils::CiEqual>&
+                index,
+            std::size_t& collisions)
+        {
+            if constexpr (HasRecordId<T> && ESM::isESM4Rec(T::sRecordId) && HasEditorId<T>)
+            {
+                for (const T& record : store)
+                {
+                    if (record.mEditorId.empty())
+                        continue;
+                    // Later wins, as it does in the GECK: a file loaded after
+                    // another replaces the name it reuses.
+                    const auto [iterator, inserted]
+                        = index.insert_or_assign(std::string_view(record.mEditorId), ESM::RefId(record.mId));
+                    collisions += !inserted;
+                }
+            }
+        }
+
+        template <class T>
+        void indexScriptLinks(const Store<T>& store, std::unordered_map<ESM::RefId, ESM::RefId>& index)
+        {
+            if constexpr (HasRecordId<T> && ESM::isESM4Rec(T::sRecordId) && (HasScriptLink<T> || HasQuestScript<T>))
+            {
+                for (const T& record : store)
+                {
+                    ESM::FormId script;
+                    if constexpr (HasScriptLink<T>)
+                        script = record.mScriptId;
+                    else
+                        script = record.mQuestScript;
+                    if (script.isZeroOrUnset())
+                        continue;
+                    index.insert_or_assign(ESM::RefId(record.mId), ESM::RefId(script));
+                }
+            }
+        }
+    }
+
+    void ESMStore::buildEditorIdIndex()
+    {
+        mEditorIdIndex.clear();
+        mScriptIndex.clear();
+        std::size_t collisions = 0;
+        std::apply(
+            [&](auto&... stores) {
+                (indexEditorIds(stores, mEditorIdIndex, collisions), ...);
+                (indexScriptLinks(stores, mScriptIndex), ...);
+            },
+            mStoreImp->mStores);
+
+        if (!mEditorIdIndex.empty())
+            Log(Debug::Info) << "Indexed " << mEditorIdIndex.size() << " Fallout editor ids (" << collisions
+                             << " names reused), " << mScriptIndex.size() << " of them scripted";
+    }
+
+    ESM::RefId ESMStore::searchScriptOf(const ESM::RefId& id) const
+    {
+        const auto iterator = mScriptIndex.find(id);
+        if (iterator == mScriptIndex.end())
+            return {};
+        return iterator->second;
+    }
+
+    ESM::RefId ESMStore::searchByEditorId(std::string_view editorId) const
+    {
+        const auto iterator = mEditorIdIndex.find(editorId);
+        if (iterator == mEditorIdIndex.end())
+            return {};
+        return iterator->second;
     }
 
     void ESMStore::rebuildIdsIndex()

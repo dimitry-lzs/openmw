@@ -28,8 +28,10 @@
 #define ESM4_REFR_H
 
 #include <cstdint>
+#include <optional>
 
-#include "reference.hpp" // EnableParent
+#include "reference.hpp" // EnableParent, Primitive
+#include "script.hpp" // ScriptDefinition
 
 #include <components/esm/defs.hpp>
 #include <components/esm/position.hpp>
@@ -110,6 +112,15 @@ namespace ESM4
         ESM::FormId mKey;
 
         ESM::FormId mTargetRef;
+
+        /// The script this reference carries in its own right, as opposed to
+        /// the one its base record links with SCRI. 1343 references in
+        /// FalloutNV.esm have one; no reference in the base game uses SCRI.
+        ScriptDefinition mScript;
+
+        /// The trigger volume, when the reference is a shape rather than a
+        /// mesh. Absent for all but 5677 of the base game's references.
+        std::optional<Primitive> mPrimitive;
 
         void load(ESM4::Reader& reader);
         // void save(ESM4::Writer& writer) const;

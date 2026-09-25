@@ -22,8 +22,10 @@
 #include <components/esm3/loadskil.hpp>
 #include <components/esm4/loadachr.hpp>
 #include <components/esm4/loadcell.hpp>
+#include <components/esm4/loadglob.hpp>
 #include <components/esm4/loadland.hpp>
 #include <components/esm4/loadnavm.hpp>
+#include <components/esm4/loadqust.hpp>
 #include <components/esm4/loadrefr.hpp>
 #include <components/esm4/loadscpt.hpp>
 #include <components/misc/rng.hpp>

@@ -4,12 +4,14 @@
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 
 #include <components/esm/luascripts.hpp>
 #include <components/esm/refid.hpp>
 #include <components/esm3/loadgmst.hpp>
+#include <components/misc/strings/algorithm.hpp>
 #include <components/misc/tuplemeta.hpp>
 
 #include "store.hpp"
@@ -90,6 +92,7 @@ namespace ESM4
     struct Eyes;
     struct Flora;
     struct Furniture;
+    struct GlobalVariable;
     struct Hair;
     struct HeadPart;
     struct Ingredient;
@@ -105,6 +108,7 @@ namespace ESM4
     struct Npc;
     struct Outfit;
     struct Potion;
+    struct Quest;
     struct Race;
     struct Reference;
     struct Sound;
@@ -147,16 +151,30 @@ namespace MWWorld
             Store<ESM4::Activator>, Store<ESM4::ActorCharacter>, Store<ESM4::ActorCreature>, Store<ESM4::AIPackage>,
             Store<ESM4::Ammunition>, Store<ESM4::Armor>, Store<ESM4::ArmorAddon>, Store<ESM4::Book>, Store<ESM4::Cell>,
             Store<ESM4::Clothing>, Store<ESM4::Container>, Store<ESM4::Creature>, Store<ESM4::Door>, Store<ESM4::Eyes>,
-            Store<ESM4::Furniture>, Store<ESM4::Flora>, Store<ESM4::Hair>, Store<ESM4::HeadPart>,
-            Store<ESM4::Ingredient>, Store<ESM4::ItemMod>, Store<ESM4::Land>, Store<ESM4::LandTexture>,
-            Store<ESM4::LevelledCreature>, Store<ESM4::LevelledItem>, Store<ESM4::LevelledNpc>, Store<ESM4::Light>,
-            Store<ESM4::MiscItem>, Store<ESM4::MovableStatic>, Store<ESM4::NavMesh>, Store<ESM4::Npc>,
-            Store<ESM4::Outfit>, Store<ESM4::Potion>, Store<ESM4::Race>, Store<ESM4::Reference>, Store<ESM4::Script>,
-            Store<ESM4::Sound>, Store<ESM4::SoundReference>, Store<ESM4::Static>, Store<ESM4::StaticCollection>,
-            Store<ESM4::Terminal>, Store<ESM4::TextureSet>, Store<ESM4::Tree>, Store<ESM4::Weapon>, Store<ESM4::World>>;
+            Store<ESM4::Furniture>, Store<ESM4::Flora>, Store<ESM4::GlobalVariable>, Store<ESM4::Hair>,
+            Store<ESM4::HeadPart>, Store<ESM4::Ingredient>, Store<ESM4::ItemMod>, Store<ESM4::Land>,
+            Store<ESM4::LandTexture>, Store<ESM4::LevelledCreature>, Store<ESM4::LevelledItem>,
+            Store<ESM4::LevelledNpc>, Store<ESM4::Light>, Store<ESM4::MiscItem>, Store<ESM4::MovableStatic>,
+            Store<ESM4::NavMesh>, Store<ESM4::Npc>, Store<ESM4::Outfit>, Store<ESM4::Potion>, Store<ESM4::Quest>,
+            Store<ESM4::Race>, Store<ESM4::Reference>, Store<ESM4::Script>, Store<ESM4::Sound>,
+            Store<ESM4::SoundReference>, Store<ESM4::Static>, Store<ESM4::StaticCollection>, Store<ESM4::Terminal>,
+            Store<ESM4::TextureSet>, Store<ESM4::Tree>, Store<ESM4::Weapon>, Store<ESM4::World>>;
 
     private:
         static void logScriptStore(const Store<ESM4::Script>& scripts);
+
+        // Script source names references, quests and base records by editor
+        // id and by nothing else, so this is what makes an FNV script both
+        // compilable (is that name an id or a call?) and runnable. Keys are
+        // views into the records, which live in node-based maps and are never
+        // moved once loaded.
+        std::unordered_map<std::string_view, ESM::RefId, Misc::StringUtils::CiHash, Misc::StringUtils::CiEqual>
+            mEditorIdIndex;
+
+        // Which SCPT record a base record or a quest runs. ~3500 entries in
+        // the base game, against 340k records, so this is worth a map rather
+        // than a type switch at every call.
+        std::unordered_map<ESM::RefId, ESM::RefId> mScriptIndex;
 
         template <typename T>
         static constexpr std::size_t getTypeIndex()
@@ -213,6 +231,19 @@ namespace MWWorld
 
         void clearDynamic();
         void rebuildIdsIndex();
+
+        /// Index every loaded ESM4 record that carries an editor id. Called by
+        /// setUp; public so a test can build it over records it inserted.
+        void buildEditorIdIndex();
+
+        /// \return the ESM4 record \a editorId names, or an empty id. Names
+        /// are unique per file; a name two files use resolves to whichever
+        /// loaded last, as it does in the GECK.
+        ESM::RefId searchByEditorId(std::string_view editorId) const;
+
+        /// \return the SCPT record the ESM4 record \a id runs -- a base
+        /// record's SCRI link or a quest's script -- or an empty id.
+        ESM::RefId searchScriptOf(const ESM::RefId& id) const;
         ESM::RefId generateId() { return ESM::RefId::generated(mDynamicCount++); }
 
         void movePlayerRecord();
