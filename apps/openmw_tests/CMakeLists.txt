@@ -19,6 +19,8 @@ file(GLOB UNITTEST_SRC_FILES
     mwgui/tooltips.cpp
     mwgui/weightedsearch.cpp
 
+    mwmechanics/testfurnitureseats.cpp
+
     mwscript/testscripts.cpp
     mwscript/testfalloutscripts.cpp
     mwscript/testfalloutruntime.cpp

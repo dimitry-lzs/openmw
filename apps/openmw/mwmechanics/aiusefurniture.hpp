@@ -1,6 +1,7 @@
 #ifndef GAME_MWMECHANICS_AIUSEFURNITURE_H
 #define GAME_MWMECHANICS_AIUSEFURNITURE_H
 
+#include <optional>
 #include <string_view>
 
 #include "furnitureseats.hpp"
@@ -87,6 +88,7 @@ namespace MWMechanics
         bool mStartSeated = false;
         bool mCollisionDisabled = false;
         bool mCleanedUp = false;
+        float mActorWait = 0.f; // time held still for another actor in the way of a collision-off leg
 
         /// Walk one step of the way toward a spot no path could be built to.
         /// False once it is within tolerance horizontally, or stops gaining
@@ -102,6 +104,23 @@ namespace MWMechanics
         /// Whether a stride ahead along the walk would touch anything the
         /// physics actor could step onto.
         bool isBlockedAhead(const MWWorld::Ptr& actor, const osg::Vec3f& destination) const;
+
+        /// Another actor (the player included) whose body a straight walk
+        /// from \a from to \a to would enter, or who stands at \a to.
+        std::optional<ActorFootprint> actorInTheWay(
+            const MWWorld::Ptr& actor, const osg::Vec3f& from, const osg::Vec3f& to) const;
+
+        /// For a leg walked or glided with collision off: true while another
+        /// actor is in the way, with the actor held still. After
+        /// sActorWaitLimit the seat is given up (the package is cleaned up;
+        /// the caller returns true) -- except while walking off, where the
+        /// caller decides.
+        bool holdForActor(
+            const MWWorld::Ptr& actor, const osg::Vec3f& destination, float duration, std::string_view what);
+
+        /// Give the seat up because of another actor, restoring collision
+        /// on walkable ground. Always returns true (the package is over).
+        bool abandon(const MWWorld::Ptr& actor, const ActorFootprint& other, std::string_view why);
 
         /// Reset the progress trackers a walked stretch is bounded by.
         void beginWalk();

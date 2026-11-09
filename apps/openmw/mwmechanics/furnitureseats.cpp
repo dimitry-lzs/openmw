@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 
 #include <components/debug/debuglog.hpp>
@@ -13,12 +14,14 @@
 #include <components/resource/resourcesystem.hpp>
 
 #include "../mwbase/environment.hpp"
+#include "../mwbase/mechanicsmanager.hpp"
 #include "../mwbase/world.hpp"
 
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/livecellref.hpp"
 
+#include "creaturestats.hpp"
 #include "pathfinding.hpp"
 
 namespace MWMechanics
@@ -34,6 +37,89 @@ namespace MWMechanics
         // radius 16, so one standing beside a chair is at least 38 out.
         constexpr float sOnSeatRadius = 36.f;
         constexpr float sOnSeatHeight = 64.f;
+    }
+
+    std::optional<std::size_t> findOverlappingFootprint(
+        const osg::Vec3f& spot, float radius, const std::vector<ActorFootprint>& others)
+    {
+        for (std::size_t i = 0; i < others.size(); ++i)
+        {
+            const ActorFootprint& other = others[i];
+            if (std::abs(other.mPosition.z() - spot.z()) >= sFootprintHeight)
+                continue;
+            if (distanceIgnoreZ(other.mPosition, spot) < radius + other.mRadius)
+                return i;
+        }
+        return std::nullopt;
+    }
+
+    std::optional<std::size_t> findFootprintOnPath(
+        const osg::Vec3f& from, const osg::Vec3f& to, float radius, const std::vector<ActorFootprint>& others)
+    {
+        const osg::Vec2f start(from.x(), from.y());
+        const osg::Vec2f delta(to.x() - from.x(), to.y() - from.y());
+        const float length2 = delta.length2();
+        std::optional<std::size_t> nearest;
+        float nearestAlong = std::numeric_limits<float>::max();
+        for (std::size_t i = 0; i < others.size(); ++i)
+        {
+            const ActorFootprint& other = others[i];
+            // The height band is taken at both ends, so a walk down a
+            // step still sees who is standing at the bottom of it.
+            if (std::abs(other.mPosition.z() - from.z()) >= sFootprintHeight
+                && std::abs(other.mPosition.z() - to.z()) >= sFootprintHeight)
+                continue;
+            const osg::Vec2f centre(other.mPosition.x(), other.mPosition.y());
+            const float reach = radius + other.mRadius;
+            const osg::Vec2f toCentre = centre - start;
+            if (toCentre.length() < reach)
+            {
+                // Already touching: in the way only if the walk leads further in.
+                if (length2 > 0.f && toCentre * delta > 0.f)
+                {
+                    nearest = i;
+                    nearestAlong = 0.f;
+                }
+                continue;
+            }
+            const float along = length2 > 0.f ? std::clamp((toCentre * delta) / length2, 0.f, 1.f) : 0.f;
+            const osg::Vec2f closest = start + delta * along;
+            if ((centre - closest).length() < reach && along < nearestAlong)
+            {
+                nearest = i;
+                nearestAlong = along;
+            }
+        }
+        return nearest;
+    }
+
+    float footprintRadius(const MWWorld::ConstPtr& actor)
+    {
+        const osg::Vec3f halfExtents = MWBase::Environment::get().getWorld()->getHalfExtents(actor);
+        return std::max(halfExtents.x(), halfExtents.y());
+    }
+
+    std::vector<ActorFootprint> otherActorFootprints(const MWWorld::Ptr& self, const osg::Vec3f& around, float range)
+    {
+        std::vector<MWWorld::Ptr> actors;
+        MWBase::Environment::get().getMechanicsManager()->getActorsInRange(around, range, actors);
+        // The player is an actor like any other here: an NPC must not walk
+        // through him or sit down into him either. Listed explicitly in case
+        // the mechanics list ever leaves him out.
+        const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+        if (!player.isEmpty() && std::find(actors.begin(), actors.end(), player) == actors.end()
+            && (player.getRefData().getPosition().asVec3() - around).length2() <= range * range)
+            actors.push_back(player);
+        std::vector<ActorFootprint> footprints;
+        for (const MWWorld::Ptr& other : actors)
+        {
+            if (other == self || !other.getRefData().isEnabled() || other.getCell() != self.getCell())
+                continue;
+            if (other.getClass().getCreatureStats(other).isDead())
+                continue;
+            footprints.push_back({ other.getRefData().getPosition().asVec3(), footprintRadius(other), other });
+        }
+        return footprints;
     }
 
     FurnitureSeats& FurnitureSeats::instance()
@@ -134,6 +220,32 @@ namespace MWMechanics
     {
         const osg::Vec3f actorPos = actor.getRefData().getPosition().asVec3();
         std::vector<SeatTarget> candidates = collectFreeSeats(actor, radius);
+        // A seat is free when nobody has claimed it, but an actor with no
+        // wish to sit can still be standing on its entry marker (the
+        // Goodsprings settler in the Prospector Saloon stands 3 units from
+        // one). Walking up to such a seat ends inside him.
+        if (!candidates.empty())
+        {
+            const float selfRadius = footprintRadius(actor);
+            const std::vector<ActorFootprint> others = otherActorFootprints(actor, actorPos, radius + 256.f);
+            candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+                                 [&](const SeatTarget& seat) {
+                                     const std::optional<std::size_t> hit
+                                         = findOverlappingFootprint(seat.mEntryPosition, selfRadius, others);
+                                     if (!hit.has_value())
+                                         return false;
+                                     const ActorFootprint& other = others[*hit];
+                                     Log(Debug::Verbose)
+                                         << "FurnitureSeats: " << actor.getCellRef().getRefId() << " rejects seat slot "
+                                         << seat.mSlot << " of " << seat.mFurniture.getCellRef().getRefId()
+                                         << ": actor " << other.mActor.getCellRef().getRefId() << " stands "
+                                         << distanceIgnoreZ(other.mPosition, seat.mEntryPosition)
+                                         << " units from its entry marker (radii " << selfRadius << " + "
+                                         << other.mRadius << ")";
+                                     return true;
+                                 }),
+                candidates.end());
+        }
         if (candidates.empty())
             return {};
         // Nearest first. Picking at random among the nearest few was tried

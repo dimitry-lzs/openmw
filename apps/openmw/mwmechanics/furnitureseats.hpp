@@ -38,6 +38,39 @@ namespace MWMechanics
         float mHeading = 0.f; // world-space seated heading (z rotation)
     };
 
+    /// The ground another actor's body covers: where it stands, and the
+    /// radius of its collision shape in the horizontal plane.
+    struct ActorFootprint
+    {
+        osg::Vec3f mPosition; // the actor's feet
+        float mRadius = 0.f;
+        MWWorld::Ptr mActor; // for the log; may be empty in tests
+    };
+
+    /// Bodies further apart than this vertically are on different floors and
+    /// never count as in each other's way.
+    constexpr float sFootprintHeight = 128.f;
+
+    /// The first footprint a body of \a radius standing at \a spot would
+    /// overlap, if any (horizontal distance below the sum of the radii).
+    std::optional<std::size_t> findOverlappingFootprint(
+        const osg::Vec3f& spot, float radius, const std::vector<ActorFootprint>& others);
+
+    /// The nearest footprint (along the way) a body of \a radius would run
+    /// into walking in a straight line from \a from to \a to, if any. A
+    /// footprint the body already overlaps at \a from counts only when the
+    /// walk takes it closer to that actor, so an actor can always step away
+    /// from someone it is touching.
+    std::optional<std::size_t> findFootprintOnPath(
+        const osg::Vec3f& from, const osg::Vec3f& to, float radius, const std::vector<ActorFootprint>& others);
+
+    /// Every other living, enabled actor (the player included) within
+    /// \a range of \a around, as footprints. \a self is left out.
+    std::vector<ActorFootprint> otherActorFootprints(const MWWorld::Ptr& self, const osg::Vec3f& around, float range);
+
+    /// Radius of an actor's collision shape in the horizontal plane.
+    float footprintRadius(const MWWorld::ConstPtr& actor);
+
     /// \brief Session-scoped bookkeeping of FNV furniture seats: which
     /// markers are claimed by which actor, plus a per-base-record cache of
     /// the NIF furniture markers. Claims are not persisted into saves (known
@@ -51,6 +84,8 @@ namespace MWMechanics
         /// within radius of the actor, in the actor's cell, nearest first
         /// (markers sharing a corner of the room are shuffled among
         /// themselves, so an actor does not always pick the same chair).
+        /// A seat whose entry marker another actor (or the player) is
+        /// standing on is left out: walking up would end inside them.
         /// The caller takes the first one it can actually path to: FNV
         /// interiors are cut into per-room navmesh islands, so the nearest
         /// seat is not necessarily a reachable one.

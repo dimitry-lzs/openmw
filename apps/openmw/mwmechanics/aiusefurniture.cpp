@@ -23,6 +23,7 @@
 #include "character.hpp"
 #include "creaturestats.hpp"
 #include "movement.hpp"
+#include "pathfinding.hpp"
 #include "steering.hpp"
 
 namespace MWMechanics
@@ -80,6 +81,16 @@ namespace MWMechanics
         constexpr float sMaxDisplacedWhileSeated = 96.f;
         // How long an actor may fail to gain ground before the leg is over.
         constexpr float sWalkStallTime = 0.4f;
+        // Other actors: with collision off nothing but this package keeps the
+        // body out of theirs. Someone in the way of a collision-off leg is
+        // waited for this long, then the seat is given up.
+        constexpr float sActorWaitLimit = 3.f;
+        // Someone standing on the entry marker when the sit is over: stay
+        // seated this much longer and look again, rather than stand up into
+        // them.
+        constexpr float sStandUpDeferral = 2.f;
+        // Actors further than this from the actor never matter to a check.
+        constexpr float sActorSearchRange = 400.f;
 
         struct Pos
         {
@@ -231,6 +242,15 @@ namespace MWMechanics
                     cleanUp(actor);
                     return true;
                 }
+                // A stall or block that is another actor, or someone standing
+                // on or across the rest of the way to the marker: the
+                // collision-off walk below would carry the actor straight
+                // through them. That walk is for furniture edges only; an
+                // actor in the way means the seat is not free right now, and
+                // the wander AI retries after its short cooldown.
+                if (const std::optional<ActorFootprint> other
+                    = actorInTheWay(actor, actor.getRefData().getPosition().asVec3(), mSeat.mEntryPosition))
+                    return abandon(actor, *other, "is in the way of the walk-up");
                 // From here the marker is reached with collision off: the
                 // strip of floor it stands on is by definition one the
                 // physics actor cannot walk into (that is why the navmesh
@@ -246,6 +266,8 @@ namespace MWMechanics
             }
             case Stage::WalkThrough:
             {
+                if (holdForActor(actor, mSeat.mEntryPosition, duration, "walking through to the entry marker"))
+                    return mCleanedUp;
                 mWalkDuration += duration;
                 if (walkTowards(actor, mSeat.mEntryPosition, duration, /*solid*/ false, sWalkThroughTolerance)
                     && mWalkDuration < sWalkThroughTimeout)
@@ -284,6 +306,10 @@ namespace MWMechanics
                 mSettleTime += duration;
                 if (mSettleTime < 0.6f)
                     return false;
+                // The step onto the marker glides the body with collision
+                // off; nobody may be standing there.
+                if (holdForActor(actor, mSeat.mEntryPosition, duration, "stepping onto the entry marker"))
+                    return mCleanedUp;
                 // Whatever the walked legs left -- a frame's travel, or more
                 // when they timed out -- is closed here with a short step
                 // onto the marker itself. The enter animation is authored to
@@ -387,6 +413,24 @@ namespace MWMechanics
                 }
                 if (mRemainingSitTime > 0.f)
                     return false;
+                // The exit animation puts the body down on the entry marker
+                // whoever is standing there. Someone is: sit a little longer.
+                {
+                    const std::vector<ActorFootprint> others
+                        = otherActorFootprints(actor, mEntrySpot, sActorSearchRange);
+                    if (const std::optional<std::size_t> hit
+                        = findOverlappingFootprint(mEntrySpot, footprintRadius(actor), others))
+                    {
+                        const ActorFootprint& other = others[*hit];
+                        Log(Debug::Verbose)
+                            << "AiUseFurniture: " << actor.getCellRef().getRefId() << " stays seated another "
+                            << sStandUpDeferral << "s: actor " << other.mActor.getCellRef().getRefId() << " stands "
+                            << distanceIgnoreZ(other.mPosition, mEntrySpot) << " units from the entry marker "
+                            << Pos{ mEntrySpot };
+                        mRemainingSitTime = sStandUpDeferral;
+                        return false;
+                    }
+                }
                 mechanics.clearAnimationQueue(actor, false);
                 // The exit animation is authored to put the actor down on the
                 // entry marker, and its own root motion is what the eye
@@ -453,6 +497,14 @@ namespace MWMechanics
             }
             case Stage::WalkOff:
             {
+                if (holdForActor(actor, mStepTarget, duration, "walking off to the ground spot"))
+                {
+                    // Waited long enough: hand the actor back where it stands
+                    // instead, collision on, rather than walk into anyone.
+                    if (mActorWait > sActorWaitLimit)
+                        return finish(actor);
+                    return false;
+                }
                 mWalkDuration += duration;
                 if (walkTowards(actor, mStepTarget, duration, /*solid*/ false, sWalkThroughTolerance)
                     && mWalkDuration < sWalkThroughTimeout)
@@ -585,6 +637,70 @@ namespace MWMechanics
                                 << " at " << Pos{ hit.mHitPos } << ", sweep from " << Pos{ from } << " to "
                                 << Pos{ to };
         return hit.mHit;
+    }
+
+    std::optional<ActorFootprint> AiUseFurniture::actorInTheWay(
+        const MWWorld::Ptr& actor, const osg::Vec3f& from, const osg::Vec3f& to) const
+    {
+        const std::vector<ActorFootprint> others = otherActorFootprints(actor, from, sActorSearchRange);
+        const float radius = footprintRadius(actor);
+        std::optional<std::size_t> hit = findFootprintOnPath(from, to, radius, others);
+        if (!hit.has_value())
+            hit = findOverlappingFootprint(to, radius, others);
+        if (!hit.has_value())
+            return std::nullopt;
+        return others[*hit];
+    }
+
+    bool AiUseFurniture::holdForActor(
+        const MWWorld::Ptr& actor, const osg::Vec3f& destination, float duration, std::string_view what)
+    {
+        const std::optional<ActorFootprint> other
+            = actorInTheWay(actor, actor.getRefData().getPosition().asVec3(), destination);
+        if (!other.has_value())
+        {
+            if (mActorWait > 0.f)
+                Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " resumes " << what
+                                    << " after waiting " << mActorWait << "s";
+            mActorWait = 0.f;
+            return false;
+        }
+        actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
+        if (mActorWait == 0.f)
+            Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " waits: actor "
+                                << other->mActor.getCellRef().getRefId() << " at " << Pos{ other->mPosition }
+                                << " is in the way of " << what;
+        mActorWait += duration;
+        // Walking off is the one leg that cannot give the seat up (it is
+        // already given up); the caller decides what to do after the wait.
+        if (mActorWait > sActorWaitLimit && mStage != Stage::WalkOff)
+            abandon(actor, *other, "stayed in the way");
+        return true;
+    }
+
+    bool AiUseFurniture::abandon(const MWWorld::Ptr& actor, const ActorFootprint& other, std::string_view why)
+    {
+        actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
+        const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
+        Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " gives up seat slot "
+                            << mSeat.mSlot << " of " << mSeat.mFurniture.getCellRef().getRefId() << ": actor "
+                            << other.mActor.getCellRef().getRefId() << " at " << Pos{ other.mPosition } << " " << why
+                            << " (actor at " << Pos{ pos } << ", " << distanceIgnoreZ(other.mPosition, pos)
+                            << " units apart, entry " << Pos{ mSeat.mEntryPosition } << ")";
+        const bool wasNoclip = mCollisionDisabled;
+        cleanUp(actor);
+        // Given up part-way through a collision-off leg: the actor can be
+        // standing in the edge of whatever the solid leg stopped in front of.
+        // Same safety net as a stand-up that ends off the navmesh.
+        if (wasNoclip && !isOnNavMesh(actor, pos))
+        {
+            const osg::Vec3f ground = groundSpot(actor, pos);
+            Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId()
+                                << " gave the seat up off the navmesh, moved " << (ground - pos).length()
+                                << " units onto it";
+            MWBase::Environment::get().getWorld()->moveObject(actor, ground, true);
+        }
+        return true;
     }
 
     void AiUseFurniture::beginWalk()

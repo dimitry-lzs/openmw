@@ -76,10 +76,9 @@ choosing a room by eye once cost most of a session.
    its own `play.sh` scenario (`--data`/`--content`), never in
    `openmw.cfg`; relocate existing references rather than authoring records
    or assets, so deleting the directory removes the whole thing.
-7. **Screenshots**: workspace `tools/shot.sh <name>`. It captures the screen rectangle
-   the window occupies, so look at every shot before keeping it and never
-   capture while the machine is in use — the Dock, a notification or another
-   desktop will land in the file.
+7. **Screenshots**: workspace `tools/shot.sh <name>`. It captures the game
+   *window* by id (`screencapture -l`), so nothing in front of it lands in
+   the file. Still look at every shot before keeping it.
 
 ## Verifying anything that moves
 
@@ -92,14 +91,16 @@ nothing was wrong. Every one of those was avoidable.
 1. **Telemetry is a search tool, never the verdict.** A number that says the
    actor was 40 units off the floor is a reason to go and look at that moment,
    not something to interpret. No behavioural claim ships without frames.
-2. **Sample faster than the event.** Anything that moves gets
-   `tools/filmstrip.sh <name> <seconds> [interval-ms]` at 500 ms or better, and
-   `tools/contactsheet.py` tiles the frames so the whole run gets looked at in
-   a few images. A 5-second sample cannot see a 2-second bug. The filmstrip
-   records the window as video (`screencapture -v`, ~56 fps) and cuts frames
-   out of it with the venv's ffmpeg, so 250 ms is real; stills could not do
-   better than one every ~0.65 s while the game rendered. The recording is
-   kept as `capture.mp4` beside the frames.
+2. **Sample faster than the event: step through frames 100 ms apart.**
+   Anything that moves gets `tools/filmstrip.sh <name> <seconds>` (a frame
+   every 100 ms by default), and the frames around every transition get
+   opened one after another, checking position and animation progress frame
+   to frame -- that is how Doc Mitchell was caught flying up before he sat.
+   `tools/contactsheet.py` tiles them so the whole run gets looked at too. A
+   5-second sample cannot see a 2-second bug, and a contact sheet alone
+   cannot see a 300 ms pop. The filmstrip records only the game window
+   (`tools/wincap.swift`, ScreenCaptureKit) at ~10 frames/s achieved; report
+   the achieved count, which it prints.
 2a. **Measure the path; do not infer it.** The `navlab` rig attaches a
    per-frame tracer to the actor under test (position, heading, on-ground,
    AI package, animation group) and dumps every object footprint in the room
