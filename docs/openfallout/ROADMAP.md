@@ -80,11 +80,17 @@ simulation has its first working piece — the game's own scripts run)
 ## Characters
 
 - [x] **NPC appearance — 85%**: full FNV NPC assembly (skeleton, body/head
-  parts, armor with biped flags, gore-cap suppression) and FaceGen identity
-  (geometry morphs, texture tint bakes, facial hair, eyebrows, eye and hair
-  style textures, hair colour) — Doc Mitchell is recognisably Doc Mitchell.
-  Reports: [facegen](reports/facegen/facegen.md). Remaining: the `_hl` hair
-  highlight-mask shader, female head-list fallback edge case, FO3_Hat rigid
+  parts, armor with biped flags, gore-cap suppression) and FaceGen identity.
+  An earlier version of this entry claimed the identity work was done on the
+  strength of one NPC; in the saloon half the cast was bald, pale or
+  teal-haired. That is now fixed and checked against original-game photos:
+  race plus NPC coefficients, the face texture offset applied in the skin
+  shader on head and body, head-part alternate textures, hat/no-hat hair
+  shapes, and the game's hair-tint formula
+  ([reports/fnv-npc-fidelity](reports/fnv-npc-fidelity/fnv-npc-fidelity.md);
+  earlier: [facegen](reports/facegen/facegen.md)). Remaining: skin
+  subsurface slot, second FaceGen detail map, the `Specular` shader flag,
+  race height scale, female head-list fallback edge case, FO3_Hat rigid
   armor placement.
 - [ ] **Animation — 50%**: the Gamebryo/kf pipeline exists (NiControllerSequence
   loading, compact B-spline track sampling, accumulation-root pinning, the
@@ -96,7 +102,10 @@ simulation has its first working piece — the game's own scripts run)
   Furniture-use animations now play end to end — enter, seated loop, exit,
   with the body facing verified frame by frame at every handover, so Doc no
   longer stands through his chair
-  ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)).
+  ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md)). The
+  enter and exit animations' root tracks now move the body, which is what
+  makes bar stools, booths and side-entry chairs work
+  ([reports/fnv-npc-fidelity](reports/fnv-npc-fidelity/fnv-npc-fidelity.md)).
   Remaining: weapon-stance gaits/idles, bed/sleep and lean marker sets,
   dialogue talk/head-track, vis/morph controller tracks, swim/sneak sets.
 - [ ] **Creatures — 0%**: creature records load but render nothing.
@@ -111,7 +120,10 @@ simulation has its first working piece — the game's own scripts run)
   loop and get back up
   ([reports/fnv-furniture](reports/fnv-furniture/fnv-furniture.md); the
   approach and stand-up were reworked and measured in
-  [reports/fnv-navmesh](reports/fnv-navmesh/fnv-navmesh.md)).
+  [reports/fnv-navmesh](reports/fnv-navmesh/fnv-navmesh.md), on one chair in
+  an empty room; among the saloon's real furniture they walked through bar
+  stools, and were reworked again and filmed there in
+  [reports/fnv-npc-fidelity](reports/fnv-npc-fidelity/fnv-npc-fidelity.md)).
   Remaining: package schedules/conditions, travel (including the
   travel-to-furniture-REFR idiom Doc's own fallback package uses), beds and
   idle markers, detection/aggro, combat AI. The saloon patrons-on-stools
