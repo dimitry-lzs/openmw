@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <memory>
 
 namespace SceneUtil
@@ -116,6 +117,48 @@ namespace SceneUtil
         TEST(FurnitureMarkersTest, seatedHeadingOffsetShouldKeepStoolApproachFacing)
         {
             EXPECT_EQ(seatedHeadingOffset(FurnitureMarkerKind::Stool), 0.f);
+        }
+
+        // The enter animations carry the body from the marker onto the seat;
+        // these are their root tracks' net travel, in the marker's frame.
+        TEST(FurnitureMarkersTest, seatOffsetShouldLeadStraightOntoAChair)
+        {
+            for (const FurnitureMarkerKind kind : { FurnitureMarkerKind::ChairFront, FurnitureMarkerKind::ChairLeft,
+                     FurnitureMarkerKind::ChairRight, FurnitureMarkerKind::ChairBack })
+            {
+                const osg::Vec3f offset = seatOffset(kind);
+                EXPECT_NEAR(offset.x(), 0.f, 0.1f);
+                EXPECT_GT(offset.y(), 50.f);
+                EXPECT_LT(offset.y(), 56.f);
+                EXPECT_EQ(offset.z(), 0.f);
+            }
+        }
+
+        // Stool01.nif has its one marker at (20.48, -40.99) with heading 0:
+        // beside the stool, not behind it. The stool animation steps across
+        // and ends on the stool itself, which is the model's origin.
+        TEST(FurnitureMarkersTest, seatOffsetShouldLeadFromBesideAStoolOntoIt)
+        {
+            const osg::Vec3f marker(20.48f, -40.99f, 0.f);
+            const osg::Vec3f seat = marker + seatOffset(FurnitureMarkerKind::Stool);
+            EXPECT_LT(seat.length(), 8.f);
+            // Along the marker's heading alone the actor would end 20 units
+            // off to the side of the stool.
+            EXPECT_LT(seatOffset(FurnitureMarkerKind::Stool).x(), -15.f);
+        }
+
+        // Every exit leaves the actor standing with its back to the seat, a
+        // few degrees short of a full about-turn (clockwise headings).
+        TEST(FurnitureMarkersTest, standingHeadingOffsetShouldTurnAwayFromTheSeat)
+        {
+            for (const FurnitureMarkerKind kind : { FurnitureMarkerKind::ChairFront, FurnitureMarkerKind::ChairLeft,
+                     FurnitureMarkerKind::ChairRight, FurnitureMarkerKind::ChairBack, FurnitureMarkerKind::Stool })
+            {
+                const float offset = standingHeadingOffset(kind);
+                EXPECT_LT(offset, 0.f);
+                EXPECT_NEAR(std::abs(offset), osg::PIf, osg::DegreesToRadians(9.f));
+                EXPECT_LT(std::abs(offset), osg::PIf);
+            }
         }
 
         TEST(FurnitureMarkersTest, shouldNumberSlotsAcrossMultipleMarkerRecords)

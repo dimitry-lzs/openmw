@@ -76,10 +76,12 @@ namespace MWMechanics
         constexpr float sSitRetryCooldown = 4.f;
         // Nothing free and reachable nearby; don't rescan every tick.
         constexpr float sSitScanCooldown = 8.f;
-        // Box searched for the walkable ground a seat is approached over. The
-        // hole around a chair can be over a hundred units across; the actor
-        // walks the difference, so a wide search is safe.
-        const osg::Vec3f sSeatGroundSearchExtents(256.f, 256.f, 256.f);
+        // Box searched for the walkable ground a seat is approached over:
+        // as far from the entry marker as the furniture package will walk
+        // the difference, and no further. A marker with no navmesh that
+        // close is behind something, and its seat is not one to walk to.
+        const osg::Vec3f sSeatGroundSearchExtents(
+            AiUseFurniture::sMaxEntryGap, AiUseFurniture::sMaxEntryGap, AiUseFurniture::sMaxEntryStep);
 
         inline int getCountBeforeReset(const MWWorld::ConstPtr& actor)
         {
@@ -336,7 +338,7 @@ namespace MWMechanics
         // A sit that actually happened earns the long rest; an approach that
         // gave up keeps the short retry cooldown set when it claimed the seat.
         if (mFonvSandbox && FurnitureSeats::instance().consumeSatDown(actor))
-            storage.mSitCooldown = sSitRestCooldown;
+            storage.mSitCooldown = AiUseFurniture::debugSitSeconds().value_or(sSitRestCooldown);
 
         // Placed on a seat by the content: start there. Checked once, on the
         // first tick, before any walk leg can carry the actor off the chair
@@ -444,14 +446,17 @@ namespace MWMechanics
         }
         for (SeatTarget& seat : seats)
         {
-            // Path to walkable ground beside the marker rather than to the
-            // marker itself: the strip of floor a chair's marker stands on is
-            // routinely eroded out of the navmesh, and the nearest polygon to
-            // it can be the top of the bed next to it. The package walks the
-            // last stretch on foot.
-            const std::optional<osg::Vec3f> ground = DetourNavigator::findNearestNavMeshPosition(*world.getNavigator(),
+            // Path to walkable ground at the marker rather than to the marker
+            // itself: the strip of floor beside a chair is cut out of the
+            // navmesh a body's width back from the chair, which regularly
+            // leaves the marker a few units outside it. The package walks
+            // that last stretch on foot. (The search is a box; the reach is
+            // a distance.)
+            std::optional<osg::Vec3f> ground = DetourNavigator::findNearestNavMeshPosition(*world.getNavigator(),
                 world.getPathfindingAgentBounds(actor), seat.mEntryPosition, sSeatGroundSearchExtents,
                 getNavigatorFlags(actor));
+            if (ground.has_value() && distanceIgnoreZ(*ground, seat.mEntryPosition) > AiUseFurniture::sMaxEntryGap)
+                ground.reset();
             if (!ground.has_value())
             {
                 Log(Debug::Verbose) << "AiWander: " << actor.getCellRef().getRefId() << " skipping seat slot "
@@ -517,7 +522,7 @@ namespace MWMechanics
         const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
         // Already standing there: the approach takes the same shortcut and
         // never asks for a path.
-        if ((seat.mApproachPosition - position).length() <= AiUseFurniture::sEntryTolerance)
+        if ((seat.mApproachPosition - position).length() <= AiUseFurniture::sApproachTolerance)
             return true;
         const ESM::Pathgrid* pathgrid
             = MWBase::Environment::get().getESMStore()->get<ESM::Pathgrid>().search(*actor.getCell()->getCell());
@@ -527,7 +532,7 @@ namespace MWMechanics
         PathFinder probe;
         probe.buildPath(actor, position, seat.mApproachPosition, getPathGridGraph(pathgrid),
             world.getPathfindingAgentBounds(actor), navigatorFlags, getAreaCosts(actor, navigatorFlags),
-            AiUseFurniture::sEntryTolerance, PathType::Full);
+            AiUseFurniture::sApproachTolerance, PathType::Full);
         return probe.isPathConstructed();
     }
 

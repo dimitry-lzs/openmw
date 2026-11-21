@@ -295,6 +295,8 @@ namespace MWMechanics
         /// not playing. Lets a caller drive something in step with an animation
         /// rather than against a duration it has to know separately.
         float getAnimationCompletion(std::string_view groupName) const;
+        /// See MWRender::Animation::getRootTravel.
+        std::optional<osg::Vec3f> getAnimationRootTravel(std::string_view groupName, bool whole) const;
         bool isScriptedAnimPlaying() const;
         void clearAnimQueue(bool clearScriptedAnims = false);
 

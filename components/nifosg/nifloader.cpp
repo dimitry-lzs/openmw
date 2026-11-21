@@ -206,6 +206,12 @@ namespace
                     case Nif::RC_BSShaderNoLightingProperty:
                         out.push_back(property.getPtr());
                         break;
+                    // Of the lit shader properties only the hair ones change what the drawable's
+                    // material is made of (their vertex colours are a tint weight, not a colour).
+                    case Nif::RC_BSShaderPPLightingProperty:
+                        if (static_cast<const Nif::BSShaderPPLightingProperty*>(property.getPtr())->hair())
+                            out.push_back(property.getPtr());
+                        break;
                     default:
                         break;
                 }
@@ -430,6 +436,38 @@ namespace NifOsg
         // animation groups come from text keys, so synthesize
         // "<sequence name>: start/stop" (plus the loop region from an EndLoop
         // key) around the sequence's own time range.
+        // Whether a sequence animates the rotation of a bone with keys of its
+        // own, as opposed to leaving it alone or naming a constant for it.
+        static bool keysRotation(const Nif::NiControllerSequence& sequence, std::string_view nodeName)
+        {
+            for (const Nif::ControlledBlock& block : sequence.mControlledBlocks)
+            {
+                if (block.mInterpolator.empty() || !Misc::StringUtils::ciEqual(block.mNodeName, nodeName))
+                    continue;
+                switch (block.mInterpolator->mRecordType)
+                {
+                    case Nif::RC_NiTransformInterpolator:
+                    {
+                        const auto* interpolator
+                            = static_cast<const Nif::NiTransformInterpolator*>(block.mInterpolator.getPtr());
+                        if (interpolator->mData.empty())
+                            return false;
+                        const Nif::NiKeyframeData& data = *interpolator->mData.getPtr();
+                        const auto hasKeys = [](const auto& map) { return map != nullptr && !map->mKeys.empty(); };
+                        return hasKeys(data.mRotations) || hasKeys(data.mXRotations) || hasKeys(data.mYRotations)
+                            || hasKeys(data.mZRotations);
+                    }
+                    case Nif::RC_NiBSplineCompTransformInterpolator:
+                        return Nif::isUsedBSplineHandle(
+                            static_cast<const Nif::NiBSplineCompTransformInterpolator*>(block.mInterpolator.getPtr())
+                                ->mRotationHandle);
+                    default:
+                        return false;
+                }
+            }
+            return false;
+        }
+
         void loadControllerSequence(const Nif::NiControllerSequence* sequence, SceneUtil::KeyframeHolder& target) const
         {
             const std::string group = Misc::StringUtils::lowerCase(sequence->mName);
@@ -510,16 +548,33 @@ namespace NifOsg
             // height (~66 units in the FNV rig). Left at the skeleton's rest
             // transform (z 67.77) the whole rig hovers by that much, so when
             // the sequence itself does not animate the accum root, pin its
-            // translation with a constant zero track. Rotation and scale carry
-            // the Bethesda "unused channel" sentinel so the bone keeps its
-            // rest orientation.
+            // translation with a constant zero track. Scale carries the
+            // Bethesda "unused channel" sentinel so the bone keeps its rest
+            // value.
+            //
+            // Rotation depends on where the sequence puts the body's turn. The
+            // rig rests with a quarter turn on the accum root and none on its
+            // "NonAccum" child, and the game's sequences come in two kinds:
+            // those that leave both alone (locomotion, standing idles -- the
+            // quarter turn stays on the root, so the root keeps its rest
+            // rotation here too) and those that key the whole turn, quarter
+            // included, on the child and pin the root to identity
+            // (chair_*enter/exit.kf, dynamicidle_sit.kf). The stool's seated
+            // loop is of the second kind but ships no root block at all: its
+            // child holds 90.3 degrees for the whole loop. Left on its rest
+            // rotation the root adds its own quarter turn on top and the actor
+            // sits a quarter turn off the stool, so a missing root block in a
+            // sequence that turns the child means identity, as the sequences
+            // that do write it say.
             if (!sequence->mAccumRootName.empty()
                 && target.mKeyframeControllers.find(sequence->mAccumRootName) == target.mKeyframeControllers.end())
             {
                 constexpr float unusedChannel = std::numeric_limits<float>::lowest();
                 Nif::NiTransformInterpolator interp;
                 interp.mDefaultValue.mTranslation = osg::Vec3f(0.f, 0.f, 0.f);
-                interp.mDefaultValue.mRotation = osg::Quat(unusedChannel, unusedChannel, unusedChannel, unusedChannel);
+                interp.mDefaultValue.mRotation = keysRotation(*sequence, sequence->mAccumRootName + " NonAccum")
+                    ? osg::Quat()
+                    : osg::Quat(unusedChannel, unusedChannel, unusedChannel, unusedChannel);
                 interp.mDefaultValue.mScale = unusedChannel;
                 interp.mData = Nif::NiKeyframeDataPtr(nullptr);
                 // The controller copies the channel data; the stack record does
@@ -1236,6 +1291,18 @@ namespace NifOsg
                 return nullptr;
 
             return mImageManager->getImage(Misc::ResourceHelpers::correctTexturePath(path, *mImageManager->getVFS()));
+        }
+
+        // A single texel of one grey level and alpha, for a sampler a shader reads unconditionally
+        // when the mesh supplies nothing for it.
+        static osg::ref_ptr<osg::Image> getNeutralMap(unsigned char level, unsigned char alpha)
+        {
+            osg::ref_ptr<osg::Image> image = new osg::Image;
+            image->allocateImage(1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE);
+            unsigned char* texel = image->data();
+            texel[0] = texel[1] = texel[2] = level;
+            texel[3] = alpha;
+            return image;
         }
 
         static osg::ref_ptr<osg::Texture2D> attachTexture(const std::string& name, osg::ref_ptr<osg::Image> image,
@@ -2482,8 +2549,12 @@ namespace NifOsg
             }
         }
 
-        void handleTextureSet(const Nif::BSShaderTextureSet* textureSet, bool wrapS, bool wrapT, bool useGlow,
-            const std::string& nodeName, osg::StateSet* stateset, std::vector<unsigned int>& boundTextures) const
+        // The third slot of a texture set means something different per shader: a glow map by default,
+        // the layer map of a hair shader, and a subsurface tint on skin (not implemented, so not bound).
+        // glowSlotTexture names what it is bound as; empty leaves it out.
+        void handleTextureSet(const Nif::BSShaderTextureSet* textureSet, bool wrapS, bool wrapT,
+            const std::string& glowSlotTexture, const std::string& nodeName, osg::StateSet* stateset,
+            std::vector<unsigned int>& boundTextures) const
         {
             const unsigned int uvSet = 0;
 
@@ -2502,11 +2573,9 @@ namespace NifOsg
                             wrapT, uvSet, stateset, boundTextures);
                         break;
                     case Nif::BSShaderTextureSet::TextureType::Glow:
-                        // For skin shaders this slot is a subsurface map and for hair shaders a tint
-                        // mask, neither of which should glow.
-                        if (!useGlow)
+                        if (glowSlotTexture.empty())
                             continue;
-                        attachExternalTexture("emissiveMap", VFS::Path::toNormalized(textureSet->mTextures[i]), wrapS,
+                        attachExternalTexture(glowSlotTexture, VFS::Path::toNormalized(textureSet->mTextures[i]), wrapS,
                             wrapT, uvSet, stateset, boundTextures);
                         break;
                     default:
@@ -2669,12 +2738,31 @@ namespace NifOsg
                     node->setUserValue("shaderPrefix", std::string(getBSShaderPrefix(texprop->mType)));
                     osg::StateSet* stateset = node->getOrCreateStateSet();
                     clearBoundTextures(stateset, boundTextures);
-                    const bool useGlow
-                        = static_cast<Nif::BSShaderType>(texprop->mType) != Nif::BSShaderType::ShaderType_Skin
-                        && !texprop->hair();
+                    const bool skin
+                        = static_cast<Nif::BSShaderType>(texprop->mType) == Nif::BSShaderType::ShaderType_Skin;
+                    const bool hair = texprop->hair();
+                    const std::string glowSlotTexture = skin ? "" : hair ? "hairLayerMap" : "emissiveMap";
                     if (!texprop->mTextureSet.empty())
-                        handleTextureSet(texprop->mTextureSet.getPtr(), texprop->wrapS(), texprop->wrapT(), useGlow,
-                            node->getName(), stateset, boundTextures);
+                        handleTextureSet(texprop->mTextureSet.getPtr(), texprop->wrapS(), texprop->wrapT(),
+                            glowSlotTexture, node->getName(), stateset, boundTextures);
+                    if (skin)
+                    {
+                        // The game's skin shader always samples a FaceGen map and adds it to the diffuse
+                        // texture. Bind the neutral one here; whoever owns the actor swaps in the map of
+                        // that actor's race and face (the texture type is how it is found again).
+                        attachTexture("faceGenMap", getNeutralMap(128, 255), false, false, 0, stateset, boundTextures);
+                    }
+                    if (hair)
+                    {
+                        // Likewise the hair shader always blends a layer map over the diffuse texture by
+                        // the layer's alpha and scales the result by a tint; a set that names no layer
+                        // gets a transparent one. The tint is neutral until the actor's hair colour is known.
+                        if (texprop->mTextureSet.empty() || texprop->mTextureSet->mTextures.size() <= 2
+                            || texprop->mTextureSet->mTextures[2].empty())
+                            attachTexture(
+                                "hairLayerMap", getNeutralMap(0, 0), false, false, 0, stateset, boundTextures);
+                        stateset->addUniform(new osg::Uniform("hairTint", osg::Vec3f(0.5f, 0.5f, 0.5f)));
+                    }
                     handleTextureControllers(texprop, composite, stateset, animflags);
                     if (texprop->refraction())
                         SceneUtil::setupDistortion(*node, { .mStrength = texprop->mRefraction.mStrength });
@@ -2716,8 +2804,8 @@ namespace NifOsg
                         break;
                     }
                     if (!texprop->mTextureSet.empty())
-                        handleTextureSet(texprop->mTextureSet.getPtr(), texprop->wrapS(), texprop->wrapT(), true,
-                            node->getName(), stateset, boundTextures);
+                        handleTextureSet(texprop->mTextureSet.getPtr(), texprop->wrapS(), texprop->wrapT(),
+                            "emissiveMap", node->getName(), stateset, boundTextures);
                     handleTextureControllers(texprop, composite, stateset, animflags);
                     if (texprop->doubleSided())
                         stateset->setMode(GL_CULL_FACE, osg::StateAttribute::OFF);
@@ -2853,6 +2941,7 @@ namespace NifOsg
             bool hasMatCtrl = false;
             bool hasSortAlpha = false;
             bool hasAlphaProperty = false;
+            bool hairShader = false;
             const Nif::BSShaderNoLightingProperty* noLightingProp = nullptr;
 
             auto setBinBackToFront = [](osg::StateSet* ss) { ss->setRenderBinDetails(0, "SORT_BACK_TO_FRONT"); };
@@ -2953,6 +3042,7 @@ namespace NifOsg
                     {
                         auto shaderprop = static_cast<const Nif::BSShaderPPLightingProperty*>(property);
                         specEnabled = shaderprop->specular();
+                        hairShader = shaderprop->hair();
                         break;
                     }
                     case Nif::RC_BSShaderNoLightingProperty:
@@ -3039,6 +3129,13 @@ namespace NifOsg
                 mat->setDiffuse(osg::Material::FRONT_AND_BACK, diffuse);
                 mat->setAmbient(osg::Material::FRONT_AND_BACK, osg::Vec4f());
             }
+
+            // The FO3/FNV hair shader reads the vertex colour's green channel as how strongly the hair
+            // tint applies and nothing else of it: the hair meshes are painted cyan with a varying red,
+            // which as a colour would turn every head of hair teal. The colours stay on the geometry
+            // for the shader; they are not a material colour.
+            if (hairShader)
+                mat->setColorMode(osg::Material::OFF);
 
             // If we're told to use vertex colors but there are none to use, use a default color instead.
             if (!hasVertexColors)

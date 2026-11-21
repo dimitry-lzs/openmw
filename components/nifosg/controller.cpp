@@ -115,6 +115,16 @@ namespace NifOsg
             mScales = FloatInterpolator(interp->mData->mScales, defaultTransform.mScale);
 
             mAxisOrder = interp->mData->mAxisOrder;
+
+            // Gamebryo evaluates the keys into the interpolator's own transform and applies whatever
+            // of it is valid, so a channel the data has no keys for holds the value stored beside it.
+            // For most bones that is the bone's rest offset and nothing changes; the stool's seated
+            // loop (dynamicidle_sitstool.kf) keeps the hip height there -- "Bip01 NonAccum" has
+            // rotation keys only and a default translation of (0, 0, 54.5) -- and without it the
+            // body stays at whatever height the last sequence left, the standing one for an actor
+            // that starts on the stool.
+            if (mTranslations.empty())
+                loadStaticChannels(defaultTransform, false, true, false);
         }
         else
         {

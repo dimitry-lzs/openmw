@@ -8,8 +8,10 @@ file(GLOB UNITTEST_SRC_FILES
     esm/testrefid.cpp
     esm/variant.cpp
 
+    facegen/testcoefficients.cpp
     facegen/testegmfile.cpp
     facegen/testegtfile.cpp
+    facegen/testpaths.cpp
 
     lua/testasync.cpp
     lua/testconfiguration.cpp
@@ -74,6 +76,7 @@ file(GLOB UNITTEST_SRC_FILES
     toutf8/toutf8.cpp
 
     esm4/includes.cpp
+    esm4/testalternatetexture.cpp
     compiler/testfalloutcorpus.cpp
 
     esm4/testloadnavm.cpp

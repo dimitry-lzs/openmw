@@ -2088,6 +2088,15 @@ namespace MWMechanics
         return false;
     }
 
+    std::optional<osg::Vec3f> Actors::getAnimationRootTravel(
+        const MWWorld::Ptr& ptr, std::string_view groupName, bool whole) const
+    {
+        const auto iter = mIndex.find(ptr.mRef);
+        if (iter != mIndex.end())
+            return iter->second->getCharacterController().getAnimationRootTravel(groupName, whole);
+        return std::nullopt;
+    }
+
     float Actors::getAnimationCompletion(const MWWorld::Ptr& ptr, std::string_view groupName) const
     {
         const auto iter = mIndex.find(ptr.mRef);

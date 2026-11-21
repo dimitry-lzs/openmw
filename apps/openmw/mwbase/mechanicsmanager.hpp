@@ -208,6 +208,13 @@ namespace MWBase
         /// playing. For driving movement in step with an animation.
         virtual float getAnimationCompletion(const MWWorld::Ptr& ptr, std::string_view groupName) = 0;
 
+        /// How far the accumulation root travels along a group's own track, in the actor's frame: up to
+        /// the frame the group is on while it plays, over the whole group otherwise or when \a whole is
+        /// set. nullopt for a non-actor, or a group the actor has no root track for.
+        virtual std::optional<osg::Vec3f> getAnimationRootTravel(
+            const MWWorld::Ptr& ptr, std::string_view groupName, bool whole)
+            = 0;
+
         virtual bool checkScriptedAnimationPlaying(const MWWorld::Ptr& ptr) const = 0;
 
         /// Save the current animation state of managed references to their RefData.

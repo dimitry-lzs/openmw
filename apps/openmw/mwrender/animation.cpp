@@ -1365,6 +1365,60 @@ namespace MWRender
         return velocity;
     }
 
+    std::optional<osg::Vec3f> Animation::getRootTravel(std::string_view groupname, bool whole) const
+    {
+        if (!mAccumRoot)
+            return std::nullopt;
+
+        std::shared_ptr<AnimSource> source;
+        float start = 0.f;
+        float stop = 0.f;
+        const AnimStateMap::const_iterator state = mStates.find(groupname);
+        if (state != mStates.end())
+        {
+            source = state->second.mSource;
+            start = state->second.mStartTime;
+            stop = whole ? state->second.mStopTime : std::min(state->second.getTime(), state->second.mStopTime);
+        }
+        else
+        {
+            // Look in reverse; last-inserted source has priority.
+            for (auto it = mAnimSources.rbegin(); it != mAnimSources.rend() && source == nullptr; ++it)
+            {
+                const SceneUtil::TextKeyMap& keys = (*it)->getTextKeys();
+                if (!keys.hasGroupStart(groupname))
+                    continue;
+                const std::string startKey = std::string(groupname) + ": start";
+                const std::string stopKey = std::string(groupname) + ": stop";
+                bool hasStart = false;
+                bool hasStop = false;
+                for (auto key = keys.findGroupStart(groupname); key != keys.end(); ++key)
+                {
+                    if (!hasStart && key->second == startKey)
+                    {
+                        start = key->first;
+                        hasStart = true;
+                    }
+                    else if (key->second == stopKey)
+                    {
+                        stop = key->first;
+                        hasStop = true;
+                        break;
+                    }
+                }
+                if (hasStart && hasStop)
+                    source = *it;
+            }
+        }
+        if (source == nullptr)
+            return std::nullopt;
+
+        for (const auto& [name, controller] : source->mControllerMap[0])
+            if (Misc::StringUtils::ciEqual(name, mAccumRoot->getName()))
+                return controller->getTranslation(stop) - controller->getTranslation(start);
+        return std::nullopt;
+    }
+
     void Animation::updatePosition(float oldtime, float newtime, osg::Vec3f& position)
     {
         // Get the difference from the last update, and move the position

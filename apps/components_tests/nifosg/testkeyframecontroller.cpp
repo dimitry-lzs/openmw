@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -164,6 +165,68 @@ namespace NifOsg
             // The splined channel is still driven.
             ASSERT_TRUE(transform.mTranslation.has_value());
             EXPECT_NEAR(transform.mTranslation->x(), 5.f, 0.01f);
+        }
+
+        // dynamicidle_sitstool.kf: "Bip01 NonAccum" has rotation keys and no
+        // translation keys, and the hip height of the seated pose is the
+        // interpolator's own translation.
+        struct RotationOnlyFixture
+        {
+            Nif::NiKeyframeData mData;
+            Nif::NiTransformInterpolator mInterp;
+
+            RotationOnlyFixture()
+            {
+                auto rotations = std::make_shared<Nif::QuaternionKeyMap>();
+                rotations->mInterpolationType = Nif::InterpolationType_Linear;
+                rotations->mKeys.emplace_back(
+                    0.f, Nif::QuaternionKeyMap::KeyType{ osg::Quat(osg::PI_2f, osg::Vec3f(0.f, 0.f, 1.f)), {}, {} });
+                rotations->mKeys.emplace_back(
+                    1.f, Nif::QuaternionKeyMap::KeyType{ osg::Quat(osg::PI_2f, osg::Vec3f(0.f, 0.f, 1.f)), {}, {} });
+                mData.mRotations = rotations;
+                mInterp.mData = Nif::NiKeyframeDataPtr(&mData);
+                mInterp.mDefaultValue.mTranslation = osg::Vec3f(0.f, 0.f, 54.546f);
+                mInterp.mDefaultValue.mRotation = osg::Quat(0.f, 0.f, 0.f, 1.f);
+                mInterp.mDefaultValue.mScale = 1.f;
+            }
+        };
+
+        TEST(NifOsgKeyframeControllerTest, keylessTranslationOfAKeyedInterpolatorHoldsItsDefault)
+        {
+            RotationOnlyFixture fixture;
+            KeyframeController controller(&fixture.mInterp);
+            const auto transform = sample(controller, 0.5f);
+            ASSERT_TRUE(transform.mTranslation.has_value());
+            EXPECT_EQ(*transform.mTranslation, osg::Vec3f(0.f, 0.f, 54.546f));
+            // The keyed channel is still the keys, not the default beside them.
+            ASSERT_TRUE(transform.mRotation.has_value());
+            EXPECT_NEAR(transform.mRotation->z(), std::sin(osg::PI_4f), 1e-5f);
+        }
+
+        TEST(NifOsgKeyframeControllerTest, keylessTranslationWithASentinelDefaultStaysAbsent)
+        {
+            RotationOnlyFixture fixture;
+            fixture.mInterp.mDefaultValue.mTranslation
+                = osg::Vec3f(sUnusedComponent, sUnusedComponent, sUnusedComponent);
+            KeyframeController controller(&fixture.mInterp);
+            const auto transform = sample(controller, 0.5f);
+            EXPECT_FALSE(transform.mTranslation.has_value());
+            EXPECT_TRUE(transform.mRotation.has_value());
+        }
+
+        TEST(NifOsgKeyframeControllerTest, keyedTranslationIgnoresTheDefault)
+        {
+            RotationOnlyFixture fixture;
+            auto translations = std::make_shared<Nif::Vector3KeyMap>();
+            translations->mInterpolationType = Nif::InterpolationType_Linear;
+            translations->mKeys.emplace_back(0.f, Nif::Vector3KeyMap::KeyType{ osg::Vec3f(1.f, 0.f, 0.f), {}, {} });
+            translations->mKeys.emplace_back(1.f, Nif::Vector3KeyMap::KeyType{ osg::Vec3f(3.f, 0.f, 0.f), {}, {} });
+            fixture.mData.mTranslations = translations;
+            KeyframeController controller(&fixture.mInterp);
+            const auto transform = sample(controller, 0.5f);
+            ASSERT_TRUE(transform.mTranslation.has_value());
+            EXPECT_NEAR(transform.mTranslation->x(), 2.f, 1e-5f);
+            EXPECT_NEAR(transform.mTranslation->z(), 0.f, 1e-5f);
         }
 
         // Data-less NiTransformInterpolators keep working the way they did

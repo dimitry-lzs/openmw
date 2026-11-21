@@ -22,6 +22,17 @@ uniform sampler2D normalMap;
 varying vec2 normalMapUV;
 #endif
 
+#if @faceGenMap
+// FO3/FNV skin: the FaceGen texture offset of the actor's race and face, centred on 0.5
+uniform sampler2D faceGenMap;
+#endif
+
+#if @hairLayerMap
+// FO3/FNV hair: a second layer blended over the diffuse texture by its own alpha
+uniform sampler2D hairLayerMap;
+uniform vec3 hairTint;
+#endif
+
 varying float euclideanDepth;
 varying float linearDepth;
 
@@ -60,6 +71,21 @@ void main()
 #endif
 
     gl_FragData[0].a *= coveragePreservingAlphaScale(diffuseMap, diffuseMapUV);
+
+#if @faceGenMap
+    // SKIN2000.pso: (base + 2 * (FaceGenMap0 - 0.5)) * (4 * FaceGenMap1). The second map is FaceGen's
+    // detail modulation texture, where 64 of 255 means "no change" (hence the 4); nothing in the game
+    // supplies one, so it drops out and the skin texture is drawn as authored plus the offset.
+    gl_FragData[0].xyz = max(gl_FragData[0].xyz + 2.0 * (texture2D(faceGenMap, diffuseMapUV).xyz - 0.5), 0.0);
+#endif
+
+#if @hairLayerMap
+    // SM3002.pso: lerp(base, layer, layer.a) * (1 + 2 * vertexGreen * (HairTint - 0.5)). The vertex
+    // colour is a tint weight here, not a colour; a tint of 0.5 leaves the texture as authored.
+    vec4 hairLayer = texture2D(hairLayerMap, diffuseMapUV);
+    gl_FragData[0].xyz = mix(gl_FragData[0].xyz, hairLayer.xyz, hairLayer.a);
+    gl_FragData[0].xyz *= max(1.0 + 2.0 * passColor.g * (hairTint - 0.5), 0.0);
+#endif
 #else
     gl_FragData[0] = vec4(1.0);
 #endif

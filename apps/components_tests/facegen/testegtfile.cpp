@@ -38,61 +38,84 @@ namespace FaceGen
             return data;
         }
 
-        osg::ref_ptr<osg::Image> makeBase(int size, std::uint8_t r, std::uint8_t g, std::uint8_t b)
+        // 2 rows x 1 column, one sym mode whose red plane differs per row: +40 in
+        // the first stored row, -40 in the second. Green and blue are zero.
+        std::string makeTwoRowEgt()
         {
-            osg::ref_ptr<osg::Image> image = new osg::Image;
-            image->allocateImage(size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE);
-            for (int i = 0; i < size * size; ++i)
-            {
-                unsigned char* pixel = image->data() + i * 4;
-                pixel[0] = r;
-                pixel[1] = g;
-                pixel[2] = b;
-                pixel[3] = 255;
-            }
-            return image;
+            std::string data = "FREGT003";
+            append<std::uint32_t>(data, 2); // rows
+            append<std::uint32_t>(data, 1); // cols
+            append<std::uint32_t>(data, 1); // sym modes
+            append<std::uint32_t>(data, 0); // asym modes
+            append<std::uint32_t>(data, 81); // basis version
+            data.append(36, '\0');
+            append(data, 1.f);
+            append<std::int8_t>(data, 40);
+            append<std::int8_t>(data, -40);
+            data.append(4, '\0');
+            return data;
         }
 
-        TEST(FaceGenEgtFileTest, appliesPlanarChannelDeltas)
+        TEST(FaceGenEgtFileTest, encodesOffsetsAroundMidGreyAtHalfAmplitude)
         {
             std::istringstream stream(makeEgt(1.f));
             const EgtFile file(stream);
             EXPECT_EQ(file.getRowCount(), 2u);
             EXPECT_EQ(file.getColumnCount(), 2u);
             const float sym[1] = { 2.f };
-            // deltas: R +20, G -20, B +40 on every texel
-            osg::ref_ptr<osg::Image> result = file.apply(*makeBase(2, 100, 100, 250), sym);
-            ASSERT_NE(result, nullptr);
-            ASSERT_EQ(result->s(), 2);
-            const unsigned char* pixel = result->data();
-            EXPECT_EQ(pixel[0], 120); // 100 + 20
-            EXPECT_EQ(pixel[1], 80); // 100 - 20
-            EXPECT_EQ(pixel[2], 255); // 250 + 40 clamped
-            EXPECT_EQ(pixel[3], 255); // alpha preserved
+            // offsets: R +20, G -20, B +40 on every texel
+            osg::ref_ptr<osg::Image> map = file.createFaceGenMap(sym);
+            ASSERT_NE(map, nullptr);
+            ASSERT_EQ(map->s(), 2);
+            ASSERT_EQ(map->t(), 2);
+            for (int i = 0; i < 4; ++i)
+            {
+                const unsigned char* pixel = map->data() + i * 4;
+                EXPECT_EQ(pixel[0], 138); // 128 + 20 / 2
+                EXPECT_EQ(pixel[1], 118); // 128 - 20 / 2
+                EXPECT_EQ(pixel[2], 148); // 128 + 40 / 2
+                EXPECT_EQ(pixel[3], 255);
+            }
         }
 
-        TEST(FaceGenEgtFileTest, clampsBelowZero)
+        TEST(FaceGenEgtFileTest, scalesOffsetsByTheModeScale)
+        {
+            std::istringstream stream(makeEgt(0.5f));
+            const EgtFile file(stream);
+            const float sym[1] = { 4.f };
+            // 4 * 0.5 * (+10, -10, +20) = (+20, -20, +40)
+            osg::ref_ptr<osg::Image> map = file.createFaceGenMap(sym);
+            ASSERT_NE(map, nullptr);
+            EXPECT_EQ(map->data()[0], 138);
+            EXPECT_EQ(map->data()[1], 118);
+            EXPECT_EQ(map->data()[2], 148);
+        }
+
+        TEST(FaceGenEgtFileTest, clampsOffsetsBeyondTheEncodableRange)
         {
             std::istringstream stream(makeEgt(1.f));
             const EgtFile file(stream);
-            const float sym[1] = { 3.f }; // G delta = -30
-            osg::ref_ptr<osg::Image> result = file.apply(*makeBase(2, 0, 5, 0), sym);
-            ASSERT_NE(result, nullptr);
-            EXPECT_EQ(result->data()[1], 0); // 5 - 30 clamped
+            const float sym[1] = { 30.f }; // R +300, G -300, B +600
+            osg::ref_ptr<osg::Image> map = file.createFaceGenMap(sym);
+            ASSERT_NE(map, nullptr);
+            EXPECT_EQ(map->data()[0], 255);
+            EXPECT_EQ(map->data()[1], 0);
+            EXPECT_EQ(map->data()[2], 255);
         }
 
-        TEST(FaceGenEgtFileTest, bakesAtBaseResolution)
+        TEST(FaceGenEgtFileTest, storesTheBasisBottomRowFirst)
         {
-            std::istringstream stream(makeEgt(1.f));
+            std::istringstream stream(makeTwoRowEgt());
             const EgtFile file(stream);
             const float sym[1] = { 1.f };
-            osg::ref_ptr<osg::Image> result = file.apply(*makeBase(4, 100, 100, 100), sym);
-            ASSERT_NE(result, nullptr);
-            EXPECT_EQ(result->s(), 4);
-            EXPECT_EQ(result->t(), 4);
-            // Uniform delta field: every baked texel gets the same shift regardless of interpolation.
-            for (int i = 0; i < 16; ++i)
-                EXPECT_EQ(result->data()[i * 4], 110);
+            osg::ref_ptr<osg::Image> map = file.createFaceGenMap(sym);
+            ASSERT_NE(map, nullptr);
+            ASSERT_EQ(map->s(), 1);
+            ASSERT_EQ(map->t(), 2);
+            // The basis grid is bottom-up and a DDS top-down: the first stored
+            // row (+40) lands in the image's last row.
+            EXPECT_EQ(map->data(0, 0)[0], 108); // 128 - 40 / 2
+            EXPECT_EQ(map->data(0, 1)[0], 148); // 128 + 40 / 2
         }
 
         TEST(FaceGenEgtFileTest, throwsOnBadMagic)
@@ -117,26 +140,36 @@ namespace FaceGen
             EXPECT_THROW(EgtFile{ stream }, std::runtime_error);
         }
 
-        TEST(FaceGenEgtFileTest, zeroCoefficientsReproduceBase)
+        TEST(FaceGenEgtFileTest, zeroCoefficientsGiveTheNeutralMap)
         {
             std::istringstream stream(makeEgt(1.f));
             const EgtFile file(stream);
             const float sym[1] = { 0.f };
-            osg::ref_ptr<osg::Image> result = file.apply(*makeBase(2, 12, 34, 56), sym);
-            ASSERT_NE(result, nullptr);
-            const unsigned char* pixel = result->data();
-            EXPECT_EQ(pixel[0], 12);
-            EXPECT_EQ(pixel[1], 34);
-            EXPECT_EQ(pixel[2], 56);
+            osg::ref_ptr<osg::Image> map = file.createFaceGenMap(sym);
+            ASSERT_NE(map, nullptr);
+            const unsigned char* pixel = map->data();
+            EXPECT_EQ(pixel[0], 128);
+            EXPECT_EQ(pixel[1], 128);
+            EXPECT_EQ(pixel[2], 128);
         }
 
-        TEST(FaceGenEgtFileTest, emptyCoefficientsReproduceBase)
+        TEST(FaceGenEgtFileTest, emptyCoefficientsGiveTheNeutralMap)
         {
             std::istringstream stream(makeEgt(1.f));
             const EgtFile file(stream);
-            osg::ref_ptr<osg::Image> result = file.apply(*makeBase(2, 7, 8, 9), {});
-            ASSERT_NE(result, nullptr);
-            EXPECT_EQ(result->data()[0], 7);
+            osg::ref_ptr<osg::Image> map = file.createFaceGenMap({});
+            ASSERT_NE(map, nullptr);
+            EXPECT_EQ(map->data()[0], 128);
+        }
+
+        TEST(FaceGenEgtFileTest, ignoresCoefficientsBeyondTheModeCount)
+        {
+            std::istringstream stream(makeEgt(1.f));
+            const EgtFile file(stream);
+            const float sym[3] = { 2.f, 100.f, -100.f };
+            osg::ref_ptr<osg::Image> map = file.createFaceGenMap(sym);
+            ASSERT_NE(map, nullptr);
+            EXPECT_EQ(map->data()[0], 138);
         }
 
         TEST(FaceGenEgtFileTest, skipsAsymmetricModes)
@@ -150,48 +183,10 @@ namespace FaceGen
             data.append(12, '\x7f'); // large asym deltas that must NOT be applied
             std::istringstream stream(data);
             const EgtFile file(stream);
-            const float sym[1] = { 1.f };
-            osg::ref_ptr<osg::Image> result = file.apply(*makeBase(2, 100, 100, 100), sym);
-            ASSERT_NE(result, nullptr);
-            EXPECT_EQ(result->data()[0], 110); // sym-only: 100 + 10
-        }
-
-        TEST(FaceGenEgtFileTest, decodesDxt1BaseImages)
-        {
-            // One hand-encoded DXT1 block: c0 = pure red (0xf800), c1 = pure blue
-            // (0x001f), c0 > c1 so the palette is [red, blue, 2/3red+1/3blue,
-            // 1/3red+2/3blue]. Row 0 uses indices 0,1,2,3 then the rest index 0.
-            osg::ref_ptr<osg::Image> base = new osg::Image;
-            unsigned char* block = new unsigned char[8]{ 0x00, 0xf8, 0x1f, 0x00, 0b11100100, 0, 0, 0 };
-            base->setImage(4, 4, 1, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, GL_UNSIGNED_BYTE,
-                block, osg::Image::USE_NEW_DELETE);
-
-            std::istringstream stream(makeEgt(1.f));
-            const EgtFile file(stream);
-            const float zero[1] = { 0.f }; // no tint: output must reproduce the decoded base
-            osg::ref_ptr<osg::Image> result = file.apply(*base, zero);
-            ASSERT_NE(result, nullptr);
-            const unsigned char* p = result->data();
-            EXPECT_EQ(p[0], 255); // texel 0: red
-            EXPECT_EQ(p[2], 0);
-            EXPECT_EQ(p[4], 0); // texel 1: blue
-            EXPECT_EQ(p[6], 255);
-            EXPECT_EQ(p[8], 170); // texel 2: 2/3 red
-            EXPECT_EQ(p[10], 85);
-            EXPECT_EQ(p[12], 85); // texel 3: 1/3 red
-            EXPECT_EQ(p[14], 170);
-            EXPECT_EQ(p[3], 255); // opaque alpha throughout
-        }
-
-        TEST(FaceGenEgtFileTest, baseSmallerThanBasisWorks)
-        {
-            std::istringstream stream(makeEgt(1.f));
-            const EgtFile file(stream);
-            const float sym[1] = { 1.f };
-            osg::ref_ptr<osg::Image> result = file.apply(*makeBase(1, 100, 100, 100), sym);
-            ASSERT_NE(result, nullptr);
-            EXPECT_EQ(result->s(), 1);
-            EXPECT_EQ(result->data()[0], 110);
+            const float sym[1] = { 2.f };
+            osg::ref_ptr<osg::Image> map = file.createFaceGenMap(sym);
+            ASSERT_NE(map, nullptr);
+            EXPECT_EQ(map->data()[0], 138); // sym-only: 128 + 20 / 2
         }
     }
 }

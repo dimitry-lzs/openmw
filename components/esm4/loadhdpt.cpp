@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <vector>
 
 #include "reader.hpp"
 //#include "writer.hpp"
@@ -102,9 +103,23 @@ void ESM4::HeadPart::load(ESM4::Reader& reader)
             case ESM::fourCC("PNAM"):
                 reader.get(mType);
                 break;
+            case ESM::fourCC("MODS"):
+            {
+                std::vector<char> data(subHdr.dataSize);
+                if (!data.empty() && !reader.get(data.data(), data.size()))
+                    throw std::runtime_error("ESM4::HDPT::load - failed to read MODS");
+                mAlternateTextures = decodeAlternateTextures(data);
+                mAlternateTextureSets.clear();
+                for (const AlternateTexture& texture : mAlternateTextures)
+                {
+                    ESM::FormId32 id = texture.mTextureSet;
+                    reader.adjustFormId(id);
+                    mAlternateTextureSets.push_back(ESM::FormId::fromUint32(id));
+                }
+                break;
+            }
             case ESM::fourCC("MODT"): // Model data
             case ESM::fourCC("MODC"):
-            case ESM::fourCC("MODS"):
             case ESM::fourCC("MODF"):
             case ESM::fourCC("ENLM"):
             case ESM::fourCC("XFLG"):

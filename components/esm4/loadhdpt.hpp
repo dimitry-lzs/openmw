@@ -30,10 +30,13 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include <components/esm/defs.hpp>
 #include <components/esm/formid.hpp>
 #include <components/esm/path.hpp>
+
+#include "alternatetexture.hpp"
 
 namespace ESM4
 {
@@ -73,6 +76,12 @@ namespace ESM4
         };
 
         std::vector<ESM::FormId> mExtraParts;
+
+        // FO3/FNV: texture sets the part puts on shapes of its mesh in place of
+        // the mesh's own (form ids as stored; see mAlternateTextureSets).
+        std::vector<AlternateTexture> mAlternateTextures;
+        // The texture set of each entry above, mapped to the load order.
+        std::vector<ESM::FormId> mAlternateTextureSets;
 
         std::array<std::string, 3> mTriFile;
         ESM::FormId mBaseTexture;

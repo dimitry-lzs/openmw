@@ -790,6 +790,14 @@ namespace MWMechanics
             return false;
     }
 
+    std::optional<osg::Vec3f> MechanicsManager::getAnimationRootTravel(
+        const MWWorld::Ptr& ptr, std::string_view groupName, bool whole)
+    {
+        if (ptr.getClass().isActor())
+            return mActors.getAnimationRootTravel(ptr, groupName, whole);
+        return std::nullopt;
+    }
+
     float MechanicsManager::getAnimationCompletion(const MWWorld::Ptr& ptr, std::string_view groupName)
     {
         if (ptr.getClass().isActor())

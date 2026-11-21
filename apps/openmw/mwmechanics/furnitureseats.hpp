@@ -29,7 +29,7 @@ namespace MWMechanics
         // bounds plus the agent radius eat the strip of floor it stands on),
         // and the last stretch from here to it is walked, not pathed.
         osg::Vec3f mApproachPosition;
-        osg::Vec3f mSeatPosition; // world-space seat spot the actor is slid onto
+        osg::Vec3f mSeatPosition; // world-space seat spot the enter animation carries the actor to
         // The actor faces the approach heading for the whole enter animation
         // and the seated heading from the moment the seated loop takes over;
         // the enter animation itself carries the body between the two (see
@@ -37,6 +37,37 @@ namespace MWMechanics
         float mApproachHeading = 0.f; // world-space heading from the entry spot toward the seat
         float mHeading = 0.f; // world-space seated heading (z rotation)
     };
+
+    /// An offset in an actor's own frame (x to its right, y ahead, z up) as a
+    /// world-space displacement, for an actor with the given heading.
+    osg::Vec3f actorFrameToWorld(const osg::Vec3f& local, float heading);
+
+    /// How far a sphere swept from \a from along \a direction (unit length)
+    /// travels before it touches \a contact, a point on what it hit. Never
+    /// negative: a sphere already in touch travels nothing.
+    float sweptSphereTravel(
+        const osg::Vec3f& from, const osg::Vec3f& direction, float radius, const osg::Vec3f& contact);
+
+    /// A spot of walkable ground an actor that has just stood up could step
+    /// to, how far off it is, and whether the straight way there is clear.
+    struct WayOff
+    {
+        osg::Vec3f mPosition;
+        float mDistance = 0.f;
+        bool mClear = false;
+    };
+
+    /// The spot to step to: the nearest with a clear way to it, or failing
+    /// that the nearest. Empty when there are none.
+    std::optional<std::size_t> chooseWayOff(const std::vector<WayOff>& candidates);
+
+    /// Where an actor is once an enter animation's root track has carried it
+    /// \a travel (world space). The track is authored from the entry marker;
+    /// an actor that began a little off the marker (\a start) is brought onto
+    /// the track over the first part of the animation (\a completion, 0 to 1),
+    /// so it ends on the seat exactly without a visible correction.
+    osg::Vec3f followEnterTrack(
+        const osg::Vec3f& start, const osg::Vec3f& entry, const osg::Vec3f& travel, float completion);
 
     /// The ground another actor's body covers: where it stands, and the
     /// radius of its collision shape in the horizontal plane.
@@ -107,12 +138,27 @@ namespace MWMechanics
         void noteSatDown(const MWWorld::Ptr& actor);
         bool consumeSatDown(const MWWorld::Ptr& actor);
 
-        /// Drop all claims (new game / load); the marker cache stays valid.
+        /// Record that an actor walked up to a seat and could not get within
+        /// reach of its entry marker. A seat this has happened to
+        /// sMaxFailedApproaches times is no longer offered: its marker is
+        /// behind something, and every further try is a walk up to that and
+        /// a shrug. \a forGood says the way was shut by the room itself
+        /// (a wall, the furniture next to it) rather than possibly by
+        /// someone standing there, and takes the seat out at once.
+        void noteFailedApproach(const SeatTarget& seat, bool forGood);
+        static constexpr int sMaxFailedApproaches = 2;
+
+        /// Whether an actor holds a seat, sitting on it or on its way there.
+        bool hasClaim(const MWWorld::ConstPtr& actor) const;
+
+        /// Drop all claims and approach records (new game / load); the marker
+        /// cache stays valid.
         void clearClaims();
 
     private:
         std::map<std::pair<ESM::RefNum, int>, ESM::RefNum> mClaims;
         std::set<ESM::RefNum> mSatDown;
+        std::map<std::pair<ESM::RefNum, int>, int> mFailedApproaches;
         std::map<ESM::FormId, std::vector<SceneUtil::FurnitureMarker>> mMarkers;
 
         const std::vector<SceneUtil::FurnitureMarker>& markersFor(const MWWorld::Ptr& furniture);

@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <optional>
 
 #include <components/nif/controller.hpp>
 #include <components/nif/data.hpp>
@@ -50,6 +52,12 @@ namespace NifOsg
                 block.mInterpolator = Nif::NiInterpolatorPtr(&mInterp);
                 mSequence.mControlledBlocks.push_back(block);
             }
+        };
+
+        struct FixedTime : SceneUtil::ControllerSource
+        {
+            float mValue = 1.f;
+            float getValue(osg::NodeVisitor*) override { return mValue; }
         };
 
         bool hasTextKey(const SceneUtil::TextKeyMap& keys, float time, std::string_view text)
@@ -192,6 +200,116 @@ namespace NifOsg
             const auto it = holder.mKeyframeControllers.find("Bip01");
             ASSERT_NE(it, holder.mKeyframeControllers.end());
             EXPECT_EQ(it->second->getTranslation(1.f), osg::Vec3f(5.f, 6.f, 7.f));
+        }
+
+        // The rig rests with a quarter turn on the accum root and none on its
+        // "NonAccum" child. Sequences that leave both alone need the root's
+        // rest rotation; sequences that key the whole turn on the child need
+        // the root at identity. dynamicidle_sitstool.kf is of the second kind
+        // and has no root block, which sat actors a quarter turn off stools.
+        struct KeyedChildFixture : SequenceFixture
+        {
+            Nif::NiKeyframeData mChildData;
+            Nif::NiTransformInterpolator mChildInterp;
+
+            explicit KeyedChildFixture(bool keyed)
+            {
+                mSequence.mAccumRootName = "Bip01";
+                if (keyed)
+                {
+                    auto rotations = std::make_shared<Nif::QuaternionKeyMap>();
+                    rotations->mInterpolationType = Nif::InterpolationType_Linear;
+                    rotations->mKeys.emplace_back(0.5f,
+                        Nif::QuaternionKeyMap::KeyType{ osg::Quat(osg::PI_2f, osg::Vec3f(0.f, 0.f, 1.f)), {}, {} });
+                    mChildData.mRotations = rotations;
+                }
+                mChildInterp.mRecordType = Nif::RC_NiTransformInterpolator;
+                mChildInterp.mData = Nif::NiKeyframeDataPtr(&mChildData);
+                mChildInterp.mDefaultValue.mTranslation = osg::Vec3f(0.f, 0.f, 54.546f);
+                mChildInterp.mDefaultValue.mRotation = osg::Quat(0.f, 0.f, 0.f, 1.f);
+                mChildInterp.mDefaultValue.mScale = 1.f;
+                Nif::ControlledBlock block;
+                block.mNodeName = "Bip01 NonAccum";
+                block.mInterpolator = Nif::NiInterpolatorPtr(&mChildInterp);
+                mSequence.mControlledBlocks.push_back(block);
+            }
+        };
+
+        std::optional<osg::Quat> accumRootRotation(SequenceFixture& fixture)
+        {
+            Nif::NIFFile file(testKf);
+            file.mRoots.push_back(&fixture.mSequence);
+            SceneUtil::KeyframeHolder holder;
+            Loader::loadKf(Nif::FileView(file), holder);
+            const auto it = holder.mKeyframeControllers.find("Bip01");
+            if (it == holder.mKeyframeControllers.end())
+                return std::nullopt;
+            // The holder's controllers are shared; each user samples a copy with its own clock.
+            const osg::ref_ptr<SceneUtil::KeyframeController> controller
+                = osg::clone(it->second.get(), osg::CopyOp::SHALLOW_COPY);
+            controller->setSource(std::make_shared<FixedTime>());
+            return controller->getCurrentTransformation(nullptr).mRotation;
+        }
+
+        TEST(NifOsgKeyframeLoaderTest, accumRootWithoutBlockIsIdentityWhenTheChildKeysTheTurn)
+        {
+            KeyedChildFixture fixture(true);
+            const std::optional<osg::Quat> rotation = accumRootRotation(fixture);
+            ASSERT_TRUE(rotation.has_value());
+            EXPECT_NEAR(rotation->w(), 1.f, 1e-5f);
+            EXPECT_NEAR(rotation->z(), 0.f, 1e-5f);
+        }
+
+        TEST(NifOsgKeyframeLoaderTest, accumRootWithoutBlockKeepsItsRestRotationWhenTheChildIsNotKeyed)
+        {
+            KeyedChildFixture fixture(false);
+            EXPECT_FALSE(accumRootRotation(fixture).has_value());
+        }
+
+        TEST(NifOsgKeyframeLoaderTest, accumRootWithoutBlockKeepsItsRestRotationWithoutAChildBlock)
+        {
+            SequenceFixture fixture;
+            fixture.mSequence.mAccumRootName = "Bip01";
+            EXPECT_FALSE(accumRootRotation(fixture).has_value());
+        }
+
+        // mtidle.kf: the child's rotation is an unsplined B-spline channel with
+        // a constant beside it, which the engine does not apply to ordinary
+        // bones; the turn stays on the root's rest rotation.
+        TEST(NifOsgKeyframeLoaderTest, accumRootWithoutBlockKeepsItsRestRotationWhenTheChildRotationIsUnsplined)
+        {
+            SequenceFixture fixture;
+            fixture.mSequence.mAccumRootName = "Bip01";
+            Nif::NiBSplineData splineData;
+            Nif::NiBSplineBasisData basisData;
+            basisData.mNumControlPoints = 4;
+            for (int i = 0; i < 12; ++i)
+                splineData.mCompactControlPoints.push_back(0);
+            Nif::NiBSplineCompTransformInterpolator splineInterp;
+            splineInterp.mRecordType = Nif::RC_NiBSplineCompTransformInterpolator;
+            splineInterp.mStartTime = 0.5f;
+            splineInterp.mStopTime = 2.5f;
+            splineInterp.mSplineData = Nif::NiBSplineDataPtr(&splineData);
+            splineInterp.mBasisData = Nif::NiBSplineBasisDataPtr(&basisData);
+            splineInterp.mTranslationHandle = 0;
+            splineInterp.mRotationHandle = 0xFFFF;
+            splineInterp.mScaleHandle = 0xFFFF;
+            splineInterp.mTranslationOffset = 0.f;
+            splineInterp.mTranslationHalfRange = 1.f;
+            splineInterp.mRotationOffset = 0.f;
+            splineInterp.mRotationHalfRange = 0.f;
+            splineInterp.mScaleOffset = 0.f;
+            splineInterp.mScaleHalfRange = 0.f;
+            splineInterp.mValue.mRotation = osg::Quat(osg::PI_2f, osg::Vec3f(0.f, 0.f, 1.f));
+            Nif::ControlledBlock block;
+            block.mNodeName = "Bip01 NonAccum";
+            block.mInterpolator = Nif::NiInterpolatorPtr(&splineInterp);
+            fixture.mSequence.mControlledBlocks.push_back(block);
+            EXPECT_FALSE(accumRootRotation(fixture).has_value());
+
+            splineInterp.mRotationHandle = 0;
+            ASSERT_TRUE(accumRootRotation(fixture).has_value());
+            EXPECT_NEAR(accumRootRotation(fixture)->w(), 1.f, 1e-5f);
         }
 
         TEST(NifOsgKeyframeLoaderTest, sequenceWithoutUsableBlocksYieldsEmptyHolder)

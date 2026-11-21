@@ -49,6 +49,31 @@ namespace SceneUtil
         return 0.f;
     }
 
+    osg::Vec3f seatOffset(FurnitureMarkerKind kind)
+    {
+        switch (kind)
+        {
+            case FurnitureMarkerKind::ChairFront:
+                return osg::Vec3f(-0.03f, 55.43f, 0.f);
+            case FurnitureMarkerKind::ChairLeft:
+                return osg::Vec3f(0.06f, 50.72f, 0.f);
+            case FurnitureMarkerKind::ChairRight:
+                return osg::Vec3f(0.07f, 50.72f, 0.f);
+            case FurnitureMarkerKind::ChairBack:
+                return osg::Vec3f(-0.08f, 54.73f, 0.f);
+            case FurnitureMarkerKind::Stool:
+                return osg::Vec3f(-18.95f, 47.20f, 0.f);
+        }
+        return osg::Vec3f();
+    }
+
+    float standingHeadingOffset(FurnitureMarkerKind kind)
+    {
+        // The files give the body's facing counter-clockwise; headings here run
+        // clockwise. Chair exits end at +172.58 degrees, the stool's at +171.62.
+        return osg::DegreesToRadians(kind == FurnitureMarkerKind::Stool ? -171.62f : -172.58f);
+    }
+
     std::vector<FurnitureMarker> getFurnitureMarkers(const Nif::NIFFile& file, std::uint32_t activeMask)
     {
         // Bits 30/31 of MNAM are family flags (0x40000000 observed on sit

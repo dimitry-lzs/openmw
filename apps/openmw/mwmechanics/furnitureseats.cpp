@@ -39,6 +39,54 @@ namespace MWMechanics
         constexpr float sOnSeatHeight = 64.f;
     }
 
+    osg::Vec3f actorFrameToWorld(const osg::Vec3f& local, float heading)
+    {
+        // Headings run clockwise from +Y: ahead is (sin, cos), right is (cos, -sin).
+        const float sin = std::sin(heading);
+        const float cos = std::cos(heading);
+        return osg::Vec3f(local.x() * cos + local.y() * sin, -local.x() * sin + local.y() * cos, local.z());
+    }
+
+    float sweptSphereTravel(
+        const osg::Vec3f& from, const osg::Vec3f& direction, float radius, const osg::Vec3f& contact)
+    {
+        const osg::Vec3f toContact = contact - from;
+        const float along = toContact * direction;
+        const float aside2 = std::max(0.f, toContact.length2() - along * along);
+        // The centre is a radius from the contact when they touch; it is
+        // short of the contact's foot on the line by the rest of that.
+        return std::max(0.f, along - std::sqrt(std::max(0.f, radius * radius - aside2)));
+    }
+
+    std::optional<std::size_t> chooseWayOff(const std::vector<WayOff>& candidates)
+    {
+        std::optional<std::size_t> best;
+        for (std::size_t i = 0; i < candidates.size(); ++i)
+        {
+            if (!best.has_value())
+            {
+                best = i;
+                continue;
+            }
+            const WayOff& held = candidates[*best];
+            const WayOff& candidate = candidates[i];
+            if (candidate.mClear != held.mClear ? candidate.mClear : candidate.mDistance < held.mDistance)
+                best = i;
+        }
+        return best;
+    }
+
+    osg::Vec3f followEnterTrack(
+        const osg::Vec3f& start, const osg::Vec3f& entry, const osg::Vec3f& travel, float completion)
+    {
+        // The walk-up part of the animation is where a sideways shift reads as
+        // part of the stride; by the time the body lowers it is on the track.
+        constexpr float blendSpan = 0.4f;
+        const float t = std::clamp(completion / blendSpan, 0.f, 1.f);
+        const float remaining = 1.f - t * t * (3.f - 2.f * t);
+        return entry + travel + (start - entry) * remaining;
+    }
+
     std::optional<std::size_t> findOverlappingFootprint(
         const osg::Vec3f& spot, float radius, const std::vector<ActorFootprint>& others)
     {
@@ -173,21 +221,17 @@ namespace MWMechanics
             {
                 if (isClaimed(furniture, marker.mSlot))
                     continue;
+                if (const auto failed = mFailedApproaches.find({ furniture.getCellRef().getRefNum(), marker.mSlot });
+                    failed != mFailedApproaches.end() && failed->second >= sMaxFailedApproaches)
+                    continue;
                 const osg::Vec3f entry = refPos.asVec3() + rotation * (marker.mOffset * scale);
                 if ((entry - actorPos).length2() > radius * radius)
                     continue;
                 const float approach = Misc::normalizeAngle(refPos.rot[2] + marker.mHeading);
-                // The seat lies along the approach heading, back at the
-                // model's seat line (the origin plane for chairs, the cushion
-                // row for couches): advance by the offset's component along
-                // the approach direction — the full offset length overshoots
-                // for off-axis markers like couch side cushions. The actor is
-                // slid between the entry spot and this point.
-                const float advance = std::max(0.f,
-                    -(marker.mOffset.x() * std::sin(marker.mHeading) + marker.mOffset.y() * std::cos(marker.mHeading))
-                        * scale);
+                // The seat is where the enter animation ends up, starting from
+                // the marker and facing the approach heading.
                 const osg::Vec3f seat
-                    = entry + osg::Vec3f(std::sin(approach) * advance, std::cos(approach) * advance, 0.f);
+                    = entry + actorFrameToWorld(SceneUtil::seatOffset(marker.mKind) * scale, approach);
                 const float heading = Misc::normalizeAngle(approach + SceneUtil::seatedHeadingOffset(marker.mKind));
                 // mApproachPosition starts at the marker; the caller replaces
                 // it with the nearest walkable ground once it knows the
@@ -297,9 +341,26 @@ namespace MWMechanics
         return mSatDown.erase(actor.getCellRef().getRefNum()) > 0;
     }
 
+    void FurnitureSeats::noteFailedApproach(const SeatTarget& seat, bool forGood)
+    {
+        int& count = mFailedApproaches[{ seat.mFurniture.getCellRef().getRefNum(), seat.mSlot }];
+        count = forGood ? sMaxFailedApproaches : count + 1;
+        if (count >= sMaxFailedApproaches)
+            Log(Debug::Info) << "FurnitureSeats: seat slot " << seat.mSlot << " of "
+                             << seat.mFurniture.getCellRef().getRefId()
+                             << " is out of use: its entry marker cannot be walked to";
+    }
+
+    bool FurnitureSeats::hasClaim(const MWWorld::ConstPtr& actor) const
+    {
+        const ESM::RefNum refNum = actor.getCellRef().getRefNum();
+        return std::any_of(mClaims.begin(), mClaims.end(), [&](const auto& claim) { return claim.second == refNum; });
+    }
+
     void FurnitureSeats::clearClaims()
     {
         mClaims.clear();
         mSatDown.clear();
+        mFailedApproaches.clear();
     }
 }

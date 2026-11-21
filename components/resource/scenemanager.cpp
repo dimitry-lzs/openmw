@@ -25,6 +25,8 @@
 
 #include <components/debug/debuglog.hpp>
 
+#include <components/facegen/paths.hpp>
+
 #include <components/nifosg/controller.hpp>
 #include <components/nifosg/nifloader.hpp>
 
@@ -975,7 +977,11 @@ namespace Resource
             osg::ref_ptr<Shader::ShaderVisitor> shaderVisitor(createShaderVisitor());
             loaded->accept(*shaderVisitor);
 
-            if (canOptimize(path.value()))
+            // A mesh with a FaceGen shape basis is reshaped per actor from that file, which lists
+            // one offset per vertex in the order and the frame the mesh stores them in. Flattening a
+            // node transform into the vertices or merging two shapes breaks that pairing -- and takes
+            // away the shape nodes a hair mesh is told apart by ("Hat", "NoHat").
+            if (canOptimize(path.value()) && !FaceGen::hasShapeBasis(path, *mVFS))
             {
                 SceneUtil::Optimizer optimizer;
                 optimizer.setSharedStateManager(mSharedStateManager, &mSharedStateMutex);

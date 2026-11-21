@@ -2747,6 +2747,13 @@ namespace MWMechanics
         return complete;
     }
 
+    std::optional<osg::Vec3f> CharacterController::getAnimationRootTravel(std::string_view groupName, bool whole) const
+    {
+        if (mAnimation == nullptr)
+            return std::nullopt;
+        return mAnimation->getRootTravel(groupName, whole);
+    }
+
     bool CharacterController::isMovementAnimationControlled() const
     {
         if (mHitState != CharState_None || mDeathState != CharState_None)

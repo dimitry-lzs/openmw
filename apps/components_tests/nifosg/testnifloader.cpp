@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <osg/BlendFunc>
+#include <osg/Material>
 #include <osg/PolygonOffset>
 #include <osgDB/Registry>
 
@@ -390,6 +391,33 @@ osg::Group {
         initShaderProperty(property, Nif::RC_BSShaderPPLightingProperty, Nif::BSSFlag1_VertexAlpha);
         auto result = load();
         EXPECT_EQ(findStateSetWith(*result, osg::StateAttribute::BLENDFUNC), nullptr);
+    }
+
+    // FO3/FNV hair meshes are painted cyan with a varying red: the hair shader reads the green channel as
+    // how strongly the hair tint applies. As a material colour that paint turns light hair teal (Doc
+    // Mitchell's grey), and on dark hair nobody notices.
+    TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldNotUseHairVertexPaintAsMaterialColour)
+    {
+        Nif::BSShaderPPLightingProperty property;
+        property.mTextureSet = nullptr;
+        initShaderProperty(property, Nif::RC_BSShaderPPLightingProperty, Nif::BSSFlag1_Hair | Nif::BSSFlag1_Specular);
+        auto result = load();
+        const osg::StateSet* stateset = findStateSetWith(*result, osg::StateAttribute::MATERIAL);
+        ASSERT_NE(stateset, nullptr);
+        const auto* material = static_cast<const osg::Material*>(stateset->getAttribute(osg::StateAttribute::MATERIAL));
+        EXPECT_EQ(material->getColorMode(), osg::Material::OFF);
+    }
+
+    TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldKeepVertexColoursOfOtherLitShapesAsMaterialColour)
+    {
+        Nif::BSShaderPPLightingProperty property;
+        property.mTextureSet = nullptr;
+        initShaderProperty(property, Nif::RC_BSShaderPPLightingProperty, Nif::BSSFlag1_Specular);
+        auto result = load();
+        const osg::StateSet* stateset = findStateSetWith(*result, osg::StateAttribute::MATERIAL);
+        ASSERT_NE(stateset, nullptr);
+        const auto* material = static_cast<const osg::Material*>(stateset->getAttribute(osg::StateAttribute::MATERIAL));
+        EXPECT_EQ(material->getColorMode(), osg::Material::AMBIENT_AND_DIFFUSE);
     }
 
     TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldOffsetDecalShape)

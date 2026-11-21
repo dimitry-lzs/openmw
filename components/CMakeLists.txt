@@ -198,12 +198,13 @@ add_component_dir (esmterrain
     )
 
 add_component_dir (facegen
-    egmfile
-    egtfile
+    coefficients egmfile
+    egtfile paths
     )
 
 add_component_dir (esm4
     actor
+    alternatetexture
     cellgrid
     common
     dialogue

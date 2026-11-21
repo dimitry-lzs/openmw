@@ -450,6 +450,14 @@ namespace MWRender
         /** Retrieves the velocity (in units per second) that the animation will move. */
         float getVelocity(std::string_view groupname) const;
 
+        /// How far the accumulation root travels along a group's own track, in the actor's frame (x to
+        /// its right, y ahead, z up): from the group's first frame to the frame it is on while it plays,
+        /// and to its last frame when it does not play or \a whole is set. A scripted group moves
+        /// nothing by itself (its accumulation is discarded), so whoever plays one to move an actor --
+        /// onto a chair, say -- reads the path from here instead of inventing one.
+        /// @return nullopt if no animation source has the group or it does not drive the root.
+        std::optional<osg::Vec3f> getRootTravel(std::string_view groupname, bool whole) const;
+
         virtual osg::Vec3f runAnimation(float duration);
 
         void setLoopingEnabled(std::string_view groupname, bool enabled);
