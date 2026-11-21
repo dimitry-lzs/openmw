@@ -70,9 +70,19 @@ namespace MWMechanics
         osg::Vec3f getDestination(const MWWorld::Ptr& actor) const override { return mSeat.mApproachPosition; }
 
         /// Release the seat, stop the seated animation and restore collision;
-        /// safe to call repeatedly. AiSequence calls this when another
-        /// package takes over the front slot while the actor is seated.
+        /// safe to call repeatedly.
         void cleanUp(const MWWorld::Ptr& actor);
+
+        /// Another package takes over the front slot: clean up, and if the
+        /// body was on its way onto the seat, on it or on its way off, put it
+        /// on walkable ground. With collision back on it cannot stay inside
+        /// the furniture, and the package taking over paths from where it is.
+        void interrupt(const MWWorld::Ptr& actor);
+
+        /// For an actor whose furniture package was taken away without being
+        /// run again (a script removing packages): the package could not put
+        /// collision back or get the body off the seat, so do both.
+        static void restoreStranded(const MWWorld::Ptr& actor);
 
     private:
         enum class Stage
@@ -103,11 +113,14 @@ namespace MWMechanics
         float mWalkDuration = 0.f; // time spent in the current walked stretch
         float mWalkStall = 0.f; // time spent in it without gaining ground
         float mWalkClosest = 0.f; // best distance to the target reached in it
-        float mWalkSampleDistance = 0.f; // how far from the target it was when the current speed sample began
-        float mWalkSampleTime = 0.f; // how long that sample has run
-        float mWalkSpeed = 0.f; // the speed it is measured to be closing on the target at
+        float mWalkLastDistance = 0.f; // how far from the target it was a frame ago
+        bool mWalkMeasured = false; // whether that is known yet
+        SpeedSampler mWalkSpeed; // the speed it is measured to be closing on the target at
         float mWalkCommandTime = 0.f; // how long it has been told to walk forward in this stretch
-        bool mWalkMeasured = false;
+        osg::Vec3f mPaceLastPosition; // where the pathed approach was a frame ago
+        bool mPaceMeasured = false; // whether that is known yet
+        SpeedSampler mPace; // the speed the pathed approach is measured to be moving at
+        osg::Vec3f mPlaced; // where this package last put the body (while it moves it itself)
         bool mBraking = false; // told to stop, and coming to rest
         float mBrakeTime = 0.f;
         const char* mWalkEndReason = ""; // why the walked stretch ended, for the log
@@ -152,7 +165,21 @@ namespace MWMechanics
         bool abandon(const MWWorld::Ptr& actor, std::string_view why);
 
         /// Reset the progress trackers a walked stretch is bounded by.
-        void beginWalk();
+        /// \a speed is how fast the body is moving as the stretch begins.
+        void beginWalk(float speed);
+
+        /// Whether something other than this package has moved the actor: it
+        /// is in another space than the furniture, or further than \a reach
+        /// from \a expected, where the package has it. A script or a test rig
+        /// teleports actors; the package must not drag one back.
+        bool movedFromOutside(const MWWorld::Ptr& actor, const osg::Vec3f& expected, float reach) const;
+
+        /// The actor was moved from outside: say so and end the package where
+        /// the actor now is. Always returns true (the package is over).
+        bool giveUpWhereMoved(const MWWorld::Ptr& actor, const osg::Vec3f& expected);
+
+        /// Move the body with collision off, remembering where it was put.
+        void place(const MWWorld::Ptr& actor, const osg::Vec3f& position);
 
         /// Take the actor out of collision until cleanUp puts it back.
         void disableCollision(const MWWorld::Ptr& actor);
@@ -171,6 +198,9 @@ namespace MWMechanics
         /// from onto the nearest walkable ground.
         void returnToGround(const MWWorld::Ptr& actor) const;
 
+        /// Put an actor onto the nearest walkable ground, wherever it stands.
+        static void putOnGround(const MWWorld::Ptr& actor);
+
         /// Whether the actor is standing where the navigator can path from.
         bool isOnNavMesh(const MWWorld::Ptr& actor, const osg::Vec3f& position) const;
 
@@ -182,6 +212,12 @@ namespace MWMechanics
         /// or two off, preferring what a straight step reaches without
         /// passing through anything. Empty when there is none in reach.
         std::optional<osg::Vec3f> wayOffGround(const MWWorld::Ptr& actor, const osg::Vec3f& position) const;
+
+        /// Where to walk to from \a from so as to end up standing clear on
+        /// the walkable ground found at \a ground: a few steps past it, in
+        /// the same direction, where that is walkable and the way is clear,
+        /// and otherwise \a ground itself.
+        osg::Vec3f clearOfTheEdge(const MWWorld::Ptr& actor, const osg::Vec3f& from, const osg::Vec3f& ground) const;
 
         /// Whether a body walking straight from one spot to another would
         /// pass through anything solid.

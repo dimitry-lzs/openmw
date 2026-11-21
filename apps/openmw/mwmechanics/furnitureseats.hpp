@@ -2,6 +2,7 @@
 #define GAME_MWMECHANICS_FURNITURESEATS_H
 
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -49,7 +50,8 @@ namespace MWMechanics
         const osg::Vec3f& from, const osg::Vec3f& direction, float radius, const osg::Vec3f& contact);
 
     /// A spot of walkable ground an actor that has just stood up could step
-    /// to, how far off it is, and whether the straight way there is clear.
+    /// to, how far off it is, and whether the straight way there is clear
+    /// (filled in by chooseWayOff for the spots it asked about).
     struct WayOff
     {
         osg::Vec3f mPosition;
@@ -58,8 +60,47 @@ namespace MWMechanics
     };
 
     /// The spot to step to: the nearest with a clear way to it, or failing
-    /// that the nearest. Empty when there are none.
-    std::optional<std::size_t> chooseWayOff(const std::vector<WayOff>& candidates);
+    /// that the nearest. Empty when there are none. Whether the way to a
+    /// spot is clear costs physics casts, so it is asked spot by spot,
+    /// nearest first, and no further than the first clear one.
+    std::optional<std::size_t> chooseWayOff(
+        std::vector<WayOff>& candidates, const std::function<bool(const WayOff&)>& isClear);
+
+    /// A speed taken over a stretch of frames. Frame times and physics steps
+    /// do not line up, so one frame's travel over its own duration reads as
+    /// up to twice the real speed.
+    class SpeedSampler
+    {
+    public:
+        explicit SpeedSampler(float window)
+            : mWindow(window)
+        {
+        }
+
+        /// Start over, from a speed known (or taken) to hold at this moment.
+        void reset(float speed = 0.f);
+
+        /// One frame: how far it got and how long it lasted. Travel the wrong
+        /// way counts against the sample.
+        void add(float travel, float duration);
+
+        /// The speed over the last complete sample, or the one it was reset
+        /// to until there is one. Never negative.
+        float speed() const { return mSpeed; }
+
+    private:
+        float mWindow;
+        float mTravel = 0.f;
+        float mTime = 0.f;
+        float mSpeed = 0.f;
+    };
+
+    /// How much further a body travels once told to stop, when its speed
+    /// changes by \a rate times its top speed per second (smooth movement).
+    /// The measured speed runs a sample behind, which matters while the body
+    /// is still picking up speed: there it is at least what \a commandTime of
+    /// being told to move has built up. Never taken to be above the top speed.
+    float smoothStoppingDistance(float measuredSpeed, float commandTime, float maxSpeed, float rate);
 
     /// Where an actor is once an enter animation's root track has carried it
     /// \a travel (world space). The track is authored from the entry marker;
@@ -102,6 +143,37 @@ namespace MWMechanics
     /// Radius of an actor's collision shape in the horizontal plane.
     float footprintRadius(const MWWorld::ConstPtr& actor);
 
+    /// Who holds which seat: a furniture reference's marker slot, and the
+    /// actor sitting on it or on its way there.
+    class SeatClaims
+    {
+    public:
+        using Seat = std::pair<ESM::RefNum, int>;
+
+        void claim(const Seat& seat, ESM::RefNum holder) { mClaims[seat] = holder; }
+
+        /// Gives the seat up, unless someone else has it by now.
+        void release(const Seat& seat, ESM::RefNum holder);
+
+        /// Drops the claim whoever holds it.
+        void drop(const Seat& seat) { mClaims.erase(seat); }
+
+        std::optional<ESM::RefNum> holder(const Seat& seat) const;
+
+        /// For a holder that may have lost its claim while it could not hold
+        /// one (out of the scene): takes the seat again if nobody has it, or
+        /// if whoever has it cannot hold it, by \a canHold.
+        /// @return whether \a holder has the seat now.
+        bool keep(const Seat& seat, ESM::RefNum holder, const std::function<bool(ESM::RefNum)>& canHold);
+
+        bool holdsAny(ESM::RefNum holder) const;
+
+        void clear() { mClaims.clear(); }
+
+    private:
+        std::map<Seat, ESM::RefNum> mClaims;
+    };
+
     /// \brief Session-scoped bookkeeping of FNV furniture seats: which
     /// markers are claimed by which actor, plus a per-base-record cache of
     /// the NIF furniture markers. Claims are not persisted into saves (known
@@ -129,7 +201,13 @@ namespace MWMechanics
         std::optional<SeatTarget> findSeatUnderActor(const MWWorld::Ptr& actor);
 
         void claim(const SeatTarget& seat, const MWWorld::Ptr& occupant);
-        void release(const SeatTarget& seat);
+        /// Gives the seat up, unless someone else has it by now.
+        void release(const SeatTarget& seat, const MWWorld::Ptr& occupant);
+        /// For the package of an actor that has been out of the scene: a
+        /// claim counts for nothing while its holder is disabled, so the seat
+        /// may have gone to someone else. Takes it again if it is free.
+        /// @return whether \a occupant has the seat now.
+        bool keepClaim(const SeatTarget& seat, const MWWorld::Ptr& occupant);
 
         /// Record that an actor got as far as sitting down. The sandbox AI
         /// reads this back once the furniture package has ended, to tell a
@@ -151,18 +229,25 @@ namespace MWMechanics
         /// Whether an actor holds a seat, sitting on it or on its way there.
         bool hasClaim(const MWWorld::ConstPtr& actor) const;
 
+        /// Whether an actor is in a state to hold a seat: in the game, alive,
+        /// and with the furniture package in front. One that is not never
+        /// gets to release its seat (a dead actor's packages are not run, a
+        /// script can take a package away), so its claim counts for nothing.
+        static bool canHoldSeat(const MWWorld::Ptr& actor);
+
         /// Drop all claims and approach records (new game / load); the marker
         /// cache stays valid.
         void clearClaims();
 
     private:
-        std::map<std::pair<ESM::RefNum, int>, ESM::RefNum> mClaims;
+        SeatClaims mClaims;
         std::set<ESM::RefNum> mSatDown;
         std::map<std::pair<ESM::RefNum, int>, int> mFailedApproaches;
         std::map<ESM::FormId, std::vector<SceneUtil::FurnitureMarker>> mMarkers;
 
         const std::vector<SceneUtil::FurnitureMarker>& markersFor(const MWWorld::Ptr& furniture);
-        bool isClaimed(const MWWorld::ConstPtr& furniture, int slot) const;
+        /// Drops the claim of a holder that can no longer hold it.
+        bool isClaimed(const MWWorld::ConstPtr& furniture, int slot);
         /// Every unclaimed seat whose entry spot lies within radius of the
         /// actor, unordered.
         std::vector<SeatTarget> collectFreeSeats(const MWWorld::Ptr& actor, float radius);

@@ -1,8 +1,10 @@
 # FNV NPC fidelity: faces, hair, and sitting among real furniture
 
-Branch `feature/fnv-npc-fidelity`. Status: **not committed, awaiting review of
-this report.** The pre-merge review pass (step 6 of the workflow) has not been
-done yet.
+Branch `feature/fnv-npc-fidelity`. Status: **approved and committed
+(`de8a3817cc`, `fd8e6b6c12`); pre-merge review done, its fixes committed on
+top. Not merged, not pushed.** The review's findings are in
+[Pre-merge review](#pre-merge-review) below; it changed the furniture code,
+so its films supersede `saloon-g` as the final-build evidence.
 
 ## Where the project stood
 
@@ -154,7 +156,8 @@ What the instruments could not see
 - In `saloon-d` the camera was inside a wall while in the office. That is
   where the 30-unit defect happened; it was found from the trace and
   re-filmed with an overhead camera (`office-a`).
-- The 3 s give-up was read from the log, not watched.
+- The 3 s give-up was read from the log, not watched. (Watched since, in
+  the review: `saloon-h`.)
 - Per-run logs are overwritten by the next launch. Only `saloon-g` has its
   log kept beside the film; the other numbers were read at the time.
 - Not exercised: back-entry chairs, a start-seated actor with no ground
@@ -162,16 +165,35 @@ What the instruments could not see
 
 ## Performance
 
-- Not measured in isolation; no before/after numbers.
-- Per frame: one sphere sweep while an actor walks the last stretch (under a
-  second per sit), one root-track lookup while an enter or exit plays.
-- Once per stand-up from a seat with no ground at its marker: up to 36
-  navmesh lookups and 216 rays.
-- NPC creation: one offset map per head and one per body replace the
-  full-resolution texture bake. Meshes with a shape basis are no longer
-  optimised (heads and hair only).
-- Observed, not a benchmark: the saloon ran at a mean 76 frames per second
-  with the capture running.
+Measured in the review, on the final build: the saloon cast with two actors
+using furniture, 10,303 frames over 181 s, window capture running
+(`OPENMW_OSG_STATS_LIST=times`, summarised by workspace `tools/osgstats.py`).
+
+| Timer, ms per frame | median | p95 | p99 | max |
+|---|---|---|---|---|
+| whole frame | 16.81 | 24.90 | 31.52 | 97.82 |
+| mechanics (all AI and animation control) | 0.135 | 0.211 | 0.270 | 0.442 |
+| physics | 0.037 | 0.070 | 0.087 | 0.160 |
+| physics worker | 0.077 | 0.168 | 0.272 | 3.067 |
+| cull | 0.879 | 1.187 | 1.808 | 3.108 |
+| draw | 14.98 | 22.48 | 28.21 | 41.22 |
+
+- Per frame: the furniture package is inside "mechanics". Its worst frame,
+  stand-up search included (now at most 36 navmesh lookups, and rays only
+  until the first clear spot), is 0.44 ms, 2.6% of a frame.
+- Creation: the rig switched Joe Cobb off and on eight times. The frame he
+  came back in took 41.8 to 96.1 ms (median 49), every file already loaded
+  once.
+  - A 1 ms sampling profile over seven rebuilds: 73 samples in
+    `Scene::addObjectToScene`, 53 of them (73%) reading and inflating the
+    FaceGen `.egt`/`.egm` files out of the archive, 6 (8%) computing the
+    offset map, 4 in physics.
+  - The FaceGen file cache drops a file 5 s after loading it, because only
+    the cache holds it. A cell's cast loads inside that window and shares
+    the files; an NPC enabled later reads them again. Not fixed (follow-up).
+- No before/after against `master`: it has neither FaceGen textures nor the
+  furniture package to compare with.
+- Meshes with a shape basis are no longer optimised (heads and hair only).
 
 ## Screenshots
 
@@ -217,6 +239,121 @@ The blocked aisle before the give-up existed (`saloon-e`, 5 s apart):
 
 ![blocked aisle](2026-11-21-fnv-npc-fidelity-saloon-blocked-aisle.jpg)
 
+## Pre-merge review
+
+Done 2026-11-21, after approval. Two reviewers read the diff against
+`master` independently (appearance, furniture); each finding was checked
+against the code or the game's data before anything was changed.
+
+Appearance: no defect confirmed, no cached template mutated.
+- Open questions, settled on FalloutNV's own files:
+  - all 154 hair-shader shapes carry the specular flag, none has vertex
+    alpha below 1, all are rigid;
+  - 26 `HDPT` records carry alternate textures (31 entries), all on rigid
+    shapes; no texture set leaves empty a slot the mesh fills.
+- 6 loader tests added for the skin and hair texture roles.
+
+Furniture: 13 findings.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1, 2 | A dead actor, or one whose package a script removed, kept its seat and stayed out of collision | Fixed: a claim counts only while its holder can hold it; a body left out of collision is put back on the ground |
+| 3 | Another package taking over left the body inside the furniture | Fixed: put on the nearest walkable ground |
+| 4 | Only the seated stage noticed a teleport | Fixed: every stage from the turn to the walk-off |
+| 5 | The first ground spot found was used without a clearance test | Fixed: tested like the others |
+| 6 | Actors across a cell border were not seen | Fixed: same worldspace, not same cell |
+| 7 | Every seat holder was ignored as an obstacle, walking ones too | Fixed: only those actually out of collision |
+| 8 | The last stretch assumed full walking speed | Fixed: the approach's measured speed is handed over |
+| 9 | Package state and the collision switch are not saved | Not fixed; known delta |
+| 10 | The keyless-translation rule could move a mesh | Checked on all 14,853 vanilla meshes: of 1,641 keyed controllers without translation keys, 1 has a default that differs from its node (`traps/babycarriagehulk01.nif`), and no record uses that mesh |
+| 11 | Turn tolerance | Left; turns are on film |
+| 12 | Up to 216 rays cast before choosing a way off | Fixed: nearest first, stops at the first clear spot |
+| 13 | No tests on the walk logic | Partly: way-off choice, speed sampler, stopping distance, seat claims are pure and tested |
+
+Re-filming the fixes found four more things. None came from reading.
+
+1. **Doc Mitchell's bed-side stand-up** (`--mitchell-roam`, a new scenario:
+   the rechair rigs teleport him mid stand-up, which the package now gives
+   way to).
+   - `mitchell-h`: collision came back under a body in mid-stride. One frame
+     moved him 5.27 units (329 units/s; a walk is 85), the next four none.
+     Fix: stop, then hand back.
+   - `mitchell-i`: at rest 2.8 units short of the nearest walkable ground,
+     overlapping the chair, he was lifted 32 units onto it for 4.56 s.
+     Fix: walk 16 units past the edge of the ground where it carries on and
+     the way is clear.
+   - `mitchell-j`, final: no off-floor episode, no speed burst (8,869
+     samples, 70 s). Largest single-frame move 6.68 units, over an 81 ms
+     frame.
+
+   ![before](2026-11-21-fnv-npc-fidelity-review-bedside-before.jpg)
+   ![after](2026-11-21-fnv-npc-fidelity-review-bedside-after.jpg)
+
+2. **Coming back into the scene while on a seat** (`--saloon-perf`, new:
+   switches Joe Cobb off for 2 s every 23 s).
+   - `perf-a`: he came back exactly 20 units above the seat, for 1.5 s on a
+     booth and for the whole 10 s sit on a bar stool.
+   - Cause: every actor new to the scene is dropped from 20 units up. With
+     collision off there is no drop. Leaving a cell and coming back takes
+     the same path.
+   - Fix: an actor the package holds is left where the package put it. A
+     seat is also given up only by its holder, and a returning actor checks
+     it still has it (9 tests).
+   - `perf-b`, final: 8 switches (seated ×2, mid-mount, mid-dismount,
+     standing ×4). No off-floor episode, no speed burst (10,104 samples,
+     195 s). He reappears seated; the first frame shows an unposed body.
+
+   ![before](2026-11-21-fnv-npc-fidelity-review-reenable-before.jpg)
+   ![after](2026-11-21-fnv-npc-fidelity-review-reenable-after.jpg)
+
+3. **The give-up, watched** (`saloon-h`, twice). Joe Cobb walks up behind
+   the settler standing in the aisle, stops, gives up after 3 s, and 6 s
+   later takes another seat. Not changed.
+
+   ![give-up](2026-11-21-fnv-npc-fidelity-review-aisle-giveup.jpg)
+
+4. **A step over a bar stool's foot ring** (`perf-a`, once). Passing 38 to
+   41 units from a stool, Joe Cobb walked 37 units at 15 units above the
+   floor (0.32 s).
+   - His height was the ring's top (3470.85, by ray) plus the 1.00 an actor
+     stands above any surface.
+   - The engine's actors are boxes (corner reach 28.6 units) that step onto
+     anything under 34 units. Passing 4 to 8 units further out (`saloon-i`,
+     `perf-b`) he stayed on the floor.
+   - Not fixed: it is the physics shape, not this feature.
+
+   ![foot ring](2026-11-21-fnv-npc-fidelity-review-stool-ring.jpg)
+
+Final-build films (window only, 100 ms asked):
+
+| Film | Scenario | Frames (rate) | What it holds |
+|---|---|---|---|
+| `saloon-i` | `--saloon-sit` | 1491 (9.9/s) | 12 sits 0.5 to 7.5 units off the marker, 12 stand-ups, no give-up |
+| `mitchell-j` | `--mitchell-roam` | 484 (9.7/s) | the bed-side stand-up and walk-off |
+| `perf-b` | `--saloon-perf` | 1691 (9.9/s) | 8 switches off and on, 13 sits |
+
+- Stepped through at 100 ms: a booth sit-down (`saloon-h`), the sit that
+  began 7.5 units off and a stand-up with a walk-off (`saloon-i`), the
+  bed-side stand-up on each build, both re-entries.
+
+  ![walk-off](2026-11-21-fnv-npc-fidelity-review-walkoff.jpg)
+
+- Tracer on `saloon-i`: 12,854 samples, 76 Hz, no off-floor episode, no
+  speed burst.
+- Tests: `openmw-tests` 582 pass (560 before the review). `components-tests`
+  1,630 run, 1,615 pass, 7 fail as before.
+
+What the review could not see
+- The tracer follows one actor. Trudy's sits are in the logs only.
+- Leaving and re-entering the cell was not run; switching the actor off and
+  on stands in for it.
+- One sample each of mid-mount and mid-dismount re-entry.
+- A seat lost to someone else while away never happened on film; that path
+  has unit tests only.
+- Still without tests: the stage machine itself, `Animation::getRootTravel`,
+  alternate textures at loader level, the optimiser skip, NPC assembly
+  leaving templates untouched.
+
 ## Known remaining deltas
 
 - The quick pivot at the start of a booth sit is the game's own data (83° in
@@ -230,6 +367,14 @@ The blocked aisle before the give-up existed (`saloon-e`, 5 s apart):
   its marker is 66 units from walkable ground.
 - An NPC blocked by a standing NPC gives up after 3 s; it does not walk
   round. One actor at a time fits the saloon's aisle.
+- Saving while an NPC is on a seat: the package's stage and the collision
+  switch are not in the save.
+- An NPC passing close to a bar stool can step onto its foot ring for a
+  third of a second (review item 4).
+- An NPC that comes back into the scene on a seat shows an unposed body for
+  one frame.
+- An NPC enabled on its own costs 42 to 96 ms, most of it re-reading FaceGen
+  files (see Performance).
 - Faces are darker than the reference photos, which are lit dialogue
   close-ups. Not investigated.
 - Not done: skin subsurface slot, the second FaceGen detail map, the

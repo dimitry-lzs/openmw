@@ -47,6 +47,7 @@
 #include "aicombataction.hpp"
 #include "aifollow.hpp"
 #include "aipursue.hpp"
+#include "aiusefurniture.hpp"
 #include "aiwander.hpp"
 #include "attacktype.hpp"
 #include "character.hpp"
@@ -1714,13 +1715,26 @@ namespace MWMechanics
 
                 actor.getPtr().getRefData().getBaseNode()->setNodeMask(MWRender::Mask_Actor);
                 {
-                    const CreatureStats& stats = actor.getPtr().getClass().getCreatureStats(actor.getPtr());
-                    world->setActorCollisionMode(actor.getPtr(), !stats.getNoclip(), !stats.isDeathAnimationFinished());
+                    const CreatureStats& actorStats = actor.getPtr().getClass().getCreatureStats(actor.getPtr());
+                    // Only the furniture package takes an actor out of collision, and it puts it
+                    // back when it ends. One removed without being run again (a script taking an
+                    // actor's packages away) cannot.
+                    if (actorStats.getNoclip() && !actorStats.isDead()
+                        && actorStats.getAiSequence().getTypeId() != AiPackageTypeId::UseFurniture)
+                        AiUseFurniture::restoreStranded(actor.getPtr());
+                    world->setActorCollisionMode(
+                        actor.getPtr(), !actorStats.getNoclip(), !actorStats.isDeathAnimationFinished());
                 }
 
                 if (!actor.getPositionAdjusted())
                 {
-                    actor.getPtr().getClass().adjustPosition(actor.getPtr(), false);
+                    // An actor new to the scene is dropped onto whatever is below it, from 20
+                    // units up. One that comes back while the furniture package holds it on a
+                    // seat (disabled and enabled again, or its cell left and re-entered) is where
+                    // the package put it: dropped from above it lands on the furniture, or with
+                    // its collision off does not land at all, and sits 20 units high.
+                    if (!actor.getPtr().getClass().getCreatureStats(actor.getPtr()).getNoclip())
+                        actor.getPtr().getClass().adjustPosition(actor.getPtr(), false);
                     actor.setPositionAdjusted(true);
                 }
 

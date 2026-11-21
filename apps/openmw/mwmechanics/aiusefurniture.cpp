@@ -21,6 +21,7 @@
 #include "../mwphysics/collisiontype.hpp"
 #include "../mwphysics/raycasting.hpp"
 
+#include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 
 #include "character.hpp"
@@ -55,6 +56,20 @@ namespace MWMechanics
         constexpr float sWayOffRings[] = { 48.f, 72.f, 96.f };
         constexpr int sWayOffDirections = 12;
         const osg::Vec3f sWayOffSampleExtents(24.f, 24.f, AiUseFurniture::sMaxEntryStep);
+        // The nearest walkable ground is by construction the edge of it,
+        // where a body is only just clear of what the navmesh was cut back
+        // from, give or take the navmesh's own resolution. A body at rest
+        // that overlaps furniture when collision comes back is lifted onto it
+        // by the physics: Doc Mitchell, at rest 2.8 units short of such a
+        // spot, was stood on his chair for four seconds. So the walk off goes
+        // this much further in, where the ground carries on that far.
+        constexpr float sWayOffInset = 16.f;
+        const osg::Vec3f sWayOffInsetExtents(4.f, 4.f, AiUseFurniture::sMaxEntryStep);
+        constexpr float sWayOffInsetTolerance = 2.f;
+        // A walk off ends where the body, told to stop, comes to rest on its
+        // spot; the stop is good to a few units, and this much is left over
+        // on the near side rather than risk turning back for it.
+        constexpr float sWalkOffTolerance = 2.f;
         constexpr float sWayOffHalfWidth = 12.f;
         constexpr float sWayOffShinHeight = 20.f;
         constexpr float sWayOffHipHeight = 50.f;
@@ -112,10 +127,11 @@ namespace MWMechanics
         // before it is taken to be missing.
         constexpr float sAnimationStartGrace = 0.5f;
 
-        // A seated actor further than this from its seat spot was moved
-        // there by something else; the seat is abandoned rather than
+        // An actor this package holds in place (turning, on the animation's
+        // track, seated) that is further than this from where it has it was
+        // moved there by something else; the seat is abandoned rather than
         // returned to.
-        constexpr float sMaxDisplacedWhileSeated = 96.f;
+        constexpr float sMaxDisplaced = 96.f;
         // With collision off nothing but this package keeps the body out of
         // other actors. Someone in the way is waited for this long, then the
         // seat is given up.
@@ -143,6 +159,8 @@ namespace MWMechanics
 
     AiUseFurniture::AiUseFurniture(const SeatTarget& seat, bool startSeated)
         : mSeat(seat)
+        , mWalkSpeed(sSpeedSampleTime)
+        , mPace(sSpeedSampleTime)
         , mStartSeated(startSeated)
     {
         auto& prng = MWBase::Environment::get().getWorld()->getPrng();
@@ -174,6 +192,21 @@ namespace MWMechanics
 
         MWBase::World& world = *MWBase::Environment::get().getWorld();
         MWBase::MechanicsManager& mechanics = *MWBase::Environment::get().getMechanicsManager();
+
+        // A claim counts for nothing while its holder is out of the scene (a
+        // script disabled the actor), so the seat may have gone to someone
+        // else by the time this package runs again.
+        if (!FurnitureSeats::instance().keepClaim(mSeat, actor))
+        {
+            Log(Debug::Info) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " lost seat slot " << mSeat.mSlot
+                             << " of " << mSeat.mFurniture.getCellRef().getRefId()
+                             << " to another actor while it was away";
+            const bool onTheSeat = mCollisionDisabled;
+            cleanUp(actor);
+            if (onTheSeat)
+                putOnGround(actor);
+            return true;
+        }
 
         if (mStartSeated && mStage == Stage::Approach)
         {
@@ -223,6 +256,13 @@ namespace MWMechanics
                         if (mApproachStall > sApproachStallTime)
                             return abandon(actor, "made no headway toward its approach spot");
                     }
+                    // The path follower hands the body over without stopping
+                    // it: how fast it is going then is what the walked
+                    // stretch has to brake from.
+                    if (mPaceMeasured)
+                        mPace.add(distanceIgnoreZ(pos, mPaceLastPosition), duration);
+                    mPaceLastPosition = pos;
+                    mPaceMeasured = true;
                 }
                 // The path runs to walkable ground at the marker, which is
                 // the marker itself wherever the navmesh reaches it. Where it
@@ -238,8 +278,9 @@ namespace MWMechanics
                     Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " path ended at "
                                         << Pos{ pos } << ", approach " << Pos{ mSeat.mApproachPosition } << ", entry "
                                         << Pos{ mSeat.mEntryPosition } << ", seat " << Pos{ mSeat.mSeatPosition }
-                                        << "; walking the last " << (mSeat.mEntryPosition - pos).length() << " units";
-                    beginWalk();
+                                        << "; walking the last " << (mSeat.mEntryPosition - pos).length()
+                                        << " units, arriving at " << mPace.speed() << " units/s";
+                    beginWalk(mPace.speed());
                     mStage = Stage::StepToMarker;
                 }
                 return false;
@@ -287,6 +328,8 @@ namespace MWMechanics
             }
             case Stage::Turn:
             {
+                if (movedFromOutside(actor, mSeat.mEntryPosition, sMaxDisplaced))
+                    return giveUpWhereMoved(actor, mSeat.mEntryPosition);
                 actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
                 // Face the marker's heading -- toward the seat. The enter
                 // animation is authored from here: it turns the body onto the
@@ -307,6 +350,7 @@ namespace MWMechanics
                     return mCleanedUp;
                 disableCollision(actor);
                 mEnterStart = actor.getRefData().getPosition().asVec3();
+                mPlaced = mEnterStart;
                 setActorHeading(actor, mSeat.mApproachHeading);
                 // Queue the enter one-shot and the seated loop back to back;
                 // either may be missing (playAnimationGroup returns false) and
@@ -334,14 +378,15 @@ namespace MWMechanics
                 // queued animation's root motion is not otherwise applied to
                 // a body that is repositioned every frame, so it is read from
                 // the track and applied here, from the marker.
+                if (movedFromOutside(actor, mPlaced, sMaxDisplaced))
+                    return giveUpWhereMoved(actor, mPlaced);
                 mAnimationTime += duration;
                 const float completion = mechanics.getAnimationCompletion(actor, enterGroup());
                 if (completion >= 0.f)
                 {
                     mAnimationSeen = true;
                     if (const std::optional<osg::Vec3f> travel = rootTravel(actor, enterGroup(), false))
-                        world.moveObject(
-                            actor, followEnterTrack(mEnterStart, mSeat.mEntryPosition, *travel, completion), true);
+                        place(actor, followEnterTrack(mEnterStart, mSeat.mEntryPosition, *travel, completion));
                     return false;
                 }
                 if (!mAnimationSeen && mAnimationTime < sAnimationStartGrace)
@@ -351,7 +396,7 @@ namespace MWMechanics
                 // animation ends, and takes over on this same frame.
                 const std::optional<osg::Vec3f> travel = rootTravel(actor, enterGroup(), true);
                 mSeatSpot = travel.has_value() ? mSeat.mEntryPosition + *travel : mSeat.mSeatPosition;
-                world.moveObject(actor, mSeatSpot, true);
+                place(actor, mSeatSpot);
                 setActorHeading(actor, mSeat.mHeading);
                 Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " sat at "
                                     << Pos{ mSeatSpot } << " after " << mAnimationTime << "s ("
@@ -371,15 +416,8 @@ namespace MWMechanics
                 // teleporting the actor mid-sit. The exit animation would
                 // drag it back across the room to stand up; give the seat up
                 // where it is instead.
-                if ((actor.getRefData().getPosition().asVec3() - mSeatSpot).length() > sMaxDisplacedWhileSeated)
-                {
-                    const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
-                    Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " was moved "
-                                        << (pos - mSeatSpot).length() << " units off its seat to " << Pos{ pos }
-                                        << ", giving it up";
-                    cleanUp(actor);
-                    return true;
-                }
+                if (movedFromOutside(actor, mSeatSpot, sMaxDisplaced))
+                    return giveUpWhereMoved(actor, mSeatSpot);
                 // The character controller drops an animation from its queue as
                 // soon as it stops playing, and the seated loops do not always
                 // re-arm themselves, which would leave the actor standing in
@@ -443,9 +481,12 @@ namespace MWMechanics
                     return false;
                 }
                 mStepTarget = *ground;
+                if (distanceIgnoreZ(mExitSpot, mStepTarget) > sOnGroundTolerance)
+                    mStepTarget = clearOfTheEdge(actor, mExitSpot, *ground);
                 Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " standing up to "
-                                    << Pos{ mExitSpot } << ", " << distanceIgnoreZ(mExitSpot, mStepTarget)
-                                    << " units from walkable ground";
+                                    << Pos{ mExitSpot } << ", " << distanceIgnoreZ(mExitSpot, *ground)
+                                    << " units from walkable ground, to walk "
+                                    << distanceIgnoreZ(mExitSpot, mStepTarget) << " units to " << Pos{ mStepTarget };
                 mechanics.clearAnimationQueue(actor, false);
                 // The exit animation is authored in the marker's frame like
                 // the enter animation, and opens on the seated pose: step the
@@ -461,18 +502,20 @@ namespace MWMechanics
             }
             case Stage::StandUp:
             {
+                if (movedFromOutside(actor, mPlaced, sMaxDisplaced))
+                    return giveUpWhereMoved(actor, mPlaced);
                 mAnimationTime += duration;
                 const float completion = mechanics.getAnimationCompletion(actor, exitGroup());
                 if (completion >= 0.f)
                 {
                     mAnimationSeen = true;
                     if (const std::optional<osg::Vec3f> travel = rootTravel(actor, exitGroup(), false))
-                        world.moveObject(actor, mSeatSpot + *travel, true);
+                        place(actor, mSeatSpot + *travel);
                     return false;
                 }
                 if (!mAnimationSeen && mAnimationTime < sAnimationStartGrace)
                     return false;
-                world.moveObject(actor, mExitSpot, true);
+                place(actor, mExitSpot);
                 // The exit ends with the body turned away from the seat, a few
                 // degrees short of right round. Adopt that before the wander
                 // AI takes over, or its first idle frame snaps the body.
@@ -483,12 +526,15 @@ namespace MWMechanics
                 // The marker stands in the strip beside the furniture that a
                 // solid body does not fit into: a step or two out of it, the
                 // way the sit-down came in, before collision comes back.
-                beginWalk();
+                beginWalk(0.f);
                 mStage = Stage::WalkOff;
                 return false;
             }
             case Stage::WalkOff:
             {
+                // (the walk itself is of at most sMaxWalkOff)
+                if (movedFromOutside(actor, mStepTarget, sMaxWalkOff + sMaxDisplaced))
+                    return giveUpWhereMoved(actor, mStepTarget);
                 if (holdForActor(
                         actor, mStepTarget, duration, "walking off to the ground spot", /*ignoreSeatHolders*/ false))
                 {
@@ -499,15 +545,30 @@ namespace MWMechanics
                     return false;
                 }
                 mWalkDuration += duration;
-                if (walkTowards(actor, mStepTarget, duration, sMarkerTolerance, /*solid*/ false)
-                    && mWalkDuration < sWalkOffTimeout)
-                    return false;
+                if (!mBraking)
+                {
+                    if (walkTowards(actor, mStepTarget, duration, sWalkOffTolerance + stoppingDistance(actor),
+                            /*solid*/ false)
+                        && mWalkDuration < sWalkOffTimeout)
+                        return false;
+                    mBraking = true;
+                    mBrakeTime = 0.f;
+                }
+                // To rest, on the spot, before collision comes back: switched
+                // on under a body in mid-stride, the physics moved it a
+                // twelfth of a second's walk in one frame and held it still
+                // for the next four (measured, at Doc Mitchell's bed-side
+                // chair), and the body coasted a stride past its spot.
                 actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
+                mBrakeTime += duration;
+                if (mBrakeTime < sStopTime)
+                    return false;
                 {
                     const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
                     Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " walked off ("
-                                        << mWalkEndReason << ") after " << mWalkDuration << "s at " << Pos{ pos }
-                                        << ", " << (mStepTarget - pos).length() << " units from the ground spot";
+                                        << mWalkEndReason << ") after " << mWalkDuration << "s, at rest at "
+                                        << Pos{ pos } << ", " << distanceIgnoreZ(mStepTarget, pos)
+                                        << " units from the spot it walked to";
                 }
                 return finish(actor);
             }
@@ -517,12 +578,11 @@ namespace MWMechanics
 
     void AiUseFurniture::sitOnSeat(const MWWorld::Ptr& actor)
     {
-        MWBase::World& world = *MWBase::Environment::get().getWorld();
         MWBase::MechanicsManager& mechanics = *MWBase::Environment::get().getMechanicsManager();
         const std::optional<osg::Vec3f> travel = rootTravel(actor, enterGroup(), true);
         mSeatSpot = travel.has_value() ? mSeat.mEntryPosition + *travel : mSeat.mSeatPosition;
         disableCollision(actor);
-        world.moveObject(actor, mSeatSpot, true);
+        place(actor, mSeatSpot);
         setActorHeading(actor, mSeat.mHeading);
         if (!mechanics.playAnimationGroup(actor, loopGroup(), 0, std::numeric_limits<uint32_t>::max()))
             Log(Debug::Warning) << "AiUseFurniture: missing animation " << loopGroup();
@@ -551,22 +611,10 @@ namespace MWMechanics
         // over its duration reads as up to twice the real speed, and a body
         // nudged aside by something it touches is not arriving any sooner; a
         // stopping distance from either ends the walk a room's width early.
-        if (!mWalkMeasured)
-        {
-            mWalkSampleDistance = distance;
-            mWalkSampleTime = 0.f;
-            mWalkMeasured = true;
-        }
-        else
-        {
-            mWalkSampleTime += duration;
-            if (mWalkSampleTime >= sSpeedSampleTime)
-            {
-                mWalkSpeed = std::max(0.f, (mWalkSampleDistance - distance) / mWalkSampleTime);
-                mWalkSampleDistance = distance;
-                mWalkSampleTime = 0.f;
-            }
-        }
+        if (mWalkMeasured)
+            mWalkSpeed.add(mWalkLastDistance - distance, duration);
+        mWalkLastDistance = distance;
+        mWalkMeasured = true;
         if (distance <= tolerance)
         {
             mWalkEndReason = "arrived";
@@ -656,9 +704,12 @@ namespace MWMechanics
         const MWWorld::Ptr& actor, const osg::Vec3f& from, const osg::Vec3f& to, bool ignoreSeatHolders) const
     {
         std::vector<ActorFootprint> others = otherActorFootprints(actor, from, sActorSearchRange);
+        // (out of collision is on a seat, getting onto it or getting off it:
+        // an actor still walking up to its own seat is in the way like anyone)
         if (ignoreSeatHolders)
-            std::erase_if(
-                others, [](const ActorFootprint& other) { return FurnitureSeats::instance().hasClaim(other.mActor); });
+            std::erase_if(others, [](const ActorFootprint& other) {
+                return other.mActor.getClass().getCreatureStats(other.mActor).getNoclip();
+            });
         const float radius = footprintRadius(actor);
         std::optional<std::size_t> hit = findFootprintOnPath(from, to, radius, others);
         if (!hit.has_value())
@@ -712,20 +763,28 @@ namespace MWMechanics
         // left where it cannot -- up on the furniture it walked into -- would
         // stand there for good. This is the backstop, not the way down: a
         // stand-up is only begun with ground to end on.
+        if (!isOnNavMesh(actor, actor.getRefData().getPosition().asVec3()))
+            putOnGround(actor);
+    }
+
+    void AiUseFurniture::putOnGround(const MWWorld::Ptr& actor)
+    {
         MWBase::World& world = *MWBase::Environment::get().getWorld();
         const osg::Vec3f position = actor.getRefData().getPosition().asVec3();
-        if (isOnNavMesh(actor, position))
-            return;
-        const std::optional<osg::Vec3f> ground = DetourNavigator::findNearestNavMeshPosition(*world.getNavigator(),
-            world.getPathfindingAgentBounds(actor), position, sStrandedGroundExtents, getNavigatorFlags(actor));
+        // (what a package of a walking, door-opening actor asks the navigator
+        // for; this also runs for an actor whose package is already gone)
+        const DetourNavigator::Flags flags
+            = DetourNavigator::Flag_walk | DetourNavigator::Flag_usePathgrid | DetourNavigator::Flag_openDoor;
+        const std::optional<osg::Vec3f> ground = DetourNavigator::findNearestNavMeshPosition(
+            *world.getNavigator(), world.getPathfindingAgentBounds(actor), position, sStrandedGroundExtents, flags);
         if (!ground.has_value())
         {
-            Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " is off the navmesh at "
-                                << Pos{ position } << " and found no walkable ground nearby";
+            Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " at " << Pos{ position }
+                                << " found no walkable ground nearby to be put on";
             return;
         }
-        Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " is off the navmesh at "
-                            << Pos{ position } << ", moved " << (*ground - position).length() << " units onto it";
+        Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " at " << Pos{ position }
+                            << " is put on walkable ground " << (*ground - position).length() << " units off";
         world.moveObject(actor, *ground, true);
     }
 
@@ -733,31 +792,47 @@ namespace MWMechanics
     {
         if (!Settings::game().mSmoothMovement)
             return 0.f;
-        const float maxSpeed = actor.getClass().getMaxSpeed(actor);
-        if (maxSpeed <= 0.f)
-            return 0.f;
-        // The measurement runs a sample behind, which matters while the body
-        // is still picking up speed; there the speed is known anyway, from
-        // how long it has been told to walk. No faster than it can walk,
-        // whatever was measured.
-        const float pickedUp = sSmoothStopRate * maxSpeed * mWalkCommandTime;
-        const float speed = std::min(std::max(mWalkSpeed, pickedUp), maxSpeed);
-        return speed * speed / (2.f * sSmoothStopRate * maxSpeed);
+        return smoothStoppingDistance(
+            mWalkSpeed.speed(), mWalkCommandTime, actor.getClass().getMaxSpeed(actor), sSmoothStopRate);
     }
 
-    void AiUseFurniture::beginWalk()
+    void AiUseFurniture::beginWalk(float speed)
     {
         mWalkEndReason = "timed out";
         mWalkDuration = 0.f;
         mWalkStall = 0.f;
         mWalkClosest = std::numeric_limits<float>::max();
-        mWalkSpeed = 0.f;
-        mWalkSampleDistance = 0.f;
-        mWalkSampleTime = 0.f;
+        mWalkSpeed.reset(speed);
+        mWalkLastDistance = 0.f;
         mWalkCommandTime = 0.f;
         mWalkMeasured = false;
         mBraking = false;
         mBrakeTime = 0.f;
+    }
+
+    bool AiUseFurniture::movedFromOutside(const MWWorld::Ptr& actor, const osg::Vec3f& expected, float reach) const
+    {
+        if (actor.getCell()->getCell()->getWorldSpace() != mSeat.mFurniture.getCell()->getCell()->getWorldSpace())
+            return true;
+        return (actor.getRefData().getPosition().asVec3() - expected).length() > reach;
+    }
+
+    bool AiUseFurniture::giveUpWhereMoved(const MWWorld::Ptr& actor, const osg::Vec3f& expected)
+    {
+        const osg::Vec3f pos = actor.getRefData().getPosition().asVec3();
+        Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " was moved from "
+                            << Pos{ expected } << " to " << Pos{ pos } << " in " << actor.getCell()->getCell()->getId()
+                            << " by something else; giving up seat slot " << mSeat.mSlot << " of "
+                            << mSeat.mFurniture.getCellRef().getRefId();
+        actor.getClass().getMovementSettings(actor).mPosition[1] = 0.f;
+        cleanUp(actor);
+        return true;
+    }
+
+    void AiUseFurniture::place(const MWWorld::Ptr& actor, const osg::Vec3f& position)
+    {
+        MWBase::Environment::get().getWorld()->moveObject(actor, position, true);
+        mPlaced = position;
     }
 
     bool AiUseFurniture::isOnNavMesh(const MWWorld::Ptr& actor, const osg::Vec3f& position) const
@@ -767,8 +842,12 @@ namespace MWMechanics
 
     std::optional<osg::Vec3f> AiUseFurniture::wayOffGround(const MWWorld::Ptr& actor, const osg::Vec3f& position) const
     {
-        if (const std::optional<osg::Vec3f> ground = groundSpot(actor, position))
-            return ground;
+        // The spot itself, where the navmesh reaches it. Ground that is a
+        // few steps off has to be walked to like any other, and is weighed
+        // with the rest below.
+        const std::optional<osg::Vec3f> nearby = groundSpot(actor, position);
+        if (nearby.has_value() && distanceIgnoreZ(*nearby, position) <= sOnGroundTolerance)
+            return nearby;
         // The content sits actors on chairs nobody could walk up to: Doc
         // Mitchell's stands against the bed he watches over, its one marker
         // in the strip between the two, and the nearest floor the navmesh
@@ -778,6 +857,8 @@ namespace MWMechanics
         const DetourNavigator::AgentBounds agentBounds = world.getPathfindingAgentBounds(actor);
         const DetourNavigator::Flags flags = getNavigatorFlags(actor);
         std::vector<WayOff> candidates;
+        if (nearby.has_value())
+            candidates.push_back({ *nearby, distanceIgnoreZ(*nearby, position) });
         for (const float radius : sWayOffRings)
         {
             for (int i = 0; i < sWayOffDirections; ++i)
@@ -791,10 +872,11 @@ namespace MWMechanics
                 const float distance = distanceIgnoreZ(*ground, position);
                 if (distance > sMaxWalkOff)
                     continue;
-                candidates.push_back({ *ground, distance, isStraightWayClear(actor, position, *ground) });
+                candidates.push_back({ *ground, distance });
             }
         }
-        const std::optional<std::size_t> chosen = chooseWayOff(candidates);
+        const std::optional<std::size_t> chosen = chooseWayOff(candidates,
+            [&](const WayOff& candidate) { return isStraightWayClear(actor, position, candidate.mPosition); });
         if (!chosen.has_value())
             return std::nullopt;
         Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " has no walkable ground at "
@@ -803,6 +885,22 @@ namespace MWMechanics
                             << (candidates[*chosen].mClear ? "a clear step" : "past the edge of something") << " (of "
                             << candidates.size() << " spots)";
         return candidates[*chosen].mPosition;
+    }
+
+    osg::Vec3f AiUseFurniture::clearOfTheEdge(
+        const MWWorld::Ptr& actor, const osg::Vec3f& from, const osg::Vec3f& ground) const
+    {
+        MWBase::World& world = *MWBase::Environment::get().getWorld();
+        osg::Vec3f direction(ground.x() - from.x(), ground.y() - from.y(), 0.f);
+        if (direction.normalize() == 0.f)
+            return ground;
+        const osg::Vec3f further = ground + direction * sWayOffInset;
+        const std::optional<osg::Vec3f> onGround = DetourNavigator::findNearestNavMeshPosition(*world.getNavigator(),
+            world.getPathfindingAgentBounds(actor), further, sWayOffInsetExtents, getNavigatorFlags(actor));
+        if (!onGround.has_value() || distanceIgnoreZ(*onGround, further) > sWayOffInsetTolerance
+            || !isStraightWayClear(actor, from, *onGround))
+            return ground;
+        return *onGround;
     }
 
     bool AiUseFurniture::isStraightWayClear(
@@ -884,7 +982,7 @@ namespace MWMechanics
         if (mCleanedUp)
             return;
         mCleanedUp = true;
-        FurnitureSeats::instance().release(mSeat);
+        FurnitureSeats::instance().release(mSeat, actor);
         if (mCollisionDisabled)
         {
             MWBase::Environment::get().getMechanicsManager()->clearAnimationQueue(actor, false);
@@ -892,6 +990,28 @@ namespace MWMechanics
             MWBase::Environment::get().getWorld()->setActorCollisionMode(actor, true, true);
             mCollisionDisabled = false;
         }
+    }
+
+    void AiUseFurniture::interrupt(const MWWorld::Ptr& actor)
+    {
+        const bool onTheSeat = mCollisionDisabled;
+        cleanUp(actor);
+        if (!onTheSeat)
+            return;
+        Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId() << " is interrupted on seat slot "
+                            << mSeat.mSlot << " of " << mSeat.mFurniture.getCellRef().getRefId()
+                            << " by another package";
+        putOnGround(actor);
+    }
+
+    void AiUseFurniture::restoreStranded(const MWWorld::Ptr& actor)
+    {
+        Log(Debug::Verbose) << "AiUseFurniture: " << actor.getCellRef().getRefId()
+                            << " lost its furniture package while out of collision; putting it back";
+        MWBase::Environment::get().getMechanicsManager()->clearAnimationQueue(actor, false);
+        actor.getClass().getCreatureStats(actor).setNoclip(false);
+        MWBase::Environment::get().getWorld()->setActorCollisionMode(actor, true, true);
+        putOnGround(actor);
     }
 
     std::string_view AiUseFurniture::enterGroup() const

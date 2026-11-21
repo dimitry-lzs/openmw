@@ -2,6 +2,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <functional>
+#include <vector>
+
 namespace
 {
     using namespace testing;
@@ -11,6 +15,9 @@ namespace
     using MWMechanics::findFootprintOnPath;
     using MWMechanics::findOverlappingFootprint;
     using MWMechanics::followEnterTrack;
+    using MWMechanics::SeatClaims;
+    using MWMechanics::smoothStoppingDistance;
+    using MWMechanics::SpeedSampler;
     using MWMechanics::sweptSphereTravel;
     using MWMechanics::WayOff;
 
@@ -199,9 +206,26 @@ namespace
         EXPECT_NEAR(sweptSphereTravel(from, ahead, 20.f, osg::Vec3f(20.01f, 30.f, 0.f)), 30.f, 1e-4f);
     }
 
+    // Clearance of a spot costs physics casts, so it is asked for through a
+    // callback; these stand in for the room.
+    struct Room
+    {
+        std::vector<osg::Vec3f> mClearSpots;
+        int mAsked = 0;
+
+        bool operator()(const WayOff& spot)
+        {
+            ++mAsked;
+            return std::find(mClearSpots.begin(), mClearSpots.end(), spot.mPosition) != mClearSpots.end();
+        }
+    };
+
     TEST(MWMechanicsFurnitureSeatsTest, noWayOffAmongNoSpots)
     {
-        EXPECT_FALSE(chooseWayOff({}).has_value());
+        std::vector<WayOff> candidates;
+        Room room;
+        EXPECT_FALSE(chooseWayOff(candidates, std::ref(room)).has_value());
+        EXPECT_EQ(room.mAsked, 0);
     }
 
     // An actor that stands up where the navmesh does not reach steps to
@@ -209,37 +233,170 @@ namespace
     // furniture beats a nearer one it cannot.
     TEST(MWMechanicsFurnitureSeatsTest, wayOffPrefersAClearStepOverANearerOne)
     {
-        const std::vector<WayOff> candidates{
-            { osg::Vec3f(50.f, 0.f, 0.f), 50.f, false },
-            { osg::Vec3f(0.f, 80.f, 0.f), 80.f, true },
-            { osg::Vec3f(0.f, 90.f, 0.f), 90.f, true },
+        std::vector<WayOff> candidates{
+            { osg::Vec3f(50.f, 0.f, 0.f), 50.f },
+            { osg::Vec3f(0.f, 80.f, 0.f), 80.f },
+            { osg::Vec3f(0.f, 90.f, 0.f), 90.f },
         };
-        const std::optional<std::size_t> chosen = chooseWayOff(candidates);
+        Room room{ { osg::Vec3f(0.f, 80.f, 0.f), osg::Vec3f(0.f, 90.f, 0.f) } };
+        const std::optional<std::size_t> chosen = chooseWayOff(candidates, std::ref(room));
         ASSERT_TRUE(chosen.has_value());
         EXPECT_EQ(*chosen, 1u);
+        EXPECT_FALSE(candidates[0].mClear);
+        EXPECT_TRUE(candidates[1].mClear);
     }
 
     TEST(MWMechanicsFurnitureSeatsTest, wayOffTakesTheNearestWhenNoneIsClear)
     {
-        const std::vector<WayOff> candidates{
-            { osg::Vec3f(70.f, 0.f, 0.f), 70.f, false },
-            { osg::Vec3f(0.f, 60.f, 0.f), 60.f, false },
+        std::vector<WayOff> candidates{
+            { osg::Vec3f(70.f, 0.f, 0.f), 70.f },
+            { osg::Vec3f(0.f, 60.f, 0.f), 60.f },
         };
-        const std::optional<std::size_t> chosen = chooseWayOff(candidates);
+        Room room;
+        const std::optional<std::size_t> chosen = chooseWayOff(candidates, std::ref(room));
         ASSERT_TRUE(chosen.has_value());
         EXPECT_EQ(*chosen, 1u);
+        EXPECT_FALSE(candidates[1].mClear);
     }
 
     TEST(MWMechanicsFurnitureSeatsTest, wayOffTakesTheNearestOfTheClearOnes)
     {
-        const std::vector<WayOff> candidates{
-            { osg::Vec3f(90.f, 0.f, 0.f), 90.f, true },
-            { osg::Vec3f(0.f, 55.f, 0.f), 55.f, true },
-            { osg::Vec3f(0.f, 40.f, 0.f), 40.f, false },
+        std::vector<WayOff> candidates{
+            { osg::Vec3f(90.f, 0.f, 0.f), 90.f },
+            { osg::Vec3f(0.f, 55.f, 0.f), 55.f },
+            { osg::Vec3f(0.f, 40.f, 0.f), 40.f },
         };
-        const std::optional<std::size_t> chosen = chooseWayOff(candidates);
+        Room room{ { osg::Vec3f(90.f, 0.f, 0.f), osg::Vec3f(0.f, 55.f, 0.f) } };
+        const std::optional<std::size_t> chosen = chooseWayOff(candidates, std::ref(room));
         ASSERT_TRUE(chosen.has_value());
         EXPECT_EQ(*chosen, 1u);
+    }
+
+    // The rays are spent nearest spot first and stop at the first clear one:
+    // an actor with nowhere clear to go asks about every spot, one with
+    // clear floor beside it about one.
+    TEST(MWMechanicsFurnitureSeatsTest, wayOffAsksNoFurtherThanTheFirstClearSpot)
+    {
+        std::vector<WayOff> candidates{
+            { osg::Vec3f(90.f, 0.f, 0.f), 90.f },
+            { osg::Vec3f(0.f, 30.f, 0.f), 30.f },
+            { osg::Vec3f(0.f, 60.f, 0.f), 60.f },
+            { osg::Vec3f(0.f, 45.f, 0.f), 45.f },
+        };
+        Room room{ { osg::Vec3f(0.f, 45.f, 0.f), osg::Vec3f(90.f, 0.f, 0.f) } };
+        const std::optional<std::size_t> chosen = chooseWayOff(candidates, std::ref(room));
+        ASSERT_TRUE(chosen.has_value());
+        EXPECT_EQ(*chosen, 3u);
+        EXPECT_EQ(room.mAsked, 2);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, wayOffAmongEquallyDistantSpotsTakesTheFirstListed)
+    {
+        std::vector<WayOff> candidates{
+            { osg::Vec3f(50.f, 0.f, 0.f), 50.f },
+            { osg::Vec3f(0.f, 50.f, 0.f), 50.f },
+        };
+        Room room{ { osg::Vec3f(50.f, 0.f, 0.f), osg::Vec3f(0.f, 50.f, 0.f) } };
+        const std::optional<std::size_t> chosen = chooseWayOff(candidates, std::ref(room));
+        ASSERT_TRUE(chosen.has_value());
+        EXPECT_EQ(*chosen, 0u);
+    }
+
+    // A frame's travel over its own duration reads as up to twice the real
+    // speed (frame times and physics steps do not line up), so a speed is
+    // taken over a stretch of frames.
+    TEST(MWMechanicsFurnitureSeatsTest, speedSamplerHoldsItsStartingSpeedUntilASampleIsComplete)
+    {
+        SpeedSampler sampler(0.05f);
+        sampler.reset(80.f);
+        sampler.add(2.f, 0.01f);
+        sampler.add(0.f, 0.01f);
+        EXPECT_FLOAT_EQ(sampler.speed(), 80.f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, speedSamplerAveragesOverItsWindow)
+    {
+        SpeedSampler sampler(0.05f);
+        // Uneven frames: 0 units, then two frames' worth at once.
+        sampler.add(0.f, 0.011f);
+        sampler.add(1.9f, 0.0055f);
+        sampler.add(0.f, 0.011f);
+        sampler.add(1.9f, 0.0055f);
+        sampler.add(0.9f, 0.011f);
+        sampler.add(0.f, 0.006f);
+        EXPECT_NEAR(sampler.speed(), 4.7f / 0.05f, 1e-3f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, speedSamplerStartsANewSampleAfterEachWindow)
+    {
+        SpeedSampler sampler(0.05f);
+        sampler.add(5.f, 0.05f);
+        EXPECT_FLOAT_EQ(sampler.speed(), 100.f);
+        sampler.add(1.f, 0.05f);
+        EXPECT_FLOAT_EQ(sampler.speed(), 20.f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, speedSamplerNeverReadsBelowZero)
+    {
+        // Pushed back from the target: not arriving, but not at a negative speed either.
+        SpeedSampler sampler(0.05f);
+        sampler.reset(50.f);
+        sampler.add(-3.f, 0.06f);
+        EXPECT_EQ(sampler.speed(), 0.f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, speedSamplerSurvivesFramesOfNoDuration)
+    {
+        SpeedSampler sampler(0.f);
+        sampler.reset(40.f);
+        sampler.add(1.f, 0.f);
+        EXPECT_FLOAT_EQ(sampler.speed(), 40.f);
+        sampler.add(1.f, 0.02f);
+        EXPECT_FLOAT_EQ(sampler.speed(), 100.f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, speedSamplerResetForgetsAHalfTakenSample)
+    {
+        SpeedSampler sampler(0.05f);
+        sampler.add(4.f, 0.04f);
+        sampler.reset();
+        sampler.add(1.f, 0.04f);
+        EXPECT_EQ(sampler.speed(), 0.f);
+    }
+
+    // Smooth movement changes an actor's speed by three times its top speed
+    // per second, so a walker told to stop travels another sixth of a second
+    // of ground at its walking speed.
+    TEST(MWMechanicsFurnitureSeatsTest, stoppingDistanceOfAWalkerAtFullSpeed)
+    {
+        EXPECT_NEAR(smoothStoppingDistance(85.3f, 5.f, 85.3f, 3.f), 85.3f / 6.f, 1e-3f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, stoppingDistanceAtRestIsNothing)
+    {
+        EXPECT_EQ(smoothStoppingDistance(0.f, 0.f, 85.3f, 3.f), 0.f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, stoppingDistanceCountsTheSpeedBuiltUpBeforeItIsMeasured)
+    {
+        // Told to walk for a tenth of a second and not yet measured: 0.3 of top speed.
+        const float speed = 0.3f * 85.3f;
+        EXPECT_NEAR(smoothStoppingDistance(0.f, 0.1f, 85.3f, 3.f), speed * speed / (6.f * 85.3f), 1e-3f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, stoppingDistanceNeverAssumesMoreThanTopSpeed)
+    {
+        // One frame's travel over its duration read 176 for an 85 units/s walker.
+        EXPECT_NEAR(smoothStoppingDistance(176.f, 0.f, 85.3f, 3.f), 85.3f / 6.f, 1e-3f);
+        EXPECT_NEAR(smoothStoppingDistance(0.f, 60.f, 85.3f, 3.f), 85.3f / 6.f, 1e-3f);
+    }
+
+    TEST(MWMechanicsFurnitureSeatsTest, stoppingDistanceOfAnActorThatCannotMoveIsNothing)
+    {
+        EXPECT_EQ(smoothStoppingDistance(50.f, 1.f, 0.f, 3.f), 0.f);
+        EXPECT_EQ(smoothStoppingDistance(50.f, 1.f, -1.f, 3.f), 0.f);
+        EXPECT_EQ(smoothStoppingDistance(50.f, 1.f, 85.3f, 0.f), 0.f);
+        EXPECT_EQ(smoothStoppingDistance(-50.f, -1.f, 85.3f, 3.f), 0.f);
     }
 
     TEST(MWMechanicsFurnitureSeatsTest, zeroLengthPathIsAnOverlapCheck)
@@ -248,5 +405,99 @@ namespace
         // Standing still, nobody is walked into; overlap at the spot itself is
         // findOverlappingFootprint's question.
         EXPECT_FALSE(findFootprintOnPath(osg::Vec3f(), osg::Vec3f(), 16.f, others).has_value());
+    }
+
+    ESM::RefNum ref(unsigned index)
+    {
+        ESM::RefNum result;
+        result.mIndex = index;
+        result.mContentFile = 0;
+        return result;
+    }
+
+    const SeatClaims::Seat sStool{ ref(100), 0 };
+    const SeatClaims::Seat sOtherSlot{ ref(100), 1 };
+
+    TEST(FurnitureSeatClaimsTest, aClaimedSeatHasItsHolderAndTheNextSlotHasNone)
+    {
+        SeatClaims claims;
+        claims.claim(sStool, ref(1));
+
+        EXPECT_EQ(claims.holder(sStool), ref(1));
+        EXPECT_FALSE(claims.holder(sOtherSlot).has_value());
+        EXPECT_TRUE(claims.holdsAny(ref(1)));
+        EXPECT_FALSE(claims.holdsAny(ref(2)));
+    }
+
+    TEST(FurnitureSeatClaimsTest, theHolderReleasesItsSeat)
+    {
+        SeatClaims claims;
+        claims.claim(sStool, ref(1));
+        claims.release(sStool, ref(1));
+
+        EXPECT_FALSE(claims.holder(sStool).has_value());
+    }
+
+    TEST(FurnitureSeatClaimsTest, releasingASeatSomeoneElseHoldsLeavesItTheirs)
+    {
+        // An actor that lost its seat while it was away cleans up after itself all the same.
+        SeatClaims claims;
+        claims.claim(sStool, ref(2));
+        claims.release(sStool, ref(1));
+
+        EXPECT_EQ(claims.holder(sStool), ref(2));
+    }
+
+    TEST(FurnitureSeatClaimsTest, releasingAnUnclaimedSeatDoesNothing)
+    {
+        SeatClaims claims;
+        claims.release(sStool, ref(1));
+
+        EXPECT_FALSE(claims.holder(sStool).has_value());
+    }
+
+    TEST(FurnitureSeatClaimsTest, aHolderKeepsTheSeatItHas)
+    {
+        SeatClaims claims;
+        claims.claim(sStool, ref(1));
+        int asked = 0;
+
+        EXPECT_TRUE(claims.keep(sStool, ref(1), [&](ESM::RefNum) { return ++asked, true; }));
+        EXPECT_EQ(asked, 0);
+    }
+
+    TEST(FurnitureSeatClaimsTest, aReturningHolderTakesItsSeatAgainWhenItIsFree)
+    {
+        SeatClaims claims;
+
+        EXPECT_TRUE(claims.keep(sStool, ref(1), [](ESM::RefNum) { return true; }));
+        EXPECT_EQ(claims.holder(sStool), ref(1));
+    }
+
+    TEST(FurnitureSeatClaimsTest, aReturningHolderDoesNotTakeASeatSomeoneElseCanHold)
+    {
+        SeatClaims claims;
+        claims.claim(sStool, ref(2));
+
+        EXPECT_FALSE(claims.keep(sStool, ref(1), [](ESM::RefNum other) { return other == ref(2); }));
+        EXPECT_EQ(claims.holder(sStool), ref(2));
+    }
+
+    TEST(FurnitureSeatClaimsTest, aReturningHolderTakesTheSeatFromOneThatCannotHoldIt)
+    {
+        SeatClaims claims;
+        claims.claim(sStool, ref(2));
+
+        EXPECT_TRUE(claims.keep(sStool, ref(1), [](ESM::RefNum) { return false; }));
+        EXPECT_EQ(claims.holder(sStool), ref(1));
+    }
+
+    TEST(FurnitureSeatClaimsTest, droppingAClaimIgnoresItsHolder)
+    {
+        SeatClaims claims;
+        claims.claim(sStool, ref(2));
+        claims.drop(sStool);
+
+        EXPECT_FALSE(claims.holder(sStool).has_value());
     }
 }

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <string>
 
 #include <components/debug/debuglog.hpp>
 #include <components/esm4/loadfurn.hpp>
@@ -20,7 +21,10 @@
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/livecellref.hpp"
+#include "../mwworld/worldmodel.hpp"
 
+#include "aipackagetypeid.hpp"
+#include "aisequence.hpp"
 #include "creaturestats.hpp"
 #include "pathfinding.hpp"
 
@@ -58,22 +62,51 @@ namespace MWMechanics
         return std::max(0.f, along - std::sqrt(std::max(0.f, radius * radius - aside2)));
     }
 
-    std::optional<std::size_t> chooseWayOff(const std::vector<WayOff>& candidates)
+    std::optional<std::size_t> chooseWayOff(
+        std::vector<WayOff>& candidates, const std::function<bool(const WayOff&)>& isClear)
     {
-        std::optional<std::size_t> best;
-        for (std::size_t i = 0; i < candidates.size(); ++i)
+        std::vector<std::size_t> order(candidates.size());
+        for (std::size_t i = 0; i < order.size(); ++i)
+            order[i] = i;
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t left, std::size_t right) {
+            return candidates[left].mDistance < candidates[right].mDistance;
+        });
+        for (const std::size_t index : order)
         {
-            if (!best.has_value())
-            {
-                best = i;
-                continue;
-            }
-            const WayOff& held = candidates[*best];
-            const WayOff& candidate = candidates[i];
-            if (candidate.mClear != held.mClear ? candidate.mClear : candidate.mDistance < held.mDistance)
-                best = i;
+            candidates[index].mClear = isClear(candidates[index]);
+            if (candidates[index].mClear)
+                return index;
         }
-        return best;
+        if (order.empty())
+            return std::nullopt;
+        return order.front();
+    }
+
+    void SpeedSampler::reset(float speed)
+    {
+        mTravel = 0.f;
+        mTime = 0.f;
+        mSpeed = std::max(0.f, speed);
+    }
+
+    void SpeedSampler::add(float travel, float duration)
+    {
+        mTravel += travel;
+        mTime += duration;
+        if (mTime <= 0.f || mTime < mWindow)
+            return;
+        mSpeed = std::max(0.f, mTravel / mTime);
+        mTravel = 0.f;
+        mTime = 0.f;
+    }
+
+    float smoothStoppingDistance(float measuredSpeed, float commandTime, float maxSpeed, float rate)
+    {
+        if (maxSpeed <= 0.f || rate <= 0.f)
+            return 0.f;
+        const float pickedUp = rate * maxSpeed * commandTime;
+        const float speed = std::clamp(std::max(measuredSpeed, pickedUp), 0.f, maxSpeed);
+        return speed * speed / (2.f * rate * maxSpeed);
     }
 
     osg::Vec3f followEnterTrack(
@@ -161,7 +194,11 @@ namespace MWMechanics
         std::vector<ActorFootprint> footprints;
         for (const MWWorld::Ptr& other : actors)
         {
-            if (other == self || !other.getRefData().isEnabled() || other.getCell() != self.getCell())
+            // The same space, not the same cell: outdoors a bench stands on a
+            // cell border as readily as anywhere, and whoever is across it is
+            // as much in the way.
+            if (other == self || !other.getRefData().isEnabled()
+                || other.getCell()->getCell()->getWorldSpace() != self.getCell()->getCell()->getWorldSpace())
                 continue;
             if (other.getClass().getCreatureStats(other).isDead())
                 continue;
@@ -316,19 +353,76 @@ namespace MWMechanics
         return candidates;
     }
 
+    void SeatClaims::release(const Seat& seat, ESM::RefNum holder)
+    {
+        const auto found = mClaims.find(seat);
+        if (found != mClaims.end() && found->second == holder)
+            mClaims.erase(found);
+    }
+
+    std::optional<ESM::RefNum> SeatClaims::holder(const Seat& seat) const
+    {
+        const auto found = mClaims.find(seat);
+        if (found == mClaims.end())
+            return std::nullopt;
+        return found->second;
+    }
+
+    bool SeatClaims::keep(const Seat& seat, ESM::RefNum holder, const std::function<bool(ESM::RefNum)>& canHold)
+    {
+        const auto [found, inserted] = mClaims.try_emplace(seat, holder);
+        if (inserted || found->second == holder)
+            return true;
+        if (canHold(found->second))
+            return false;
+        found->second = holder;
+        return true;
+    }
+
+    bool SeatClaims::holdsAny(ESM::RefNum holder) const
+    {
+        return std::any_of(mClaims.begin(), mClaims.end(), [&](const auto& claim) { return claim.second == holder; });
+    }
+
     void FurnitureSeats::claim(const SeatTarget& seat, const MWWorld::Ptr& occupant)
     {
-        mClaims[{ seat.mFurniture.getCellRef().getRefNum(), seat.mSlot }] = occupant.getCellRef().getRefNum();
+        mClaims.claim({ seat.mFurniture.getCellRef().getRefNum(), seat.mSlot }, occupant.getCellRef().getRefNum());
     }
 
-    void FurnitureSeats::release(const SeatTarget& seat)
+    void FurnitureSeats::release(const SeatTarget& seat, const MWWorld::Ptr& occupant)
     {
-        mClaims.erase({ seat.mFurniture.getCellRef().getRefNum(), seat.mSlot });
+        mClaims.release({ seat.mFurniture.getCellRef().getRefNum(), seat.mSlot }, occupant.getCellRef().getRefNum());
     }
 
-    bool FurnitureSeats::isClaimed(const MWWorld::ConstPtr& furniture, int slot) const
+    bool FurnitureSeats::keepClaim(const SeatTarget& seat, const MWWorld::Ptr& occupant)
     {
-        return mClaims.find({ furniture.getCellRef().getRefNum(), slot }) != mClaims.end();
+        return mClaims.keep({ seat.mFurniture.getCellRef().getRefNum(), seat.mSlot }, occupant.getCellRef().getRefNum(),
+            [](ESM::RefNum other) { return canHoldSeat(MWBase::Environment::get().getWorldModel()->getPtr(other)); });
+    }
+
+    bool FurnitureSeats::canHoldSeat(const MWWorld::Ptr& actor)
+    {
+        if (actor.isEmpty() || actor.mRef->isDeleted() || !actor.getRefData().isEnabled())
+            return false;
+        const CreatureStats& stats = actor.getClass().getCreatureStats(actor);
+        return !stats.isDead() && stats.getAiSequence().getTypeId() == AiPackageTypeId::UseFurniture;
+    }
+
+    bool FurnitureSeats::isClaimed(const MWWorld::ConstPtr& furniture, int slot)
+    {
+        const SeatClaims::Seat seat{ furniture.getCellRef().getRefNum(), slot };
+        const std::optional<ESM::RefNum> claimed = mClaims.holder(seat);
+        if (!claimed.has_value())
+            return false;
+        const MWWorld::Ptr holder = MWBase::Environment::get().getWorldModel()->getPtr(*claimed);
+        if (canHoldSeat(holder))
+            return true;
+        Log(Debug::Info) << "FurnitureSeats: seat slot " << slot << " of " << furniture.getCellRef().getRefId()
+                         << " is free again: its holder "
+                         << (holder.isEmpty() ? std::string("is gone") : holder.getCellRef().getRefId().toDebugString())
+                         << " is out of the game or no longer has the furniture package";
+        mClaims.drop(seat);
+        return false;
     }
 
     void FurnitureSeats::noteSatDown(const MWWorld::Ptr& actor)
@@ -353,8 +447,7 @@ namespace MWMechanics
 
     bool FurnitureSeats::hasClaim(const MWWorld::ConstPtr& actor) const
     {
-        const ESM::RefNum refNum = actor.getCellRef().getRefNum();
-        return std::any_of(mClaims.begin(), mClaims.end(), [&](const auto& claim) { return claim.second == refNum; });
+        return mClaims.holdsAny(actor.getCellRef().getRefNum());
     }
 
     void FurnitureSeats::clearClaims()

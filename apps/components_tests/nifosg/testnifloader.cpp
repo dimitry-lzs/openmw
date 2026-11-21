@@ -2,10 +2,12 @@
 
 #include <components/nif/node.hpp>
 #include <components/nif/property.hpp>
+#include <components/nif/texture.hpp>
 #include <components/nifosg/nifloader.hpp>
 #include <components/resource/bgsmfilemanager.hpp>
 #include <components/resource/imagemanager.hpp>
 #include <components/sceneutil/serialize.hpp>
+#include <components/sceneutil/texturetype.hpp>
 #include <components/vfs/manager.hpp>
 
 #include <gmock/gmock.h>
@@ -14,14 +16,17 @@
 #include <osg/BlendFunc>
 #include <osg/Material>
 #include <osg/PolygonOffset>
+#include <osg/Uniform>
 #include <osgDB/Registry>
 
+#include <algorithm>
 #include <array>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -418,6 +423,100 @@ osg::Group {
         ASSERT_NE(stateset, nullptr);
         const auto* material = static_cast<const osg::Material*>(stateset->getAttribute(osg::StateAttribute::MATERIAL));
         EXPECT_EQ(material->getColorMode(), osg::Material::AMBIENT_AND_DIFFUSE);
+    }
+
+    // The shader defines of the skin and hair shaders follow from which maps a shape has bound, and
+    // the actor code finds the maps again by these names to swap in an NPC's own.
+    struct NifOsgLoaderFO3TextureRolesTest : NifOsgLoaderFO3ShaderFlagsTest
+    {
+        Nif::BSShaderTextureSet mTextureSet;
+        Nif::BSShaderPPLightingProperty mProperty;
+
+        void initLitShape(Nif::BSShaderType type, unsigned int flags1, std::vector<std::string> textures)
+        {
+            mTextureSet.mTextures = std::move(textures);
+            mProperty.mTextureSet = mTextureSet.mTextures.empty() ? nullptr : Nif::BSShaderTextureSetPtr(&mTextureSet);
+            initShaderProperty(mProperty, Nif::RC_BSShaderPPLightingProperty, flags1 | Nif::BSSFlag1_Specular);
+            mProperty.mType = static_cast<unsigned int>(type);
+        }
+
+        static void collectRoles(const osg::Node& node, std::vector<std::string>& roles, bool& hasHairTint)
+        {
+            if (const osg::StateSet* stateset = node.getStateSet())
+            {
+                for (unsigned int unit = 0; unit < stateset->getNumTextureAttributeLists(); ++unit)
+                    if (const osg::StateAttribute* role
+                        = stateset->getTextureAttribute(unit, SceneUtil::TextureType::AttributeType))
+                        roles.push_back(role->getName());
+                if (const osg::Uniform* tint = stateset->getUniform("hairTint"))
+                {
+                    osg::Vec3f value;
+                    hasHairTint = tint->get(value) && value == osg::Vec3f(0.5f, 0.5f, 0.5f);
+                }
+            }
+            if (const osg::Group* group = node.asGroup())
+                for (unsigned int i = 0; i < group->getNumChildren(); ++i)
+                    collectRoles(*group->getChild(i), roles, hasHairTint);
+        }
+
+        std::vector<std::string> loadRoles(bool* hasHairTint = nullptr)
+        {
+            const osg::ref_ptr<osg::Node> result = load();
+            std::vector<std::string> roles;
+            bool tint = false;
+            collectRoles(*result, roles, tint);
+            if (hasHairTint != nullptr)
+                *hasHairTint = tint;
+            std::sort(roles.begin(), roles.end());
+            return roles;
+        }
+    };
+
+    TEST_F(NifOsgLoaderFO3TextureRolesTest, skinShapeGetsANeutralFaceGenMapAndNoGlowSlot)
+    {
+        initLitShape(Nif::BSShaderType::ShaderType_Skin, 0, { "skin.dds", "skin_n.dds", "skin_sk.dds" });
+        bool hairTint = true;
+        EXPECT_EQ(loadRoles(&hairTint), (std::vector<std::string>{ "diffuseMap", "faceGenMap", "normalMap" }));
+        EXPECT_FALSE(hairTint);
+    }
+
+    TEST_F(NifOsgLoaderFO3TextureRolesTest, skinShapeWithoutATextureSetStillGetsAFaceGenMap)
+    {
+        initLitShape(Nif::BSShaderType::ShaderType_Skin, 0, {});
+        EXPECT_EQ(loadRoles(), (std::vector<std::string>{ "faceGenMap" }));
+    }
+
+    TEST_F(NifOsgLoaderFO3TextureRolesTest, hairShapeBindsItsThirdSlotAsTheHairLayerWithANeutralTint)
+    {
+        initLitShape(
+            Nif::BSShaderType::ShaderType_Default, Nif::BSSFlag1_Hair, { "hair.dds", "hair_n.dds", "hair_hl.dds" });
+        bool hairTint = false;
+        EXPECT_EQ(loadRoles(&hairTint), (std::vector<std::string>{ "diffuseMap", "hairLayerMap", "normalMap" }));
+        EXPECT_TRUE(hairTint);
+    }
+
+    TEST_F(NifOsgLoaderFO3TextureRolesTest, hairShapeWithoutALayerGetsATransparentOne)
+    {
+        initLitShape(Nif::BSShaderType::ShaderType_Default, Nif::BSSFlag1_Hair, { "hair.dds", "hair_n.dds", "" });
+        bool hairTint = false;
+        EXPECT_EQ(loadRoles(&hairTint), (std::vector<std::string>{ "diffuseMap", "hairLayerMap", "normalMap" }));
+        EXPECT_TRUE(hairTint);
+    }
+
+    TEST_F(NifOsgLoaderFO3TextureRolesTest, hairShapeWithoutATextureSetGetsATransparentLayer)
+    {
+        initLitShape(Nif::BSShaderType::ShaderType_Default, Nif::BSSFlag1_Hair, {});
+        bool hairTint = false;
+        EXPECT_EQ(loadRoles(&hairTint), (std::vector<std::string>{ "hairLayerMap" }));
+        EXPECT_TRUE(hairTint);
+    }
+
+    TEST_F(NifOsgLoaderFO3TextureRolesTest, otherLitShapeKeepsItsThirdSlotAsGlow)
+    {
+        initLitShape(Nif::BSShaderType::ShaderType_Default, 0, { "wall.dds", "wall_n.dds", "wall_g.dds" });
+        bool hairTint = true;
+        EXPECT_EQ(loadRoles(&hairTint), (std::vector<std::string>{ "diffuseMap", "emissiveMap", "normalMap" }));
+        EXPECT_FALSE(hairTint);
     }
 
     TEST_F(NifOsgLoaderFO3ShaderFlagsTest, shouldOffsetDecalShape)

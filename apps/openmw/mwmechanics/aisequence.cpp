@@ -392,7 +392,7 @@ namespace MWMechanics
         {
             if (auto* useFurniture = dynamic_cast<AiUseFurniture*>(mPackages.front().get()))
             {
-                useFurniture->cleanUp(actor);
+                useFurniture->interrupt(actor);
                 erase(mPackages.begin());
             }
         }
