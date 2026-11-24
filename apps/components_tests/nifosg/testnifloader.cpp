@@ -1,5 +1,7 @@
 #include "../nif/node.hpp"
 
+#include <components/misc/osguservalues.hpp>
+#include <components/nif/extra.hpp>
 #include <components/nif/node.hpp>
 #include <components/nif/property.hpp>
 #include <components/nif/texture.hpp>
@@ -13,8 +15,11 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <osg/Transform>
+
 #include <osg/BlendFunc>
 #include <osg/Material>
+#include <osg/NodeVisitor>
 #include <osg/PolygonOffset>
 #include <osg/Uniform>
 #include <osgDB/Registry>
@@ -75,6 +80,155 @@ namespace
     struct NifOsgLoaderTest : Test, BaseNifOsgLoaderTest
     {
     };
+
+    // Every value of a user value under the loaded result.
+    struct FindStringUserValue : osg::NodeVisitor
+    {
+        explicit FindStringUserValue(const std::string& name)
+            : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
+            , mName(name)
+        {
+        }
+
+        void apply(osg::Node& node) override
+        {
+            std::string value;
+            if (node.getUserValue(mName, value))
+                mValues.push_back(value);
+            traverse(node);
+        }
+
+        std::string mName;
+        std::vector<std::string> mValues;
+    };
+
+    TEST_F(NifOsgLoaderTest, shouldRecordTheBoneARigidPartHangsFrom)
+    {
+        Nif::NiStringExtraData parent;
+        parent.mRecordType = Nif::RC_NiStringExtraData;
+        parent.mName = "Prn";
+        parent.mData = "Bip01 Head";
+        Nif::NiNode node;
+        init(node);
+        node.mExtraList.push_back(Nif::ExtraPtr(&parent));
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&node);
+
+        auto result = Loader::load(file, &mImageManager, &mMaterialManager);
+
+        // On the scene's own root, which the optimizer cannot remove: the node made for the file's root is
+        // redundant to it.
+        std::string bone;
+        ASSERT_TRUE(result->getUserValue(Misc::OsgUserValues::sParentBone, bone));
+        EXPECT_EQ(bone, "Bip01 Head");
+        FindStringUserValue find(Misc::OsgUserValues::sParentBone);
+        result->accept(find);
+        EXPECT_EQ(find.mValues, std::vector<std::string>{ "Bip01 Head" });
+    }
+
+    // eyessetblue.nif of the dog: a half turn on the root, which puts the eyeballs into the sockets of the head
+    // they hang from. The reader has dropped it from the node, as for every root.
+    TEST_F(NifOsgLoaderTest, shouldRecordTheRootTransformOfAPartThatHangsFromABone)
+    {
+        Nif::NiStringExtraData parent;
+        parent.mRecordType = Nif::RC_NiStringExtraData;
+        parent.mName = "Prn";
+        parent.mData = "Bip01 Head";
+        Nif::NiNode node;
+        init(node);
+        node.mExtraList.push_back(Nif::ExtraPtr(&parent));
+        Nif::NiTransform turn = Nif::NiTransform::getIdentity();
+        turn.mRotation.mValues[0][0] = 0.f;
+        turn.mRotation.mValues[0][1] = 1.f;
+        turn.mRotation.mValues[1][0] = 1.f;
+        turn.mRotation.mValues[1][1] = 0.f;
+        turn.mRotation.mValues[2][2] = -1.f;
+        node.mDiscardedRootTransform = turn;
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&node);
+
+        auto result = Loader::load(file, &mImageManager, &mMaterialManager);
+
+        osg::Matrixf matrix;
+        ASSERT_TRUE(result->getUserValue(Misc::OsgUserValues::sParentBoneTransform, matrix));
+        EXPECT_EQ(matrix, osg::Matrixf(turn.toMatrix()));
+        // Not in the scene itself.
+        EXPECT_EQ(osg::computeLocalToWorld(osg::NodePath{ result.get(), result->asGroup()->getChild(0) }),
+            osg::Matrix::identity());
+    }
+
+    TEST_F(NifOsgLoaderTest, shouldNotRecordARootTransformThatIsIdentityOrHasNoBone)
+    {
+        Nif::NiStringExtraData parent;
+        parent.mRecordType = Nif::RC_NiStringExtraData;
+        parent.mName = "Prn";
+        parent.mData = "Bip01 Head";
+        Nif::NiNode attached;
+        init(attached);
+        attached.mExtraList.push_back(Nif::ExtraPtr(&parent));
+        attached.mDiscardedRootTransform = Nif::NiTransform::getIdentity();
+        Nif::NiNode placed;
+        init(placed);
+        Nif::NiTransform turn = Nif::NiTransform::getIdentity();
+        turn.mScale = 2.f;
+        placed.mDiscardedRootTransform = turn;
+
+        for (Nif::NiNode* node : { &attached, &placed })
+        {
+            Nif::NIFFile file(testNif);
+            file.mRoots.push_back(node);
+            auto result = Loader::load(file, &mImageManager, &mMaterialManager);
+            osg::Matrixf matrix;
+            EXPECT_FALSE(result->getUserValue(Misc::OsgUserValues::sParentBoneTransform, matrix));
+        }
+    }
+
+    // Only the file's root speaks for the file: all 56 creature parts of Fallout: New Vegas that name a bone do
+    // it there.
+    TEST_F(NifOsgLoaderTest, shouldNotTakeAParentBoneFromBelowTheRoot)
+    {
+        Nif::NiStringExtraData parent;
+        parent.mRecordType = Nif::RC_NiStringExtraData;
+        parent.mName = "Prn";
+        parent.mData = "Bip01 Head";
+        Nif::NiNode child;
+        init(child);
+        child.mExtraList.push_back(Nif::ExtraPtr(&parent));
+        Nif::NiNode node;
+        init(node);
+        node.mChildren = Nif::NiAVObjectList{ Nif::NiAVObjectPtr(&child) };
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&node);
+
+        auto result = Loader::load(file, &mImageManager, &mMaterialManager);
+
+        FindStringUserValue find(Misc::OsgUserValues::sParentBone);
+        result->accept(find);
+        EXPECT_TRUE(find.mValues.empty());
+    }
+
+    TEST_F(NifOsgLoaderTest, shouldNotTakeOtherStringsForAParentBone)
+    {
+        Nif::NiStringExtraData other;
+        other.mRecordType = Nif::RC_NiStringExtraData;
+        other.mName = "UPB";
+        other.mData = "Bip01 Head";
+        Nif::NiStringExtraData empty;
+        empty.mRecordType = Nif::RC_NiStringExtraData;
+        empty.mName = "Prn";
+        Nif::NiNode node;
+        init(node);
+        node.mExtraList.push_back(Nif::ExtraPtr(&other));
+        node.mExtraList.push_back(Nif::ExtraPtr(&empty));
+        Nif::NIFFile file(testNif);
+        file.mRoots.push_back(&node);
+
+        auto result = Loader::load(file, &mImageManager, &mMaterialManager);
+
+        FindStringUserValue find(Misc::OsgUserValues::sParentBone);
+        result->accept(find);
+        EXPECT_TRUE(find.mValues.empty());
+    }
 
     TEST_F(NifOsgLoaderTest, shouldLoadFileWithDefaultNode)
     {

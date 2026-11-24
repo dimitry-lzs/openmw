@@ -634,6 +634,22 @@ namespace NifOsg
                 auto node = handleNode(
                     root, nullptr, nullptr, { .mNifVersion = nif.getVersion(), .mTextKeys = &textkeys->mTextKeys });
                 created->addChild(node);
+
+                // A body part that is not skinned names the bone of the actor's skeleton it hangs from. Kept on
+                // the scene's own root: the node that stands for the file's root can be redundant to the
+                // optimizer and does not survive it then.
+                if (const std::string_view bone = Nif::getParentBoneName(*root); !bone.empty())
+                {
+                    created->setUserValue(Misc::OsgUserValues::sParentBone, std::string(bone));
+                    // The root's own transform is against that bone. It is not in the scene (the reader drops
+                    // every file's root transform, a placed model being positioned by its reference), so whoever
+                    // hangs the part from the bone is told what it was.
+                    const auto* node = dynamic_cast<const Nif::NiNode*>(root);
+                    if (node != nullptr && node->mDiscardedRootTransform.has_value()
+                        && !node->mDiscardedRootTransform->isIdentity())
+                        created->setUserValue(Misc::OsgUserValues::sParentBoneTransform,
+                            osg::Matrixf(node->mDiscardedRootTransform->toMatrix()));
+                }
             }
             if (mHasNightDayLabel)
                 created->getOrCreateUserDataContainer()->addDescription(Constants::NightDayLabel);

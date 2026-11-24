@@ -2,6 +2,8 @@
 #define OPENMW_COMPONENTS_NIF_NODE_HPP
 
 #include <array>
+#include <optional>
+#include <string_view>
 #include <unordered_map>
 
 #include <osg/Plane>
@@ -116,12 +118,20 @@ namespace Nif
 
         NiAVObjectList mChildren;
         NiAVObjectList mEffects;
+        /// The transform a file's root node had before read() discarded it. A model put in a cell is placed by
+        /// its reference instead; a file hung from a bone of an actor (see getParentBoneName) is placed against
+        /// that bone by this transform, which is for whoever attaches it to apply.
+        std::optional<NiTransform> mDiscardedRootTransform;
 
         void read(NIFStream* nif) override;
         void post(Reader& nif) override;
 
         const NiNode* findRootCollisionNode(bool recursive) const;
     };
+
+    /// The bone of an actor's skeleton the object says it hangs from: the value of its string named "Prn",
+    /// which the root node of a rigid FO3/FNV body part carries. Empty when it has none.
+    std::string_view getParentBoneName(const NiObjectNET& object);
 
     struct NiGeometry : NiAVObject
     {

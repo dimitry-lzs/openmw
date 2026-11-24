@@ -77,8 +77,12 @@ file(GLOB UNITTEST_SRC_FILES
 
     esm4/includes.cpp
     esm4/testalternatetexture.cpp
+    esm4/testcreaturemodel.cpp
+    esm4/testcreaturetemplate.cpp
+    esm4/testlevelledpick.cpp
     compiler/testfalloutcorpus.cpp
 
+    esm4/testloadlvlc.cpp
     esm4/testloadnavm.cpp
     esm4/testloadpack.cpp
     esm4/testloadrefr.cpp
@@ -117,6 +121,7 @@ file(GLOB UNITTEST_SRC_FILES
     bsa/testcompressedbsafile.cpp
 
     nif/node.hpp
+    nif/testnode.cpp
     nif/testphysics.cpp
 )
 

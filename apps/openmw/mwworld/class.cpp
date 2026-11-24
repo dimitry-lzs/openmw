@@ -306,6 +306,11 @@ namespace MWWorld
 
     void Class::adjustScale(const MWWorld::ConstPtr& ptr, osg::Vec3f& scale, bool rendering) const {}
 
+    float Class::getGaitScale(const MWWorld::ConstPtr& ptr) const
+    {
+        return 1.f;
+    }
+
     VFS::Path::NormalizedView Class::getModel(const MWWorld::ConstPtr& ptr) const
     {
         return {};

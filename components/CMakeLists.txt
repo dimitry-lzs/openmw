@@ -207,11 +207,14 @@ add_component_dir (esm4
     alternatetexture
     cellgrid
     common
+    creaturemodel
+    creaturetemplate
     dialogue
     effect
     grid
     grouptype
     inventory
+    levelledpick
     lighting
     loadachr
     loadacti

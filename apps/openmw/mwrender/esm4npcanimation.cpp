@@ -1,5 +1,7 @@
 #include "esm4npcanimation.hpp"
 
+#include "esm4skinnedpart.hpp"
+
 #include <algorithm>
 #include <functional>
 #include <optional>
@@ -45,70 +47,6 @@
 
 namespace MWRender
 {
-    namespace
-    {
-        // FNV's skeleton.nif carries a NiTransformController on every bone plus
-        // vis/morph controllers: the Gamebryo export rig's controller set, which
-        // vanilla drives through NiControllerManager by swapping interpolators
-        // in from kf sequences. OpenMW instead clones kf controllers directly
-        // onto the bones, so the embedded ones must go — left in place,
-        // Animation's controller-source assignment wakes them the moment any
-        // animation plays and they override every bone with the rig's own
-        // curves (visibly: rigid head parts swing off the face).
-        class RemoveControllerCallbacksVisitor : public osg::NodeVisitor
-        {
-        public:
-            RemoveControllerCallbacksVisitor()
-                : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
-            {
-            }
-
-            void apply(osg::Node& node) override
-            {
-                osg::Callback* callback = node.getUpdateCallback();
-                while (callback != nullptr)
-                {
-                    osg::Callback* next = callback->getNestedCallback();
-                    if (dynamic_cast<SceneUtil::Controller*>(callback) != nullptr)
-                        node.removeUpdateCallback(callback);
-                    callback = next;
-                }
-                traverse(node);
-            }
-        };
-
-        class CollectRigGeometriesVisitor : public osg::NodeVisitor
-        {
-        public:
-            struct CollectedRig
-            {
-                osg::ref_ptr<SceneUtil::RigGeometry> mRig;
-                // Statesets of the rig's ancestors, outermost first: textures and
-                // materials often sit on parent groups rather than the drawable.
-                std::vector<osg::ref_ptr<osg::StateSet>> mInheritedState;
-            };
-
-            CollectRigGeometriesVisitor()
-                : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
-            {
-            }
-
-            void apply(osg::Drawable& drawable) override
-            {
-                auto* rig = dynamic_cast<SceneUtil::RigGeometry*>(&drawable);
-                if (rig == nullptr)
-                    return;
-                CollectedRig& collected = mRigs.emplace_back();
-                collected.mRig = rig;
-                for (osg::Node* node : getNodePath())
-                    if (node != &drawable && node->getStateSet() != nullptr)
-                        collected.mInheritedState.emplace_back(node->getStateSet());
-            }
-
-            std::vector<CollectedRig> mRigs;
-        };
-    }
-
     ESM4NpcAnimation::ESM4NpcAnimation(
         const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem)
         : Animation(ptr, std::move(parentNode), resourceSystem)
@@ -120,8 +58,7 @@ namespace MWRender
         const bool isFonv = traits != nullptr && traits->mIsFONV;
         if (isFonv && mObjectRoot != nullptr)
         {
-            RemoveControllerCallbacksVisitor removeControllers;
-            mObjectRoot->accept(removeControllers);
+            removeControllerCallbacks(*mObjectRoot);
         }
 
         updateParts();
@@ -625,59 +562,8 @@ namespace MWRender
 
     osg::ref_ptr<osg::Node> ESM4NpcAnimation::attachSkinnedPart(const osg::Node* partTemplate)
     {
-        // FNV part files embed a private skeleton fragment so they can render
-        // standalone; instancing them wholesale would add duplicate bone-named
-        // chains next to the master skeleton. Keep only the rigs, and hang
-        // each one under the master bone named as its skin root — the frame
-        // RigGeometry's skin-to-skeleton cancellation expects to find on its
-        // parent path.
-        Resource::SceneManager* sceneManager = mResourceSystem->getSceneManager();
-        osg::ref_ptr<osg::Node> instance = sceneManager->getInstance(partTemplate);
-        CollectRigGeometriesVisitor collector;
-        instance->accept(collector);
-        if (collector.mRigs.empty())
-        {
-            Log(Debug::Warning) << "No rig geometry in skinned part for " << mPtr.getCellRef().getRefId();
-            mObjectRoot->asGroup()->addChild(instance);
-            return instance;
-        }
-        // The holder is never part of the scene: it exists so callers can run
-        // their visitors over every attached rig with one accept().
-        osg::ref_ptr<osg::Group> holder = new osg::Group;
-        const NodeMap& nodeMap = getNodeMap();
-        for (const CollectRigGeometriesVisitor::CollectedRig& collected : collector.mRigs)
-        {
-            // FNV ships two skin conventions: body/armor parts are model-space
-            // skins, head parts are root-relative ones (verts and inverse binds
-            // in a frame at the head's bind position, recorded as the overall
-            // skin transform — translation-only in practice, which keeps the
-            // baked verts aligned with the head-local FaceGen morph deltas
-            // applied later). The pipeline computes bone matrices against the
-            // master skeleton, which pairs only with the model-space kind, so
-            // rewrite root-relative skins before binding.
-            collected.mRig->normalizeSkinTransform();
-            osg::Group* parent = mObjectRoot->asGroup();
-            const auto found = nodeMap.find(Misc::StringUtils::lowerCase(collected.mRig->getRootBone()));
-            if (found != nodeMap.end())
-                parent = found->second;
-            // Rebuild the dropped ancestry's state as a chain of plain groups
-            // (they carry no transforms, so the skin-to-skeleton frame search
-            // still finds the bone on the rig's parent path).
-            osg::ref_ptr<osg::Node> nodeToAdd = collected.mRig;
-            for (auto it = collected.mInheritedState.rbegin(); it != collected.mInheritedState.rend(); ++it)
-            {
-                osg::ref_ptr<osg::Group> stateGroup = new osg::Group;
-                stateGroup->setStateSet(*it);
-                stateGroup->addChild(nodeToAdd);
-                nodeToAdd = stateGroup;
-            }
-            parent->addChild(nodeToAdd);
-            collected.mRig->getOrCreateUserDataContainer()->addUserObject(new Resource::TemplateRef(partTemplate));
-            // The chain rather than the bare rig: the shape's textures can sit
-            // on any link of it, and callers swap them per actor.
-            holder->addChild(nodeToAdd);
-        }
-        return holder;
+        return attachSkinnedEsm4Part(
+            partTemplate, *mObjectRoot->asGroup(), getNodeMap(), *mResourceSystem->getSceneManager(), mPtr);
     }
 
     template <class Record>

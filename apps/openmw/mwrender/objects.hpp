@@ -2,6 +2,7 @@
 #define GAME_RENDER_OBJECTS_H
 
 #include <map>
+#include <memory>
 #include <string>
 
 #include <osg/Object>
@@ -33,6 +34,7 @@ namespace MWRender
 {
 
     class Animation;
+    class ESM4CreatureAnimationFiles;
 
     class PtrHolder : public osg::Object
     {
@@ -64,6 +66,7 @@ namespace MWRender
         osg::ref_ptr<osg::Group> mRootNode;
         Resource::ResourceSystem* mResourceSystem;
         SceneUtil::UnrefQueue& mUnrefQueue;
+        std::unique_ptr<ESM4CreatureAnimationFiles> mEsm4CreatureAnimationFiles;
 
         void insertBegin(const MWWorld::Ptr& ptr);
 
@@ -76,6 +79,7 @@ namespace MWRender
         void insertModel(const MWWorld::Ptr& ptr, const std::string& model, bool allowLight = true);
 
         void insertNPC(const MWWorld::Ptr& ptr);
+        void insertEsm4Creature(const MWWorld::Ptr& ptr);
         void insertCreature(const MWWorld::Ptr& ptr, const std::string& model, bool weaponsShields);
 
         Animation* getAnimation(const MWWorld::Ptr& ptr);

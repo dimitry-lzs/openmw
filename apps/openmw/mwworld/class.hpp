@@ -271,6 +271,12 @@ namespace MWWorld
         ///< @return the number of enchantment points available for possible enchanting
 
         virtual void adjustScale(const MWWorld::ConstPtr& ptr, osg::Vec3f& scale, bool rendering) const;
+
+        /// How much larger the actor is drawn than its gait animations were authored for, over and
+        /// above the reference's own scale: its strides cover that much more ground, so the
+        /// distance its animation carries it and the speed its animation is paced by both scale
+        /// with it. 1 for everything whose speed does not come from its animation's own travel.
+        virtual float getGaitScale(const MWWorld::ConstPtr& ptr) const;
         /// @param rendering Indicates if the scale to adjust is for the rendering mesh, or for the collision mesh
 
         virtual bool canSell(const MWWorld::ConstPtr& item, int npcServices) const;

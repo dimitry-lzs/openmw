@@ -10,6 +10,7 @@
 
 #include "data.hpp"
 #include "exception.hpp"
+#include "extra.hpp"
 #include "physics.hpp"
 #include "property.hpp"
 
@@ -187,6 +188,7 @@ namespace Nif
         // We want to do this on world scene graph level rather than local scene graph level.
         if (mRecordIndex == 0 && !Misc::StringUtils::ciEqual(mName, "bip01"))
         {
+            mDiscardedRootTransform = mTransform;
             mTransform = Nif::NiTransform::getIdentity();
         }
     }
@@ -204,6 +206,19 @@ namespace Nif
             if (!child.empty())
                 child->mParents.push_back(this);
         }
+    }
+
+    std::string_view getParentBoneName(const NiObjectNET& object)
+    {
+        for (const auto& extra : object.getExtraList())
+        {
+            if (extra.empty() || extra->mRecordType != RC_NiStringExtraData)
+                continue;
+            const auto* string = static_cast<const NiStringExtraData*>(extra.getPtr());
+            if (string->mName == "Prn")
+                return string->mData;
+        }
+        return {};
     }
 
     const NiNode* NiNode::findRootCollisionNode(bool recursive) const

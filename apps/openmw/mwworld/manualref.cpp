@@ -1,5 +1,6 @@
 #include "manualref.hpp"
 #include <components/esm/records.hpp>
+#include <components/esm4/loadcrea.hpp>
 #include <components/esm4/loadstat.hpp>
 
 #include "esmstore.hpp"
@@ -75,6 +76,8 @@ namespace
                 return func(store.get<ESM::Weapon>());
             case ESM::REC_BODY:
                 return func(store.get<ESM::BodyPart>());
+            case ESM::REC_CREA4:
+                return func(store.get<ESM4::Creature>());
             case ESM::REC_STAT4:
                 return func(store.get<ESM4::Static>());
             case ESM::REC_TERM4:

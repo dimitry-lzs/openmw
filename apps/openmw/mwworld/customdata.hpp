@@ -7,6 +7,7 @@ namespace MWClass
 {
     class CreatureCustomData;
     class ESM4NpcCustomData;
+    class ESM4CreatureCustomData;
     class NpcCustomData;
     class ContainerCustomData;
     class DoorCustomData;
@@ -42,6 +43,9 @@ namespace MWWorld
 
         virtual MWClass::ESM4NpcCustomData& asESM4NpcCustomData();
         virtual const MWClass::ESM4NpcCustomData& asESM4NpcCustomData() const;
+
+        virtual MWClass::ESM4CreatureCustomData& asESM4CreatureCustomData();
+        virtual const MWClass::ESM4CreatureCustomData& asESM4CreatureCustomData() const;
     };
 
     template <class T>

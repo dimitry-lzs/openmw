@@ -757,6 +757,8 @@ namespace MWMechanics
                 mMovementAnimationHasMovement = false;
             }
         }
+        // What the animation covers in the world at its authored rate.
+        mMovementAnimSpeed *= mPtr.getClass().getGaitScale(mPtr);
 
         playBlendedAnimation(mCurrentMovement, Priority_Movement, movemask, false, 1.f, "start", "stop", startpoint,
             std::numeric_limits<uint32_t>::max(), true);
@@ -2465,7 +2467,7 @@ namespace MWMechanics
                         movementFromAnimation = osg::Quat(diff, osg::Vec3f(0, 0, 1)) * movementFromAnimation;
                     }
 
-                    movement = movementFromAnimation;
+                    movement = movementFromAnimation * mPtr.getClass().getGaitScale(mPtr);
                 }
                 else
                 {

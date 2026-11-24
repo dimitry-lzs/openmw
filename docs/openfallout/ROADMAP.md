@@ -108,7 +108,16 @@ simulation has its first working piece — the game's own scripts run)
   ([reports/fnv-npc-fidelity](reports/fnv-npc-fidelity/fnv-npc-fidelity.md)).
   Remaining: weapon-stance gaits/idles, bed/sleep and lean marker sets,
   dialogue talk/head-track, vis/morph controller tracks, swim/sneak sets.
-- [ ] **Creatures — 0%**: creature records load but render nothing.
+- [ ] **Creatures — 30%**: creatures are in their cells: template chains
+  and levelled lists resolved per reference, skeleton plus skinned and rigid
+  body parts, base scale, idle, and walking at the pace of their own gait
+  files with wander packages; all 44 skeletons and 198 part files shown and
+  looked at
+  ([reports/fnv-creatures](reports/fnv-creatures/fnv-creatures.md)).
+  Remaining: turn animations and turn rate, combat, death and ragdoll,
+  sounds, flight, swimming, loot, dialogue, spawns against the player's
+  level, creature-sized path-finding outdoors, texture-transform controllers
+  (securitron screens), the handful that do not walk yet.
 
 ## Simulation
 

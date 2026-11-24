@@ -13,6 +13,7 @@
 
 #include "animation.hpp"
 #include "creatureanimation.hpp"
+#include "esm4creatureanimation.hpp"
 #include "esm4npcanimation.hpp"
 #include "npcanimation.hpp"
 #include "vismask.hpp"
@@ -25,6 +26,7 @@ namespace MWRender
         : mRootNode(rootNode)
         , mResourceSystem(resourceSystem)
         , mUnrefQueue(unrefQueue)
+        , mEsm4CreatureAnimationFiles(std::make_unique<ESM4CreatureAnimationFiles>())
     {
     }
 
@@ -112,6 +114,16 @@ namespace MWRender
 
         if (mObjects.emplace(ptr.mRef, anim).second)
             ptr.getClass().getContainerStore(ptr).setContListener(static_cast<ActorAnimation*>(anim.get()));
+    }
+
+    void Objects::insertEsm4Creature(const MWWorld::Ptr& ptr)
+    {
+        insertBegin(ptr);
+        ptr.getRefData().getBaseNode()->setNodeMask(Mask_Actor);
+
+        osg::ref_ptr<ESM4CreatureAnimation> anim(new ESM4CreatureAnimation(ptr,
+            osg::ref_ptr<osg::Group>(ptr.getRefData().getBaseNode()), mResourceSystem, *mEsm4CreatureAnimationFiles));
+        mObjects.emplace(ptr.mRef, std::move(anim));
     }
 
     void Objects::insertNPC(const MWWorld::Ptr& ptr)

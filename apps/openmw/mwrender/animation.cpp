@@ -1661,7 +1661,10 @@ namespace MWRender
         std::string defaultSkeleton;
         bool inject = false;
 
-        if (Settings::game().mUseAdditionalAnimSources && mPtr.getClass().isActor())
+        // Morrowind's own: its default skeletons to inject bones from. The actors of the later games have
+        // neither record type.
+        const bool morrowindActor = mPtr.getType() == ESM::REC_CREA || mPtr.getType() == ESM::REC_NPC_;
+        if (Settings::game().mUseAdditionalAnimSources && morrowindActor)
         {
             if (isCreature)
             {
