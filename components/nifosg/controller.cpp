@@ -168,10 +168,25 @@ namespace NifOsg
         }
     }
 
-    void KeyframeController::pinUnsplinedChannels(const Nif::NiBSplineCompTransformInterpolator& interp)
+    bool KeyframeController::hasRotation() const
     {
-        loadStaticChannels(interp.mValue, !Nif::isUsedBSplineHandle(interp.mRotationHandle),
-            !Nif::isUsedBSplineHandle(interp.mTranslationHandle), !Nif::isUsedBSplineHandle(interp.mScaleHandle));
+        return !mRotations.empty() || !mXRotations.empty() || !mYRotations.empty() || !mZRotations.empty()
+            || mBSpline.hasRotation();
+    }
+
+    void KeyframeController::setConstantRotation(const std::optional<osg::Quat>& rotation)
+    {
+        mRotations = QuaternionInterpolator();
+        mXRotations = FloatInterpolator();
+        mYRotations = FloatInterpolator();
+        mZRotations = FloatInterpolator();
+        mBSpline.clearRotation();
+        if (!rotation.has_value())
+            return;
+        auto rotations = std::make_shared<Nif::QuaternionKeyMap>();
+        rotations->mInterpolationType = Nif::InterpolationType_Constant;
+        rotations->mKeys.emplace_back(0.f, Nif::QuaternionKeyMap::KeyType{ *rotation, {}, {} });
+        mRotations = QuaternionInterpolator(std::move(rotations), *rotation);
     }
 
     KeyframeController::KeyframeController(const Nif::NiTransformInterpolator* interp)
@@ -179,6 +194,12 @@ namespace NifOsg
         if (!interp->mData.empty())
         {
             loadTransformInterpolator(interp);
+            // A sequence's track holds the rotation it has no keys for as the default beside the keys, as it
+            // does the translation: the gaits (locomotion/male/mtforward.kf) key the height of "Bip01 NonAccum"
+            // and state its quarter turn that way. (Not applied to the controllers a model file carries for
+            // its own nodes, whose defaults have not been surveyed.)
+            if (!hasRotation())
+                loadStaticChannels(interp->mDefaultValue, true, false, false);
             return;
         }
         // kf ControlledBlocks use data-less transform interpolators as
@@ -189,6 +210,9 @@ namespace NifOsg
     KeyframeController::KeyframeController(const Nif::NiBSplineCompTransformInterpolator* interp)
         : mBSpline(*interp)
     {
+        // A channel left out of the spline data is the constant beside its handle.
+        loadStaticChannels(interp->mValue, !Nif::isUsedBSplineHandle(interp->mRotationHandle),
+            !Nif::isUsedBSplineHandle(interp->mTranslationHandle), !Nif::isUsedBSplineHandle(interp->mScaleHandle));
     }
 
     KeyframeController::KeyframeController(const Nif::NiKeyframeController* keyctrl)

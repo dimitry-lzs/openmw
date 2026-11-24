@@ -237,6 +237,10 @@ against per-frame runtime traces; they are what the orientation fix rests on.
   tried first and rotated the standing pose by 90° — `mtidle.kf` declares
   `Bip01 NonAccum` at −90° with an unused rotation handle, and honouring
   that turned idle sideways.
+  *(Superseded on 2026-11-24: the constant was right and the root's rest
+  quarter turn was what doubled it. Constants now apply to every bone and
+  the root is held at identity; see the follow-up in
+  `../fnv-npc-fidelity/fnv-npc-fidelity.md`.)*
 - **`apps/openmw/mwrender/animation.*`** — the accumulation root and its
   `NonAccum` child are reset to their skeleton orientation in
   `resetActiveGroups()`, before the new groups attach their controllers. A

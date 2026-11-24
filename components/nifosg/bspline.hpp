@@ -27,6 +27,10 @@ namespace NifOsg
 
         bool valid() const { return mControlPointCount >= sOrder; }
 
+        bool hasRotation() const { return valid() && !mRotations.empty(); }
+        /// Drops the rotation channel: sampleRotation() then returns nothing.
+        void clearRotation() { mRotations = Channel(); }
+
         std::optional<osg::Vec3f> sampleTranslation(float time) const;
         std::optional<osg::Quat> sampleRotation(float time) const;
         std::optional<float> sampleScale(float time) const;

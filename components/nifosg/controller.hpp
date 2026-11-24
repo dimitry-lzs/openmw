@@ -1,6 +1,7 @@
 #ifndef COMPONENTS_NIFOSG_CONTROLLER_H
 #define COMPONENTS_NIFOSG_CONTROLLER_H
 
+#include <optional>
 #include <set>
 #include <type_traits>
 
@@ -245,15 +246,18 @@ namespace NifOsg
         KeyframeController(const Nif::NiKeyframeController* keyctrl);
         /// Directly from a kf ControlledBlock's interpolator (Gamebryo
         /// NiControllerSequence files have no per-track NiTimeController).
+        ///
+        /// Gamebryo evaluates a track into the interpolator's own transform and applies what of it is valid, so a
+        /// channel without keys, or one left out of the spline data, holds the constant stored beside it; only a
+        /// constant made of the "unused" sentinel leaves the bone's channel alone.
         KeyframeController(const Nif::NiTransformInterpolator* interp);
         KeyframeController(const Nif::NiBSplineCompTransformInterpolator* interp);
 
-        /// Pin the channels this interpolator does not spline to the constants
-        /// in its static transform. Only meaningful for a sequence's declared
-        /// accumulation root, whose transform is engine-owned and therefore
-        /// fully specified by every sequence; ordinary bones keep the value the
-        /// previous sequence left, which is how Gamebryo blends partial tracks.
-        void pinUnsplinedChannels(const Nif::NiBSplineCompTransformInterpolator& interp);
+        /// Whether the track states a rotation, with keys or with a constant.
+        bool hasRotation() const;
+        /// Replaces the rotation channel with a constant, or with nothing: a bone whose track states no
+        /// rotation keeps its rest rotation.
+        void setConstantRotation(const std::optional<osg::Quat>& rotation);
 
         META_Object(NifOsg, KeyframeController)
 

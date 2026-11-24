@@ -2,6 +2,7 @@
 
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <string_view>
 
 #include <osg/Array>
@@ -499,6 +500,11 @@ namespace NifOsg
             }
 
             std::size_t unsupported = 0;
+            // The sequence's own track for its accumulation root, and whether its track for the root's
+            // "NonAccum" child states a rotation.
+            osg::ref_ptr<NifOsg::KeyframeController> accumRoot;
+            const std::string childName = sequence->mAccumRootName + " NonAccum";
+            bool childStatesRotation = false;
             for (const Nif::ControlledBlock& block : sequence->mControlledBlocks)
             {
                 if (block.mNodeName.empty() || block.mInterpolator.empty())
@@ -514,19 +520,7 @@ namespace NifOsg
                     {
                         const auto* interpolator
                             = static_cast<const Nif::NiBSplineCompTransformInterpolator*>(block.mInterpolator.getPtr());
-                        osg::ref_ptr<NifOsg::KeyframeController> controller
-                            = new NifOsg::KeyframeController(interpolator);
-                        // The accumulation root is engine-owned, so a sequence
-                        // specifies it completely: the channels it leaves out of
-                        // the spline data are the constants beside the handles.
-                        // FNV's chair enter/exit tracks pin Bip01 to identity
-                        // that way, and dropping it leaves the bone on whatever
-                        // the previous sequence set -- the walk's rest pose --
-                        // which renders the actor 90 degrees off for the whole
-                        // animation and pops when the seated loop takes over.
-                        if (Misc::StringUtils::ciEqual(block.mNodeName, sequence->mAccumRootName))
-                            controller->pinUnsplinedChannels(*interpolator);
-                        callback = controller;
+                        callback = new NifOsg::KeyframeController(interpolator);
                         break;
                     }
                     default:
@@ -536,8 +530,17 @@ namespace NifOsg
                 }
                 callback->setFunction(std::make_shared<ControllerFunction>(sequence));
                 if (!target.mKeyframeControllers.emplace(block.mNodeName, callback).second)
+                {
                     Log(Debug::Verbose) << "Controller " << block.mNodeName << " present more than once in "
                                         << mFilename << ", ignoring later version";
+                    continue;
+                }
+                if (sequence->mAccumRootName.empty())
+                    continue;
+                if (Misc::StringUtils::ciEqual(block.mNodeName, sequence->mAccumRootName))
+                    accumRoot = callback;
+                else if (Misc::StringUtils::ciEqual(block.mNodeName, childName))
+                    childStatesRotation = callback->hasRotation();
             }
             if (unsupported > 0)
                 Log(Debug::Debug) << "Skipped " << unsupported << " non-transform tracks in " << mFilename;
@@ -551,38 +554,46 @@ namespace NifOsg
             // translation with a constant zero track. Scale carries the
             // Bethesda "unused channel" sentinel so the bone keeps its rest
             // value.
-            //
-            // Rotation depends on where the sequence puts the body's turn. The
-            // rig rests with a quarter turn on the accum root and none on its
-            // "NonAccum" child, and the game's sequences come in two kinds:
-            // those that leave both alone (locomotion, standing idles -- the
-            // quarter turn stays on the root, so the root keeps its rest
-            // rotation here too) and those that key the whole turn, quarter
-            // included, on the child and pin the root to identity
-            // (chair_*enter/exit.kf, dynamicidle_sit.kf). The stool's seated
-            // loop is of the second kind but ships no root block at all: its
-            // child holds 90.3 degrees for the whole loop. Left on its rest
-            // rotation the root adds its own quarter turn on top and the actor
-            // sits a quarter turn off the stool, so a missing root block in a
-            // sequence that turns the child means identity, as the sequences
-            // that do write it say.
-            if (!sequence->mAccumRootName.empty()
-                && target.mKeyframeControllers.find(sequence->mAccumRootName) == target.mKeyframeControllers.end())
+            if (sequence->mAccumRootName.empty())
+                return;
+            if (accumRoot == nullptr)
             {
+                if (target.mKeyframeControllers.find(sequence->mAccumRootName) != target.mKeyframeControllers.end())
+                    return;
                 constexpr float unusedChannel = std::numeric_limits<float>::lowest();
                 Nif::NiTransformInterpolator interp;
                 interp.mDefaultValue.mTranslation = osg::Vec3f(0.f, 0.f, 0.f);
-                interp.mDefaultValue.mRotation = keysRotation(*sequence, sequence->mAccumRootName + " NonAccum")
-                    ? osg::Quat()
-                    : osg::Quat(unusedChannel, unusedChannel, unusedChannel, unusedChannel);
+                interp.mDefaultValue.mRotation = osg::Quat(unusedChannel, unusedChannel, unusedChannel, unusedChannel);
                 interp.mDefaultValue.mScale = unusedChannel;
                 interp.mData = Nif::NiKeyframeDataPtr(nullptr);
                 // The controller copies the channel data; the stack record does
                 // not outlive this call.
-                osg::ref_ptr<NifOsg::KeyframeController> callback = new NifOsg::KeyframeController(&interp);
-                callback->setFunction(std::make_shared<ControllerFunction>(sequence));
-                target.mKeyframeControllers.emplace(sequence->mAccumRootName, callback);
+                accumRoot = new NifOsg::KeyframeController(&interp);
+                accumRoot->setFunction(std::make_shared<ControllerFunction>(sequence));
+                target.mKeyframeControllers.emplace(sequence->mAccumRootName, accumRoot);
             }
+
+            // Rotation. The root carries the actor's heading and nothing else:
+            // of its own track only the motion reaches the actor, and what the
+            // track says of rotation is a constant in all but a handful of the
+            // game's sequences (2,484 surveyed for the human rig: identity 781
+            // times, the rig's rest quarter turn 4 times, keys 5 times, no
+            // block at all otherwise). The body's turn against that heading is
+            // stated on the "NonAccum" child, by keys (chair_*enter.kf) or by
+            // the constant beside a track without rotation keys (mtidle.kf,
+            // the gaits), a quarter turn give or take a few degrees of pose.
+            //
+            // The rig file rests the other way round, with the quarter turn on
+            // the root and none on the child. So a sequence whose child states
+            // a rotation needs the root at identity, whatever its block says,
+            // and a sequence that leaves the child alone gets the rest pair
+            // whole. Mixing the two -- the root pinned to identity by its
+            // block and the child's constant dropped, which is what happened
+            // to locomotion/female/mtforward.kf -- draws the body a quarter
+            // turn off the way the actor walks.
+            if (!keysRotation(*sequence, sequence->mAccumRootName))
+                accumRoot->setConstantRotation(
+                    childStatesRotation ? std::optional<osg::Quat>(osg::Quat()) : std::nullopt);
         }
 
         struct HandleNodeArgs

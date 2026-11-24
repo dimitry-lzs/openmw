@@ -354,6 +354,117 @@ What the review could not see
   alternate textures at loader level, the optimiser skip, NPC assembly
   leaving templates untouched.
 
+## Follow-up, 2026-11-24: women walked a quarter turn off
+
+Reported by the user after the review: "Trudy still walks sideways like a
+crab throughout all the tests". The review above missed it. Every film of
+the milestone had the camera and the tracer on a man (Joe Cobb, Doc
+Mitchell); Trudy only crossed the background. **Approved by the user on
+2026-11-24 and committed by itself on `feature/fnv-creatures`** (the branch
+cut from this one's tip), ahead of the creature work.
+
+What was wrong
+
+- `./play.sh --saloon-trudy` (new: the saloon rig with the tracer on Trudy
+  and the camera under the ceiling, looking down) and 90 s of film
+  (`filmstrip-trudy-a`, 695 frames, 7.7 a second achieved; 12,142 engine
+  frames traced). In engine terms she walked straight: over 3,543 frames of
+  `walkforward` the direction of travel was 0.0° (median) off her heading.
+  In the frames her body faced a quarter turn to the right of both.
+
+  ![before](crabwalk-before.png)
+
+- The cause is in the data, not in her. The human skeleton rests with a 90°
+  turn on the accumulation root `Bip01` and none on its child
+  `Bip01 NonAccum`. No sequence plays that way round. A survey of all 2,484
+  sequences under `meshes/characters` (workspace `tools/kfrootcensus.py`,
+  numbers below) shows the game's own convention: the root carries the actor's
+  heading and nothing else, and the child states the body's turn against it.
+
+  | what the sequence says of rotation | sequences |
+  | --- | --- |
+  | root: no block at all | 1,692 |
+  | root: a constant, identity | 781 |
+  | root: a constant, the rest quarter turn (four holster files, no child block) | 4 |
+  | root: keys (first-person equip files) | 5 |
+  | root: a block that marks rotation unused | 2 |
+  | child: a constant beside a track without rotation keys | 1,433 (about 90° in the third-person set) |
+  | child: keys | 1,021 |
+
+- The loader had two rules that only agree by coincidence. It kept the
+  root's rest quarter turn and dropped the child's constant (the furniture
+  milestone tried honouring the constant, got a half turn, and concluded
+  constants belong to the root only). That works for `mtidle.kf` and the
+  men's gaits, which are plain keyframe tracks. The women's gaits
+  (`locomotion/female/mt*.kf`) are compressed B-splines: the root's
+  identity was pinned, as the chair animations need, the child's 91°
+  constant was still dropped, and the two together are a quarter turn short.
+
+What changed
+
+- `components/nifosg/controller.*`: a track of a sequence holds the
+  constant stored beside it for any channel it has no keys or spline data
+  for, on every bone (Gamebryo evaluates a track into the interpolator's
+  own transform and applies what of it is valid). Before: translation only
+  for keyframe tracks, and B-spline constants only on the root.
+  The controllers a model file carries for its own nodes are left as they
+  were; their defaults have not been surveyed.
+- `components/nifosg/nifloader.cpp`: a sequence whose child states a
+  rotation, by keys or by a constant, gets the root at identity whatever
+  the root's own block says; a sequence that leaves the child alone leaves
+  the rest pair alone; rotation keys on the root are kept.
+- No change to the furniture package or its heading steps. The chair and
+  stool sequences already keyed the turn on the child.
+- Side effect, intended: the men's walk now takes its turn from the file
+  (87.5°) instead of the rest pose (90°), so a walking man's body is turned
+  2.5° from where it was. The standing idle is 90° either way.
+
+How it was tested
+
+- Unit tests, written first: 13 new or rewritten in
+  `testkeyframeloader.cpp` and `testkeyframecontroller.cpp` (the women's
+  gait as two B-spline blocks, the men's as keyless keyframe tracks, the
+  holster case, a keyed root, an ordinary bone, the "unused" sentinel on
+  each). `components-tests`: 1,682 pass, the same 7 Euler failures;
+  `openmw-tests`: 582 pass.
+- Film `filmstrip-trudy-b`, 100 s, 973 frames (9.7 a second), 8,683 engine
+  frames traced. It holds seven walks; all seven were looked at, five
+  frames each, against the heading the trace gives for that frame. She
+  faces the way she travels in all of them.
+
+  ![after](crabwalk-after.png)
+
+- The same film holds a stool exit, three chair sit-downs and three
+  stand-ups by her. One sit-down (frames 222-257) and one stand-up (frames
+  318-353) were stepped through frame by frame: turn at the marker, side
+  step into the booth, seated facing the table, out again and standing
+  clear, no jump at any handover.
+- Film `filmstrip-saloon-k`, 100 s, 942 frames, the usual aisle camera on
+  Joe Cobb: one walk down the aisle, turn, sit-down (frames 120-161) stepped
+  through. Unchanged to the eye.
+
+What the instrument could not see
+
+- The window capture drops frames when little changes; `saloon-k` has a
+  1.4 s hole between frames 144 and 145, in the middle of Joe's turn at the
+  marker.
+- Only Trudy among the women was filmed. The fix is in the file every
+  woman's gait comes from, so it is expected to hold for the others; it was
+  not looked at.
+- Doc Mitchell's house was not filmed again.
+- The other five sits and stand-ups in `trudy-b` were not stepped through.
+
+Seen on the way, not fixed
+
+- In `saloon-k` Joe Cobb stood 47 units above the floor for 1.3 s
+  (trace t = 82.9 to 84.2 s, frame 655): walking past the stool at
+  (-302, -72) his collision box caught it, he was carried up to the height
+  of its seat with only a corner of the box over it, and to the eye he hung
+  in the air behind a settler. This is the stool delta below, and worse
+  than it was recorded: seat height, not foot ring, and over a second.
+  The animation change cannot have caused it (same path, same physics),
+  but it is now on film.
+
 ## Known remaining deltas
 
 - The quick pivot at the start of a booth sit is the game's own data (83° in
@@ -370,7 +481,8 @@ What the review could not see
 - Saving while an NPC is on a seat: the package's stage and the collision
   switch are not in the save.
 - An NPC passing close to a bar stool can step onto its foot ring for a
-  third of a second (review item 4).
+  third of a second (review item 4). On 2026-11-24 one was filmed carried
+  up to seat height for 1.3 s (see the follow-up above).
 - An NPC that comes back into the scene on a seat shows an unposed body for
   one frame.
 - An NPC enabled on its own costs 42 to 96 ms, most of it re-reading FaceGen
