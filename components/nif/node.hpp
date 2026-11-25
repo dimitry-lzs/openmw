@@ -92,6 +92,8 @@ namespace Nif
         // Parent nodes for the node. Only types derived from NiNode can be parents.
         std::vector<NiNode*> mParents;
         bool mIsBone{ false };
+        /// A skin names this as the root its overall transform is stated against.
+        bool mIsSkinRoot{ false };
 
         void read(NIFStream* nif) override;
         void post(Reader& nif) override;

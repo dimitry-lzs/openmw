@@ -3,10 +3,14 @@
 
 #include <map>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <osg/Object>
 
 #include <components/sceneutil/controller.hpp>
+#include <components/sceneutil/statesetupdater.hpp>
 #include <components/sceneutil/textkeymap.hpp>
 
 namespace SceneUtil
@@ -63,6 +67,7 @@ namespace SceneUtil
         KeyframeHolder(const KeyframeHolder& copy, const osg::CopyOp& copyop)
             : mTextKeys(copy.mTextKeys)
             , mKeyframeControllers(copy.mKeyframeControllers)
+            , mStateControllers(copy.mStateControllers)
         {
         }
 
@@ -73,6 +78,13 @@ namespace SceneUtil
         /// Controllers mapped to node name.
         typedef std::map<std::string, osg::ref_ptr<const KeyframeController>> KeyframeControllerMap;
         KeyframeControllerMap mKeyframeControllers;
+
+        /// What the animation drives on a shape rather than on a bone (the transform of its texture, the glow of
+        /// its material): controllers that change the state a node is drawn with, by the name of that node. A node
+        /// can have several. Each of them is a SceneUtil::Controller as well, and like the keyframe controllers
+        /// they are prototypes: whoever plays the animation clones them and gives the clones a source.
+        typedef std::vector<std::pair<std::string, osg::ref_ptr<const StateSetUpdater>>> StateControllerList;
+        StateControllerList mStateControllers;
     };
 
 }

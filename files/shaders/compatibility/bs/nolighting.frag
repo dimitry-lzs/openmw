@@ -1,5 +1,5 @@
 #version 120
-#pragma import_defines(FORCE_OPAQUE)
+#pragma import_defines(FORCE_OPAQUE, CRT_SCREEN)
 
 #if @useGPUShader4
     #extension GL_EXT_gpu_shader4: require
@@ -8,6 +8,9 @@
 #if @diffuseMap
 uniform sampler2D diffuseMap;
 varying vec2 diffuseMapUV;
+#if defined(CRT_SCREEN)
+varying vec2 crtUV;
+#endif
 #endif
 
 varying vec3 passViewPos;
@@ -21,9 +24,15 @@ uniform bool useFalloff;
 uniform float far;
 uniform float near;
 uniform float alphaRef;
+// What an animation makes of the material's emissive colour, times its emissive multiple; white otherwise.
+uniform vec3 selfIllumination;
 
 #include "lib/core/fragment.h.glsl"
 #include "lib/material/alpha.glsl"
+
+#if defined(CRT_SCREEN) && @diffuseMap
+#include "lib/crt/screen.glsl"
+#endif
 
 #include "compatibility/vertexcolors.glsl"
 #include "compatibility/fog.glsl"
@@ -40,13 +49,29 @@ uniform float softFalloffDepth;
 void main()
 {
 #if @diffuseMap
-    gl_FragData[0] = texture2D(diffuseMap, diffuseMapUV);
+    vec2 baseUV = diffuseMapUV;
+#if defined(CRT_SCREEN)
+#if CRT_SCREEN == 1
+    baseUV.x += crtLineJitter(crtUV);
+#endif
+#endif
+    gl_FragData[0] = texture2D(diffuseMap, baseUV);
     gl_FragData[0].a *= coveragePreservingAlphaScale(diffuseMap, diffuseMapUV);
 #else
     gl_FragData[0] = vec4(1.0);
 #endif
 
     gl_FragData[0] *= getDiffuseColor();
+    gl_FragData[0].rgb *= selfIllumination;
+
+#if defined(CRT_SCREEN) && @diffuseMap
+    // The face of a cathode ray tube: 1 is its picture, 2 a layer added over the picture, which takes the
+    // raster and the rim with it but no light of its own.
+#if CRT_SCREEN == 1
+    gl_FragData[0].rgb += vec3(crtGlowingLine(crtUV));
+#endif
+    gl_FragData[0].rgb = crtRaster(gl_FragData[0].rgb, crtUV) * crtRim(crtUV);
+#endif
 
     if (useFalloff)
         gl_FragData[0].a *= passFalloff;

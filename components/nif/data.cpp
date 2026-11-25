@@ -349,6 +349,8 @@ namespace Nif
         if (mBones.size() != mData->mBones.size())
             throw Nif::Exception("Mismatch in NiSkinData bone count", nif.getFilename());
 
+        mRoot->mIsSkinRoot = true;
+
         for (auto& bone : mBones)
         {
             if (bone.empty())

@@ -228,6 +228,21 @@ Shaders Settings
    Enables soft particles effect for smoother particle intersections.
 
 .. omw-setting::
+   :title: crt screens
+   :type: string
+   :default: ""
+
+   A comma-separated list of the paths the models start with whose animated screens are drawn as
+   cathode ray tubes, e.g. ``meshes/creatures/nvsecuritron/`` for the screens of the securitrons of
+   Fallout: New Vegas. On such a screen the raster's lines show, a faint line of light travels down
+   the tube every few seconds, the picture is darker towards the rim and its lines do not quite stay
+   in place. The original game draws none of that: leave the list empty to see every screen as it
+   draws them.
+
+   A screen is a shape drawn without lighting whose texture an animation of the model moves.
+   This setting can only be configured by editing the settings configuration file.
+
+.. omw-setting::
    :title: weather particle occlusion
    :type: boolean
    :range: true, false

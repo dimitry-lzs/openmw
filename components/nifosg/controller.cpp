@@ -6,6 +6,7 @@
 #include <osg/MatrixTransform>
 #include <osg/TexMat>
 #include <osg/Texture2D>
+#include <osg/Uniform>
 
 #include <osgAnimation/Bone>
 
@@ -586,6 +587,132 @@ namespace NifOsg
             diffuse.a() = value;
             mat->setDiffuse(osg::Material::FRONT_AND_BACK, diffuse);
         }
+    }
+
+    TextureTransformController::TextureTransformController(
+        const TextureTransformController& copy, const osg::CopyOp& copyop)
+        : osg::Object(copy, copyop)
+        , StateSetUpdater(copy, copyop)
+        , Controller(copy)
+        , mChannels(copy.mChannels)
+    {
+    }
+
+    bool TextureTransformController::setMember(Member member, const Nif::NiInterpolator* interpolator)
+    {
+        if (interpolator == nullptr || member < 0 || member >= MemberCount)
+            return false;
+        Channel channel;
+        switch (interpolator->mRecordType)
+        {
+            case Nif::RC_NiFloatInterpolator:
+                channel.mKeys = FloatInterpolator(static_cast<const Nif::NiFloatInterpolator*>(interpolator));
+                break;
+            case Nif::RC_NiBSplineCompFloatInterpolator:
+                channel.mSpline = BSplineValues(*static_cast<const Nif::NiBSplineCompFloatInterpolator*>(interpolator));
+                if (!channel.mSpline.valid())
+                    return false;
+                break;
+            default:
+                return false;
+        }
+        channel.mSet = true;
+        mChannels[member] = std::move(channel);
+        return true;
+    }
+
+    TextureTransformController::Values TextureTransformController::getValues(float time) const
+    {
+        Values values{ 0.f, 0.f, 0.f, 1.f, 1.f };
+        for (std::size_t i = 0; i < mChannels.size(); ++i)
+        {
+            const Channel& channel = mChannels[i];
+            if (!channel.mSet)
+                continue;
+            values[i] = channel.mSpline.valid() ? channel.mSpline.sampleFloat(time) : channel.mKeys.interpKey(time);
+        }
+        return values;
+    }
+
+    osg::Matrixf TextureTransformController::makeMatrix(const Values& values)
+    {
+        const osg::Vec3f centre(0.5f, 0.5f, 0.f);
+        // osg multiplies a row vector from the left, so the operation applied first stands first.
+        osg::Matrixf matrix = osg::Matrixf::translate(-centre);
+        // The translation along U is taken off and the rotation runs from the U axis towards negative V: with
+        // both the other way round the static of a securitron's screen drifts to the left where the original's
+        // drifts to the right (see the header).
+        matrix.postMultTranslate(osg::Vec3f(-values[TranslateU], values[TranslateV], 0.f));
+        matrix.postMultRotate(osg::Quat(-values[Rotate], osg::Vec3f(0.f, 0.f, 1.f)));
+        matrix.postMultScale(osg::Vec3f(values[ScaleU], values[ScaleV], 1.f));
+        matrix.postMultTranslate(centre);
+        return matrix;
+    }
+
+    void TextureTransformController::setDefaults(osg::StateSet* stateset)
+    {
+        // The base map is the first texture a shader property binds, and the shaders transform its coordinates
+        // by the texture matrix of its unit.
+        stateset->setTextureAttributeAndModes(0, new osg::TexMat, osg::StateAttribute::ON);
+    }
+
+    void TextureTransformController::apply(osg::StateSet* stateset, osg::NodeVisitor* nv)
+    {
+        if (!hasInput())
+            return;
+        osg::TexMat* texMat = static_cast<osg::TexMat*>(stateset->getTextureAttribute(0, osg::StateAttribute::TEXMAT));
+        texMat->setMatrix(makeMatrix(getValues(getInputValue(nv))));
+    }
+
+    SelfIlluminationController::SelfIlluminationController(
+        const SelfIlluminationController& copy, const osg::CopyOp& copyop)
+        : osg::Object(copy, copyop)
+        , StateSetUpdater(copy, copyop)
+        , Controller(copy)
+        , mKeys(copy.mKeys)
+        , mSpline(copy.mSpline)
+        , mEmissiveMultiple(copy.mEmissiveMultiple)
+    {
+    }
+
+    bool SelfIlluminationController::setData(const Nif::NiInterpolator* interpolator)
+    {
+        if (interpolator == nullptr)
+            return false;
+        switch (interpolator->mRecordType)
+        {
+            case Nif::RC_NiPoint3Interpolator:
+                mKeys = Vec3Interpolator(static_cast<const Nif::NiPoint3Interpolator*>(interpolator));
+                mSpline = BSplineValues();
+                return true;
+            case Nif::RC_NiBSplineCompPoint3Interpolator:
+            {
+                BSplineValues spline(*static_cast<const Nif::NiBSplineCompPoint3Interpolator*>(interpolator));
+                if (!spline.valid())
+                    return false;
+                mSpline = std::move(spline);
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    osg::Vec3f SelfIlluminationController::getValue(float time) const
+    {
+        return (mSpline.valid() ? mSpline.sampleVec3(time) : mKeys.interpKey(time)) * mEmissiveMultiple;
+    }
+
+    void SelfIlluminationController::setDefaults(osg::StateSet* stateset)
+    {
+        stateset->addUniform(new osg::Uniform("selfIllumination", osg::Vec3f(1.f, 1.f, 1.f)));
+    }
+
+    void SelfIlluminationController::apply(osg::StateSet* stateset, osg::NodeVisitor* nv)
+    {
+        if (!hasInput())
+            return;
+        stateset->getUniform("selfIllumination")->set(getValue(getInputValue(nv)));
     }
 
     MaterialColorController::MaterialColorController() = default;

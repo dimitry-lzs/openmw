@@ -8,6 +8,7 @@
 #include <components/nifosg/nifloader.hpp>
 #include <components/resource/bgsmfilemanager.hpp>
 #include <components/resource/imagemanager.hpp>
+#include <components/sceneutil/optimizer.hpp>
 #include <components/sceneutil/serialize.hpp>
 #include <components/sceneutil/texturetype.hpp>
 #include <components/vfs/manager.hpp>
@@ -687,5 +688,198 @@ osg::Group {
         initShaderProperty(property, Nif::RC_BSShaderNoLightingProperty, 0);
         auto result = load();
         EXPECT_EQ(findStateSetWith(*result, osg::StateAttribute::POLYGONOFFSET), nullptr);
+    }
+
+    // Fallout 3 and New Vegas draw a shape through its shader property. 471 of the 49,709 triangle shapes in
+    // FalloutNV's mesh archive have none, and no texturing property and no texture coordinates either: the
+    // modelling tool's bone helpers exported as geometry, emitter volumes, furniture markers. The 10-unit green
+    // box at the root of every securitron screen is one of them.
+    struct NifOsgLoaderFO3UnshadedShapeTest : NifOsgLoaderFO3ShaderFlagsTest
+    {
+        Nif::NiMaterialProperty mMaterial;
+
+        NifOsgLoaderFO3UnshadedShapeTest()
+        {
+            init(static_cast<Nif::NiObjectNET&>(mMaterial));
+            mMaterial.mRecordType = Nif::RC_NiMaterialProperty;
+            mMaterial.mDiffuse = osg::Vec3f(0.055f, 1.f, 0.008f);
+            mShape.mProperties.push_back(Nif::RecordPtrT<Nif::NiProperty>(&mMaterial));
+        }
+
+        static unsigned int countDrawables(osg::Node& node)
+        {
+            struct Count : osg::NodeVisitor
+            {
+                Count()
+                    : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
+                {
+                }
+
+                void apply(osg::Drawable& drawable) override { ++mCount; }
+
+                unsigned int mCount = 0;
+            };
+            Count count;
+            node.accept(count);
+            return count.mCount;
+        }
+
+        osg::ref_ptr<osg::Node> loadAs(std::uint32_t version, std::uint32_t bethVersion, Nif::NiAVObject& root)
+        {
+            Nif::NIFFile file(testNif);
+            file.mVersion = version;
+            file.mBethVersion = bethVersion;
+            file.mRoots.push_back(&root);
+            return Loader::load(file, &mImageManager, &mMaterialManager);
+        }
+    };
+
+    TEST_F(NifOsgLoaderFO3UnshadedShapeTest, shouldNotDrawAShapeWithOnlyAMaterial)
+    {
+        auto result = loadAs(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_FO3, mShape);
+        EXPECT_EQ(countDrawables(*result), 0u);
+    }
+
+    TEST_F(NifOsgLoaderFO3UnshadedShapeTest, shouldDrawAShapeWithAShaderProperty)
+    {
+        Nif::BSShaderNoLightingProperty property;
+        initShaderProperty(property, Nif::RC_BSShaderNoLightingProperty, 0);
+        auto result = loadAs(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_FO3, mShape);
+        EXPECT_EQ(countDrawables(*result), 1u);
+    }
+
+    // No shape of the game depends on this (none takes its shader property from a parent only), so the rule
+    // errs on the side of drawing.
+    TEST_F(NifOsgLoaderFO3UnshadedShapeTest, shouldDrawAShapeBelowANodeThatCarriesTheShaderProperty)
+    {
+        Nif::BSShaderNoLightingProperty property;
+        init(static_cast<Nif::NiObjectNET&>(property));
+        property.mRecordType = Nif::RC_BSShaderNoLightingProperty;
+        property.mType = static_cast<unsigned int>(Nif::BSShaderType::ShaderType_NoLighting);
+        Nif::NiNode node;
+        init(node);
+        node.mProperties.push_back(Nif::RecordPtrT<Nif::NiProperty>(&property));
+        node.mChildren = Nif::NiAVObjectList{ Nif::NiAVObjectPtr(&mShape) };
+        auto result = loadAs(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_FO3, node);
+        EXPECT_EQ(countDrawables(*result), 1u);
+    }
+
+    TEST_F(NifOsgLoaderFO3UnshadedShapeTest, shouldNotDrawAShapeBelowANodeWithoutAShaderProperty)
+    {
+        Nif::NiNode node;
+        init(node);
+        node.mChildren = Nif::NiAVObjectList{ Nif::NiAVObjectPtr(&mShape) };
+        auto result = loadAs(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_FO3, node);
+        EXPECT_EQ(countDrawables(*result), 0u);
+    }
+
+    // A skin states its overall transform against its root (see RigGeometry::updateSkinToSkelMatrix). All 4,153
+    // skinned shapes of FalloutNV's mesh archive name the file's root, and a file's root is redundant to the
+    // optimizer: with it gone the root is not found on the path to the shape, and every transform above the
+    // shape is cancelled, the one the overall transform was written to undo included. The five flags of the
+    // game hung 215 units from their poles that way.
+    struct NifOsgLoaderSkinRootTest : NifOsgLoaderFO3UnshadedShapeTest
+    {
+        Nif::NiNode mRoot;
+        Nif::NiNode mChild;
+        Nif::BSShaderNoLightingProperty mShader;
+
+        NifOsgLoaderSkinRootTest()
+        {
+            init(mChild);
+            mChild.mName = "Cloth";
+            mChild.mTransform.mTranslation = osg::Vec3f(-215.f, 0.f, 0.f);
+            mChild.mChildren = Nif::NiAVObjectList{ Nif::NiAVObjectPtr(&mShape) };
+            init(mRoot);
+            mRoot.mName = "Scene Root";
+            mRoot.mChildren = Nif::NiAVObjectList{ Nif::NiAVObjectPtr(&mChild) };
+        }
+
+        // The rule of the scene manager's optimizer callback (Resource::CanOptimizeCallback, private to
+        // scenemanager.cpp) that the loader relies on: a dynamic node is left alone.
+        struct KeepDynamicNodes : SceneUtil::Optimizer::IsOperationPermissibleForObjectCallback
+        {
+            bool isOperationPermissibleForObjectImplementation(
+                const SceneUtil::Optimizer* optimizer, const osg::Node* node, unsigned int option) const override
+            {
+                if (node->getDataVariance() == osg::Object::DYNAMIC)
+                    return false;
+                return (option & optimizer->getPermissibleOptimizationsForObject(node)) != 0;
+            }
+        };
+
+        // Whether the root is still in the scene after what the scene manager does to every model it loads.
+        bool survivesTheOptimizer(std::uint32_t version, std::uint32_t bethVersion)
+        {
+            osg::ref_ptr<osg::Node> result = loadAs(version, bethVersion, mRoot);
+            SceneUtil::Optimizer optimizer;
+            optimizer.setIsOperationPermissibleForObjectCallback(new KeepDynamicNodes);
+            optimizer.optimize(result,
+                SceneUtil::Optimizer::FLATTEN_STATIC_TRANSFORMS | SceneUtil::Optimizer::REMOVE_REDUNDANT_NODES
+                    | SceneUtil::Optimizer::MERGE_GEOMETRY);
+            // Without a drawable below it the whole tree is empty to the optimizer, and nothing is shown.
+            EXPECT_EQ(countDrawables(*result), 1u);
+            struct Find : osg::NodeVisitor
+            {
+                Find()
+                    : osg::NodeVisitor(TRAVERSE_ALL_CHILDREN)
+                {
+                }
+
+                void apply(osg::Node& node) override
+                {
+                    mFound = mFound || node.getName() == "Scene Root";
+                    traverse(node);
+                }
+
+                bool mFound = false;
+            };
+            Find find;
+            result->accept(find);
+            return find.mFound;
+        }
+    };
+
+    TEST_F(NifOsgLoaderSkinRootTest, shouldKeepAFallout3SkinRootThroughTheOptimizer)
+    {
+        initShaderProperty(mShader, Nif::RC_BSShaderNoLightingProperty, 0);
+        mRoot.mIsSkinRoot = true;
+        EXPECT_TRUE(survivesTheOptimizer(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_FO3));
+    }
+
+    TEST_F(NifOsgLoaderSkinRootTest, shouldLeaveARootThatIsNoSkinRootToTheOptimizer)
+    {
+        initShaderProperty(mShader, Nif::RC_BSShaderNoLightingProperty, 0);
+        EXPECT_FALSE(survivesTheOptimizer(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_FO3));
+    }
+
+    // Only Fallout: New Vegas' files were surveyed.
+    TEST_F(NifOsgLoaderSkinRootTest, shouldLeaveSkinRootsOfOtherGamesAsTheyWere)
+    {
+        mRoot.mIsSkinRoot = true;
+        EXPECT_FALSE(survivesTheOptimizer(Nif::NIFFile::VER_MW, 0));
+        EXPECT_FALSE(survivesTheOptimizer(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_SKY));
+    }
+
+    // 19 shapes of the game are textured the older way and have no shader property. What the game does with
+    // them is not established, so they stay as they were.
+    TEST_F(NifOsgLoaderFO3UnshadedShapeTest, shouldDrawAShapeWithOnlyATexturingProperty)
+    {
+        Nif::NiTexturingProperty property;
+        init(static_cast<Nif::NiObjectNET&>(property));
+        property.mRecordType = Nif::RC_NiTexturingProperty;
+        mShape.mProperties.push_back(Nif::RecordPtrT<Nif::NiProperty>(&property));
+        auto result = loadAs(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_FO3, mShape);
+        EXPECT_EQ(countDrawables(*result), 1u);
+    }
+
+    // The other games do not draw this way: Morrowind and Oblivion have no shader properties at all, and the
+    // later ones keep theirs in a field of the shape.
+    TEST_F(NifOsgLoaderFO3UnshadedShapeTest, shouldDrawAShapeWithoutAShaderPropertyInOtherGames)
+    {
+        constexpr std::uint32_t oblivion = 11;
+        EXPECT_EQ(countDrawables(*loadAs(Nif::NIFFile::VER_MW, 0, mShape)), 1u);
+        EXPECT_EQ(countDrawables(*loadAs(Nif::NIFFile::VER_OB, oblivion, mShape)), 1u);
+        EXPECT_EQ(countDrawables(*loadAs(Nif::NIFFile::VER_BGS, Nif::NIFFile::BethVersion::BETHVER_SKY, mShape)), 1u);
     }
 }

@@ -13,12 +13,15 @@
 #include <components/esm4/creaturemodel.hpp>
 #include <components/misc/osguservalues.hpp>
 #include <components/misc/strings/lower.hpp>
+#include <components/nifosg/materialcolour.hpp>
 #include <components/resource/keyframemanager.hpp>
 #include <components/resource/resourcesystem.hpp>
 #include <components/resource/scenemanager.hpp>
 #include <components/sceneutil/controller.hpp>
+#include <components/sceneutil/crtscreen.hpp>
 #include <components/sceneutil/keyframe.hpp>
 #include <components/sceneutil/skeleton.hpp>
+#include <components/settings/values.hpp>
 #include <components/vfs/manager.hpp>
 #include <components/vfs/recursivedirectoryiterator.hpp>
 
@@ -99,7 +102,24 @@ namespace MWRender
             attached->accept(assignSources);
         }
 
+        // The screens of a securitron are drawn without lighting, at the brightness their materials state. Only
+        // creatures are given this so far: the rest of the game's no-lighting shapes were not looked at.
+        const unsigned int coloured = NifOsg::applyNoLightingMaterialColour(*mObjectRoot);
+        if (coloured != 0)
+            Log(Debug::Verbose) << "ESM4 creature: " << coloured << " no-lighting shapes of "
+                                << mPtr.getCellRef().getRefId() << " take their material's emissive colour";
+
         addAnimSources(model, animationFiles);
+
+        // An extra the game does not draw, for the models the setting names: their screens as cathode ray
+        // tubes. A screen is told by the sequences that move its texture, so this comes after them.
+        if (SceneUtil::isCrtScreenModel(model.value(), Settings::shaders().mCrtScreens))
+            for (const osg::ref_ptr<osg::Node>& shape : getTextureAnimatedShapes())
+            {
+                SceneUtil::setCrtScreen(*shape);
+                Log(Debug::Verbose) << "ESM4 creature: '" << shape->getName() << "' of " << mPtr.getCellRef().getRefId()
+                                    << " is drawn as a cathode ray tube";
+            }
     }
 
     osg::ref_ptr<osg::Node> ESM4CreatureAnimation::insertPart(VFS::Path::NormalizedView model, const NodeMap& nodeMap)

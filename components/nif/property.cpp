@@ -33,8 +33,7 @@ namespace Nif
         {
             uint16_t flags;
             nif->read(flags);
-            mClamp = flags & 0xF;
-            mFilter = (flags >> 4) & 0xF;
+            setFlags(flags);
         }
 
         if (nif->getVersion() >= NIFStream::generateVersion(20, 5, 0, 4))

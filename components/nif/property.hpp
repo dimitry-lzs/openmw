@@ -67,6 +67,14 @@ namespace Nif
             void read(NIFStream* nif);
             void post(Reader& nif);
 
+            /// The flags that replace the clamp and filter fields after Oblivion: the map's index in bits 0-7,
+            /// its filter mode in bits 8-11, its clamp mode in bits 12-13.
+            void setFlags(uint16_t flags)
+            {
+                mFilter = (flags >> 8) & 0xF;
+                mClamp = (flags >> 12) & 0x3;
+            }
+
             bool wrapT() const { return mClamp & 1; }
             bool wrapS() const { return mClamp & 2; }
         };

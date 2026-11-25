@@ -1,4 +1,5 @@
 #version 120
+#pragma import_defines(CRT_SCREEN)
 
 #if @useGPUShader4
     #extension GL_EXT_gpu_shader4: require
@@ -8,6 +9,10 @@
 
 #if @diffuseMap
 varying vec2 diffuseMapUV;
+#if defined(CRT_SCREEN)
+// The shape's own texture coordinates, which place a point on the tube whatever the picture does.
+varying vec2 crtUV;
+#endif
 #endif
 
 varying vec3 passNormal;
@@ -35,6 +40,9 @@ void main(void)
 
 #if @diffuseMap
     diffuseMapUV = (gl_TextureMatrix[@diffuseMapUV] * gl_MultiTexCoord@diffuseMapUV).xy;
+#if defined(CRT_SCREEN)
+    crtUV = gl_MultiTexCoord@diffuseMapUV.xy;
+#endif
 #endif
 
     passColor = gl_Color;

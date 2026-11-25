@@ -210,6 +210,11 @@ namespace MWRender
         // We may need to rebuild these controllers when the active animation groups / sources change.
         ActiveControllersVector mActiveControllers;
 
+        // The same for what the active animation sources drive on shapes rather than on bones (the transform of a
+        // texture, the glow of a material). Those sit on their nodes as cull callbacks: each lays its state over
+        // whatever the node is drawn with, without touching it.
+        std::vector<std::pair<osg::ref_ptr<osg::Node>, osg::ref_ptr<osg::Callback>>> mActiveStateControllers;
+
         // Keep track of the animation controllers for easy access
         std::map<osg::ref_ptr<osg::Node>, osg::ref_ptr<NifAnimBlendController>> mAnimBlendControllers;
         std::map<osg::ref_ptr<osg::Node>, osg::ref_ptr<BoneAnimBlendController>> mBoneAnimBlendControllers;
@@ -255,6 +260,10 @@ namespace MWRender
         bool mRequiresBoneMap;
 
         const NodeMap& getNodeMap() const;
+
+        /// The shapes whose texture transform one of the animation sources animates: the screens of a
+        /// securitron, whose picture a sequence stretches, rolls and covers with moving static.
+        std::vector<osg::ref_ptr<osg::Node>> getTextureAnimatedShapes() const;
 
         /* Sets the appropriate animations on the bone groups based on priority by finding
          * the highest priority AnimationStates and linking the appropriate controllers stored

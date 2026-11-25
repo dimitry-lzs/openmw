@@ -103,7 +103,9 @@ file(GLOB UNITTEST_SRC_FILES
     nifosg/testbspline.cpp
     nifosg/testkeyframecontroller.cpp
     nifosg/testkeyframeloader.cpp
+    nifosg/testmaterialcolour.cpp
     nifosg/testnifloader.cpp
+    nifosg/teststatecontrollers.cpp
 
     esmterrain/testgridsampling.cpp
 
@@ -116,6 +118,7 @@ file(GLOB UNITTEST_SRC_FILES
     sceneutil/textkeymap.cpp
     sceneutil/riggeometry.cpp
     sceneutil/testfurnituremarkers.cpp
+    sceneutil/testcrtscreen.cpp
 
     bsa/testbsafile.cpp
     bsa/testcompressedbsafile.cpp

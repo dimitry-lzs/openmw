@@ -1,6 +1,7 @@
 #ifndef COMPONENTS_NIFOSG_CONTROLLER_H
 #define COMPONENTS_NIFOSG_CONTROLLER_H
 
+#include <array>
 #include <optional>
 #include <set>
 #include <type_traits>
@@ -310,6 +311,96 @@ namespace NifOsg
         FloatInterpolator mUScale;
         FloatInterpolator mVScale;
         std::set<unsigned int> mTextureUnits;
+    };
+
+    /// The transform of a shape's base texture as an animation sequence of Fallout 3 or New Vegas drives it: one
+    /// NiTextureTransformController block per member, gathered here for the shape they all name.
+    ///
+    /// A member without a track has the value of an untransformed texture. Neither the order of the operations
+    /// nor the centre is in the sequence. They are those of every texture transform in FalloutNV's mesh archive
+    /// that carries such a controller (729 of 729): 3ds Max order, about the centre of the texture.
+    ///
+    /// Which way a translation and a rotation go is in no file. It is taken from the original: the drift of the
+    /// static on a securitron's screen, measured over a whole idle sequence in a recording of the game, against
+    /// 288 ways of building the matrix from the five tracks (three orders, three placements of the centre, the
+    /// inverse, both signs of the rotation and of each translation). The one used here misses the recording by
+    /// 2.6 pixels a frame (root mean square) where the drift is 14 to 30; the same product with the signs of the
+    /// mathematical convention misses it by 20. See the creature report.
+    class TextureTransformController : public SceneUtil::StateSetUpdater, public SceneUtil::Controller
+    {
+    public:
+        /// In the order NiTextureTransformController numbers them.
+        enum Member
+        {
+            TranslateU = 0,
+            TranslateV = 1,
+            Rotate = 2,
+            ScaleU = 3,
+            ScaleV = 4,
+            MemberCount
+        };
+        using Values = std::array<float, MemberCount>;
+
+        TextureTransformController() = default;
+        TextureTransformController(const TextureTransformController& copy, const osg::CopyOp& copyop);
+
+        META_Object(NifOsg, TextureTransformController)
+
+        /// @return Whether the interpolator is one that yields a float; the member is left alone otherwise.
+        bool setMember(Member member, const Nif::NiInterpolator* interpolator);
+
+        Values getValues(float time) const;
+
+        /// What a texture coordinate is multiplied by: centre * scale * rotation * translation * (-centre),
+        /// applied to a column vector, so the translation is in the texture's own units. The translation is
+        /// (-U, V) and the rotation turns the U axis towards negative V, as Gamebryo's rotations do.
+        static osg::Matrixf makeMatrix(const Values& values);
+
+        void setDefaults(osg::StateSet* stateset) override;
+        void apply(osg::StateSet* stateset, osg::NodeVisitor* nv) override;
+
+    private:
+        struct Channel
+        {
+            bool mSet = false;
+            FloatInterpolator mKeys;
+            BSplineValues mSpline;
+        };
+
+        std::array<Channel, MemberCount> mChannels;
+    };
+
+    /// The emissive colour of a shape's material as an animation sequence of Fallout 3 or New Vegas drives it (a
+    /// NiMaterialColorController block for "SELF_ILLUM"), for a shape the games draw without lighting.
+    ///
+    /// The colour times the material's emissive multiple goes into the `selfIllumination` uniform, by which
+    /// bs/nolighting multiplies the texture: the screen of a securitron is as bright as that product says, frame
+    /// for frame (measured against a recording of the original, see the creature report). A shape drawn with
+    /// lighting does not read the uniform.
+    class SelfIlluminationController : public SceneUtil::StateSetUpdater, public SceneUtil::Controller
+    {
+    public:
+        SelfIlluminationController() = default;
+        SelfIlluminationController(const SelfIlluminationController& copy, const osg::CopyOp& copyop);
+
+        META_Object(NifOsg, SelfIlluminationController)
+
+        /// @return Whether the interpolator is one that yields a colour.
+        bool setData(const Nif::NiInterpolator* interpolator);
+
+        /// The emissive multiple of the material the colour belongs to; 1 until it is set.
+        void setEmissiveMultiple(float multiple) { mEmissiveMultiple = multiple; }
+
+        /// The colour at that time, times the emissive multiple.
+        osg::Vec3f getValue(float time) const;
+
+        void setDefaults(osg::StateSet* stateset) override;
+        void apply(osg::StateSet* stateset, osg::NodeVisitor* nv) override;
+
+    private:
+        Vec3Interpolator mKeys;
+        BSplineValues mSpline;
+        float mEmissiveMultiple = 1.f;
     };
 
     class VisController : public SceneUtil::NodeCallback<VisController>, public SceneUtil::Controller

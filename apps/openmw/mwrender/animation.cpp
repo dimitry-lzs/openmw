@@ -29,6 +29,7 @@
 #include <components/esm3/loadrace.hpp>
 #include <components/esm4/loadligh.hpp>
 
+#include <components/nifosg/controller.hpp>
 #include <components/nifosg/matrixtransform.hpp>
 
 #include <components/misc/constants.hpp>
@@ -481,6 +482,9 @@ namespace MWRender
 
         ControllerMap mControllerMap[sNumBlendMasks];
 
+        // This actor's copies of what the source drives on shapes, each with the node it was found for.
+        std::vector<std::pair<osg::ref_ptr<osg::Node>, osg::ref_ptr<SceneUtil::StateSetUpdater>>> mStateControllers;
+
         // Per-source copy of the holder's text keys with groups renamed (the
         // shared KeyframeManager cache is never mutated). Used to map FNV
         // sequence names onto the group tokens the CharacterController requests.
@@ -717,6 +721,34 @@ namespace MWRender
             cloned->setSource(mAnimationTimePtr[blendMask]);
 
             animsrc->mControllerMap[blendMask].insert(std::make_pair(bonename, cloned));
+        }
+
+        // What the source drives on shapes. A shape is looked for under the whole actor: it belongs to a part,
+        // and the node map holds the skeleton's nodes only.
+        for (const auto& [name, controller] : animsrc->mKeyframes->mStateControllers)
+        {
+            SceneUtil::FindByNameVisitor findShape(name);
+            mObjectRoot->accept(findShape);
+            if (findShape.mFoundNode == nullptr)
+            {
+                Log(Debug::Verbose) << "addAnimSource: " << baseModel << " has no shape '" << name
+                                    << "' (referenced by " << kfname << ")";
+                continue;
+            }
+            osg::ref_ptr<SceneUtil::StateSetUpdater> cloned = osg::clone(controller.get(), osg::CopyOp::SHALLOW_COPY);
+            if (auto* illumination = dynamic_cast<NifOsg::SelfIlluminationController*>(cloned.get()))
+            {
+                // The colour the sequence states is the material's emissive colour, which counts times the
+                // material's emissive multiple. The loader leaves that on the shape as a uniform when it is not 1.
+                float multiple = 1.f;
+                if (const osg::StateSet* stateset = findShape.mFoundNode->getStateSet())
+                    if (const osg::Uniform* uniform = stateset->getUniform("emissiveMult"))
+                        uniform->get(multiple);
+                illumination->setEmissiveMultiple(multiple);
+            }
+            animsrc->mStateControllers.emplace_back(findShape.mFoundNode, std::move(cloned));
+            Log(Debug::Verbose) << "addAnimSource: " << kfname << " drives " << controller->className() << " of '"
+                                << name << "'";
         }
 
         mAnimSources.push_back(animsrc);
@@ -1077,6 +1109,17 @@ namespace MWRender
         mTextKeyListener = listener;
     }
 
+    std::vector<osg::ref_ptr<osg::Node>> Animation::getTextureAnimatedShapes() const
+    {
+        std::vector<osg::ref_ptr<osg::Node>> shapes;
+        for (const std::shared_ptr<AnimSource>& source : mAnimSources)
+            for (const auto& [node, controller] : source->mStateControllers)
+                if (dynamic_cast<const NifOsg::TextureTransformController*>(controller.get()) != nullptr
+                    && std::find(shapes.begin(), shapes.end(), node) == shapes.end())
+                    shapes.push_back(node);
+        return shapes;
+    }
+
     const Animation::NodeMap& Animation::getNodeMap() const
     {
         if (!mNodeMapCreated && mObjectRoot)
@@ -1153,6 +1196,10 @@ namespace MWRender
 
         mActiveControllers.clear();
 
+        for (const auto& [node, callback] : mActiveStateControllers)
+            node->removeCullCallback(callback);
+        mActiveStateControllers.clear();
+
         mAccumCtrl = nullptr;
 
         // Put the engine-owned root chain back to its skeleton orientation
@@ -1185,6 +1232,19 @@ namespace MWRender
             if (active != mStates.end())
             {
                 std::shared_ptr<AnimSource> animsrc = active->second.mSource;
+
+                // What the source drives on shapes runs while the source is active anywhere, on the clock of the
+                // first blend mask it is active in.
+                for (const auto& [node, controller] : animsrc->mStateControllers)
+                {
+                    const bool attached = std::any_of(mActiveStateControllers.begin(), mActiveStateControllers.end(),
+                        [&](const auto& entry) { return entry.second == controller; });
+                    if (attached)
+                        continue;
+                    dynamic_cast<SceneUtil::Controller&>(*controller).setSource(mAnimationTimePtr[blendMask]);
+                    node->addCullCallback(controller);
+                    mActiveStateControllers.emplace_back(node, controller);
+                }
                 const AnimBlendStateData stateData
                     = { .mGroupname = active->second.mGroupname, .mStartKey = active->second.mStartKey };
 
@@ -1655,6 +1715,7 @@ namespace MWRender
         mNodeMap.clear();
         mNodeMapCreated = false;
         mActiveControllers.clear();
+        mActiveStateControllers.clear();
         mAccumRoot = nullptr;
         mAccumCtrl = nullptr;
 

@@ -1,9 +1,15 @@
 #include "nifloader.hpp"
 
+#include <algorithm>
 #include <limits>
+#include <map>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <typeinfo>
+#include <utility>
+#include <vector>
 
 #include <osg/Array>
 #include <osg/Geometry>
@@ -218,6 +224,21 @@ namespace
                 }
             }
         }
+    }
+
+    // Whether a shape, or a node above it, carries a property that says what to draw it with: one of the shader
+    // properties of Fallout 3 and New Vegas, or the texturing property of the games before them.
+    bool hasTexturedProperty(const Nif::NiAVObject& nifNode, const Nif::Parent* parent)
+    {
+        for (const auto& property : nifNode.mProperties)
+        {
+            if (property.empty())
+                continue;
+            if (property->mRecordType == Nif::RC_NiTexturingProperty
+                || dynamic_cast<const Nif::BSShaderProperty*>(property.getPtr()) != nullptr)
+                return true;
+        }
+        return parent != nullptr && hasTexturedProperty(parent->mNiNode, parent->mParent);
     }
 
     void extractTextKeys(const Nif::NiTextKeyExtraData* tk, SceneUtil::TextKeyMap& textkeys)
@@ -469,6 +490,63 @@ namespace NifOsg
             return false;
         }
 
+        // Whether a block of a sequence drives the state of a shape rather than the transform of a bone, in one of
+        // the two ways that are understood: a member of the transform of its texture, or the emissive colour of
+        // its material. Fallout 3 and New Vegas only; what such blocks mean was worked out from New Vegas' files.
+        bool isShapeTrack(const Nif::ControlledBlock& block) const
+        {
+            if (mVersion != Nif::NIFFile::NIFVersion::VER_BGS || mBethVersion > Nif::NIFFile::BethVersion::BETHVER_FO3)
+                return false;
+            return block.mControllerType == "NiTextureTransformController"
+                || block.mControllerType == "NiMaterialColorController";
+        }
+
+        // @return false for a block that is left alone: another texture than the base map, a member or a colour
+        // that is not known, an interpolator of the wrong kind.
+        static bool loadShapeTrack(const Nif::ControlledBlock& block,
+            std::map<std::string, osg::ref_ptr<TextureTransformController>, std::less<>>& textureTransforms,
+            std::vector<std::pair<std::string, osg::ref_ptr<SceneUtil::StateSetUpdater>>>& shapeTracks)
+        {
+            if (block.mControllerType == "NiMaterialColorController")
+            {
+                if (block.mControllerId != "SELF_ILLUM")
+                    return false;
+                osg::ref_ptr<SelfIlluminationController> controller = new SelfIlluminationController;
+                if (!controller->setData(block.mInterpolator.getPtr()))
+                    return false;
+                shapeTracks.emplace_back(block.mNodeName, controller);
+                return true;
+            }
+
+            // "<shader map>-<texture slot>-TT_<member>". All 1,309 texture transform controllers of FalloutNV's
+            // mesh archive are for map 0, slot 0: the base map.
+            constexpr std::string_view baseMap = "0-0-TT_";
+            const std::string_view variable = block.mControllerId;
+            if (!variable.starts_with(baseMap))
+                return false;
+            static const std::map<std::string_view, TextureTransformController::Member> members{
+                { "TRANSLATE_U", TextureTransformController::TranslateU },
+                { "TRANSLATE_V", TextureTransformController::TranslateV },
+                { "ROTATE", TextureTransformController::Rotate },
+                { "SCALE_U", TextureTransformController::ScaleU },
+                { "SCALE_V", TextureTransformController::ScaleV },
+            };
+            const auto member = members.find(variable.substr(baseMap.size()));
+            if (member == members.end())
+                return false;
+            auto found = textureTransforms.find(block.mNodeName);
+            osg::ref_ptr<TextureTransformController> controller;
+            if (found != textureTransforms.end())
+                controller = found->second;
+            else
+                controller = new TextureTransformController;
+            if (!controller->setMember(member->second, block.mInterpolator.getPtr()))
+                return false;
+            if (found == textureTransforms.end())
+                textureTransforms.emplace(block.mNodeName, controller);
+            return true;
+        }
+
         void loadControllerSequence(const Nif::NiControllerSequence* sequence, SceneUtil::KeyframeHolder& target) const
         {
             const std::string group = Misc::StringUtils::lowerCase(sequence->mName);
@@ -500,6 +578,9 @@ namespace NifOsg
             }
 
             std::size_t unsupported = 0;
+            // What the sequence drives on shapes, gathered per shape (see loadShapeTrack).
+            std::map<std::string, osg::ref_ptr<TextureTransformController>, std::less<>> textureTransforms;
+            std::vector<std::pair<std::string, osg::ref_ptr<SceneUtil::StateSetUpdater>>> shapeTracks;
             // The sequence's own track for its accumulation root, and whether its track for the root's
             // "NonAccum" child states a rotation.
             osg::ref_ptr<NifOsg::KeyframeController> accumRoot;
@@ -509,6 +590,12 @@ namespace NifOsg
             {
                 if (block.mNodeName.empty() || block.mInterpolator.empty())
                     continue;
+                if (isShapeTrack(block))
+                {
+                    if (!loadShapeTrack(block, textureTransforms, shapeTracks))
+                        ++unsupported;
+                    continue;
+                }
                 osg::ref_ptr<NifOsg::KeyframeController> callback;
                 switch (block.mInterpolator->mRecordType)
                 {
@@ -544,6 +631,28 @@ namespace NifOsg
             }
             if (unsupported > 0)
                 Log(Debug::Debug) << "Skipped " << unsupported << " non-transform tracks in " << mFilename;
+
+            for (auto& [node, controller] : textureTransforms)
+                shapeTracks.emplace_back(node, controller);
+            for (auto& [node, controller] : shapeTracks)
+            {
+                // A file with a second sequence for the same shape: the first one stands, as with bones.
+                const SceneUtil::StateSetUpdater& added = *controller;
+                const bool known = std::any_of(
+                    target.mStateControllers.begin(), target.mStateControllers.end(), [&](const auto& entry) {
+                        const SceneUtil::StateSetUpdater& other = *entry.second;
+                        return entry.first == node && typeid(other) == typeid(added);
+                    });
+                if (known)
+                {
+                    Log(Debug::Verbose) << "Shape track for " << node << " present more than once in " << mFilename
+                                        << ", ignoring later version";
+                    continue;
+                }
+                dynamic_cast<SceneUtil::Controller&>(*controller)
+                    .setFunction(std::make_shared<ControllerFunction>(sequence));
+                target.mStateControllers.emplace_back(node, controller);
+            }
 
             // The declared accumulation root is engine-owned during playback:
             // vanilla pins it at the actor origin and converts its motion into
@@ -644,11 +753,11 @@ namespace NifOsg
                     // The root's own transform is against that bone. It is not in the scene (the reader drops
                     // every file's root transform, a placed model being positioned by its reference), so whoever
                     // hangs the part from the bone is told what it was.
-                    const auto* node = dynamic_cast<const Nif::NiNode*>(root);
-                    if (node != nullptr && node->mDiscardedRootTransform.has_value()
-                        && !node->mDiscardedRootTransform->isIdentity())
+                    const auto* rootNode = dynamic_cast<const Nif::NiNode*>(root);
+                    if (rootNode != nullptr && rootNode->mDiscardedRootTransform.has_value()
+                        && !rootNode->mDiscardedRootTransform->isIdentity())
                         created->setUserValue(Misc::OsgUserValues::sParentBoneTransform,
-                            osg::Matrixf(node->mDiscardedRootTransform->toMatrix()));
+                            osg::Matrixf(rootNode->mDiscardedRootTransform->toMatrix()));
                 }
             }
             if (mHasNightDayLabel)
@@ -857,11 +966,13 @@ namespace NifOsg
         }
 
         // Get a default dataVariance for this node to be used as a hint by optimization (post)routines
-        static osg::ref_ptr<osg::Group> createNode(const Nif::NiAVObject* nifNode)
+        /// @param keep The node has to stay in the scene whatever it holds: the optimizer leaves dynamic nodes alone.
+        static osg::ref_ptr<osg::Group> createNode(const Nif::NiAVObject* nifNode, bool keep)
         {
             osg::ref_ptr<osg::Group> node;
 
-            osg::Object::DataVariance dataVariance = nifNode->mIsBone ? osg::Object::DYNAMIC : osg::Object::STATIC;
+            osg::Object::DataVariance dataVariance
+                = (nifNode->mIsBone || keep) ? osg::Object::DYNAMIC : osg::Object::STATIC;
 
             if (nifNode->mRecordType == Nif::RC_NiBillboardNode)
             {
@@ -905,7 +1016,16 @@ namespace NifOsg
             if (args.mRootNode && Misc::StringUtils::ciEqual(nifNode->mName, "Bounding Box"))
                 return nullptr;
 
-            osg::ref_ptr<osg::Group> node = createNode(nifNode);
+            // A skin states its overall transform against its root, and RigGeometry looks for that root by name
+            // on the path to the shape. In Fallout 3 and New Vegas the root is the file's own (all 4,153 skinned
+            // shapes of FalloutNV's mesh archive), which the optimizer removes as redundant. RigGeometry then
+            // cancels every transform between the skeleton and the shape's own node, and with it the one the
+            // overall transform was written to undo: that one is undone twice (58 shapes sit below such a
+            // node; one face of each of the game's five flags hung 215 units from its pole). The files of
+            // the other games were not surveyed and stay as they were.
+            const bool skinRoot = nifNode->mIsSkinRoot && args.mNifVersion == Nif::NIFFile::NIFVersion::VER_BGS
+                && mBethVersion <= Nif::NIFFile::BethVersion::BETHVER_FO3;
+            osg::ref_ptr<osg::Group> node = createNode(nifNode, skinRoot);
 
             node->setName(nifNode->mName);
 
@@ -1058,6 +1178,24 @@ namespace NifOsg
                     if (args.mHasMarkers)
                         skip = Misc::StringUtils::ciStartsWith(nifNode->mName, "EditorMarker")
                             || Misc::StringUtils::ciStartsWith(nifNode->mName, "VisibilityEditorMarker");
+                    // Fallout 3 and New Vegas draw a shape through its shader property. Their files are full of
+                    // shapes that have none, and no texturing property and no texture coordinates either, only
+                    // a material in the colour the modelling tool drew them in: its bone helpers exported as
+                    // geometry (the green box at the root of every securitron screen, the red ones along the
+                    // flags), emitter volumes, furniture markers. 471 of the 49,709 triangle shapes in FalloutNV's
+                    // mesh archive are of that kind, and the game shows none of them.
+                    // The 19 that still carry a texturing property are left alone: what the game does with
+                    // those is not established. Distant terrain (landscape/lod, 524 shapes) has no property
+                    // at all and the game does draw it, with a material it makes in code; nothing loads it
+                    // through here yet, and whatever does will have to exempt it from this.
+                    if (!skip && args.mNifVersion == Nif::NIFFile::NIFVersion::VER_BGS
+                        && mBethVersion <= Nif::NIFFile::BethVersion::BETHVER_FO3
+                        && !hasTexturedProperty(*nifNode, parent))
+                    {
+                        Log(Debug::Verbose) << "Not drawing shape \"" << nifNode->mName << "\" of " << mFilename
+                                            << ": it has neither a shader nor a texturing property";
+                        skip = true;
+                    }
                 }
                 if (!skip)
                 {

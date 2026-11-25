@@ -264,6 +264,7 @@ namespace MWRender
             new osg::Uniform("screenRes", osg::Vec2f{ static_cast<float>(sizeX), static_cast<float>(sizeY) }));
 
         stateset->addUniform(new osg::Uniform("emissiveMult", 1.f));
+        stateset->addUniform(new osg::Uniform("selfIllumination", osg::Vec3f(1.f, 1.f, 1.f)));
 
         osg::ref_ptr<osg::Texture2D> dummyTexture = new osg::Texture2D();
         dummyTexture->setWrap(osg::Texture::WRAP_S, osg::Texture::CLAMP_TO_EDGE);

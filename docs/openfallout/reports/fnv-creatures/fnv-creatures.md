@@ -1,8 +1,10 @@
 # FNV creatures, milestone 1: they are there, they stand right, they walk
 
 Branch `feature/fnv-creatures`, cut from `7f1cd93ea7`. Status: **approved by
-the user on 2026-11-24 and committed. Not merged, not pushed. The pre-merge
-review has not been done yet.** Spec (amended while implementing):
+the user on 2026-11-24 and committed (`64ab958cc6`). Not merged, not pushed.
+The [follow-up](#follow-up-2026-11-24-magenta-records-and-the-green-box-on-victors-screen)
+made after the approval is not committed: it waits for approval. The
+pre-merge review has not been done yet.** Spec (amended while implementing):
 workspace `docs/specs/2026-11-21-fnv-creatures-design.md`.
 
 ## What was missing
@@ -224,8 +226,10 @@ at.
   game and all add-ons searched by file name). 17 are Fallout 3 leftovers:
   the mirelurks, the behemoths, the Pitt trogs, a Broken Steel super mutant,
   the Outcast robobrain, protectron and sentry bots, Fawkes' clothes, the
-  Enclave deathclaw's head gear. The 18th is in known deltas: the alpha male
-  deathclaw.
+  Enclave deathclaw's head gear. The 18th is one of the two alpha male
+  deathclaw meshes. None of the 18 is a record the game itself puts in the
+  world: the gallery shows them because it creates every record (census in
+  the follow-up below).
 
 ### The saloon, with Cheyenne
 
@@ -274,9 +278,11 @@ to 2.0 s at 0.4, 64.8, 71.6 and 79.1 s).
 - Victor (`./play.sh --goodsprings-victor`, film `filmstrip-victor-a`: 30 s,
   100 ms, 300 frames, no gaps): stands in front of his shack with his face
   on the screen and sways; none of his three packages is wander-like, so he
-  does not leave. A fixed green bar lies across the screen (see known
-  deltas). No tracer was attached to him: his height above the ground was
-  not measured.
+  does not leave. A fixed green bar lies across the screen: a helper shape
+  the game does not draw, removed in the follow-up below. The dark blue
+  shapes at the edges of the frame are the player's own body, which stood
+  at the camera (the scenario now puts the player behind it). No tracer was
+  attached to him: his height above the ground was not measured.
 
   ![Victor](goodsprings-victor.jpg)
   ![Victor over 30 s](victor-30s.jpg)
@@ -364,16 +370,15 @@ Movement
   the skeleton holds. No real flight.
 
 Rendering
-- **Alpha male deathclaw is magenta.** Its mesh names
-  `textures\creatures\deathclaw\deathclaw_AlphaMale.dds`; no archive of the
-  game or its add-ons holds a file of that name. Five records use the mesh,
-  all reached through levelled lists. What the original shows there I could
-  not establish from the data.
-- The 17 Fallout 3 leftovers above are magenta for the same reason.
-- Securitron screens and the Mister Handy jet do not animate their texture
-  ("Unexpected texture controller NiTextureTransformController /
-  BSRefractionStrengthController" in the log). On Victor the screen's
-  static overlay shows as a fixed green bar across his face.
+- Magenta: only on records the game never creates (the 17 Fallout 3
+  leftovers and the unused alpha male deathclaw mesh; see the follow-up).
+  Nothing to draw them with ships with New Vegas.
+- Texture-transform controllers are not handled ("Unexpected texture
+  controller NiTextureTransformController / BSRefractionStrengthController"
+  in the log): securitron screens, the Mister Handy jet, Mr House's screen.
+  On a securitron the static layer over the face is drawn one to one, as
+  fine white specks, instead of stretched by the transform its file states
+  (U scale 0.054, V scale -0.692).
 
 Cost
 - The first creature of each skeleton opens its animation files on the main
@@ -389,6 +394,145 @@ Rig limits
   rig's 30-unit radius for the slowest walkers (lakelurk, protectron,
   robobrain): their way out ended on the rig's time limit, not by arrival.
 
+## Follow-up, 2026-11-24: magenta records and the green box on Victor's screen
+
+Asked by the user when approving the report: "magenta creatures - like super
+mutants - can't they be fixed?" and "screen of victor has green spot - that
+should be fixed". **Not committed: waiting for approval.**
+
+### Magenta: no creature the game places is affected
+
+- Census, workspace `tools/createxcensus.py` over the creature meshes of
+  every archive (base game and add-ons) and every master file:
+  - 368 creature meshes; 34 name at least one texture no archive holds (58
+    distinct textures).
+  - 9 of the 34 are worn by no creature record. The other 25 are worn by 65
+    records.
+  - 62 of the 65 are never placed, are in no levelled list that is placed,
+    and are named in no script source. They are Fallout 3's creatures, left
+    in `FalloutNV.esm` without their textures: mirelurks, behemoths, Fawkes,
+    the Broken Steel overlord, the Pitt trogs, the Outcast robots, the
+    Enclave deathclaw.
+  - The other 3 are robobrains (`CrRobobrain`, two Old World Blues
+    experiment robobrains). Their missing file is `RoboBrain_em.dds`, an
+    environment mask in a texture slot the renderer does not read yet;
+    nothing on them is magenta.
+- The super mutants New Vegas does use (Jacobstown, Black Mountain) have
+  their textures and are in the close-ups above. The magenta ones in the
+  gallery sheets are Fawkes, the behemoths and the Broken Steel overlord.
+- **Correction: the alpha male deathclaw.** This report said five records
+  use the magenta mesh "all reached through levelled lists". That was wrong.
+  - The game ships two alpha male meshes. `deathclaw_alphamale.nif` names
+    `deathclaw_AlphaMale.dds`, which is in no archive. `deathclaw_am_g.nif`
+    names `deathclaw_AlphaMale1.dds`, which is.
+  - Every alpha male the game places or lists wears the second one
+    (`QJDeathclawAlphaMale`, the `VCrTier5DeathClawLarge02` set, the
+    legendary deathclaw, the Lonesome Road and Old World Blues ones).
+  - The records that wear the first (`CrDeathClawAlpha`, the four
+    `VCrTier5DeathClawLarge01` records) are placed nowhere. The only list
+    holding one, `EncWastelandNVTough`, is reached only through
+    `LvlWastelandAllNV`, which is placed nowhere either.
+- Nothing was changed for this. There is no file to draw these records
+  with, and magenta is the engine's mark for a missing texture. With
+  Fallout 3's texture archives on the data path they would presumably be
+  textured; not tried.
+- What the census cannot see: a record created by the console, and the
+  order in which the game would resolve a file present in two archives
+  (extraction kept the last one written).
+
+### The green box: helper shapes the game does not draw
+
+What was wrong
+- The green bar on Victor's screen is a shape of its own,
+  `Screen01Root:0` in `nvsecuritronvictorscreen01.nif`: a box of 10 units,
+  32 vertices, no texture coordinates, no shader property, only a material
+  of colour (0.055, 1.0, 0.008). It is the modelling tool's bone helper,
+  exported as geometry. Every securitron screen part has one.
+- It is not a securitron matter. Census of the base game's mesh archive,
+  workspace `tools/nifnoshader.py`:
+  - 49,709 triangle shapes; 1,014 have no shader property, own or
+    inherited (no shape of the game inherits one).
+  - 524 of those are distant terrain (`landscape/lod`), which the game
+    draws with a material it makes in code.
+  - 471, in 288 files, have no texturing property and no texture
+    coordinates either: bone helpers (`Bone01:0`, `MTail2:0`), emitter
+    volumes (`EmitterCenterAll:0`), furniture markers (`MarkerSource:0`,
+    `ChairBoundary:0`). 463 carry a bare material, 8 nothing.
+  - 19 carry a texturing property of the older games and one set of
+    texture coordinates.
+- Before the change the engine drew all of them, in their material's
+  colour: the green box on every securitron face, eleven red boxes on the
+  Nevada flag outside Doc Mitchell's house.
+
+What it does now
+- In a Fallout 3/New Vegas mesh (20.2.0.7, Bethesda version 34 or lower) a
+  shape that neither carries nor inherits a shader property or a texturing
+  property is not drawn (`components/nifosg/nifloader.cpp`). Each one is
+  named in the log at verbose level.
+- The 19 shapes with a texturing property are left as they were: what the
+  game does with them is not established. A first form of the rule dropped
+  them too; in the saloon that removed the floor shadow under the moonshine
+  still, so it was narrowed.
+- Distant terrain is not loaded through this path yet. Whatever loads it
+  will have to exempt it from the rule; the comment at the rule says so.
+
+What the rule rests on
+- The data: the 471 shapes cannot be textured, and their colours are the
+  modelling tool's (bright green, red, purple). Drawn, they would stand on
+  every flag and across the Strip; the largest is a purple slab of
+  1,017 by 1,380 units in `nv_mccarran-wallrubble.nif`.
+- My knowledge of the original: Victor has no green box on his face there.
+  I had no reference shot of the original to put beside ours, and no way to
+  read the game's own code. That the game draws a shape only through its
+  shader property is inferred, not read.
+
+How it was tested
+- Unit tests: 6 new in `NifOsgLoaderFO3UnshadedShapeTest`; the two that
+  expect nothing drawn failed before the change. Full suites after it:
+  `components-tests` 1,714 run, 1,699 pass, 8 skipped, the 7 known Euler
+  failures; `openmw-tests` 582 of 582.
+- Victor, `./play.sh --goodsprings-victor-screen` (camera 140 units from
+  the screen):
+
+  ![Victor's screen before and after](helper-victor-screen.jpg)
+
+- Six securitron faces, the same stations of the gallery's part tour before
+  (`filmstrip-gallery-parts`) and after (`filmstrip-gallery-unshaded`):
+
+  ![Securitron faces before and after](helper-securitron-faces.jpg)
+
+- The Nevada flag, `./play.sh --goodsprings-flag`:
+
+  ![Nevada flag before and after](helper-flag.jpg)
+
+- The 13 gallery stations that wear a mesh with such a shape (seven
+  securitrons, Mr House, his computer, two protectrons, two trooper ghouls)
+  were filmed again and looked at, one frame each, plus Primm Slim and the
+  trooper ghouls side by side with the earlier film: nothing else is
+  missing from them.
+- Log of the final build: Goodsprings drops 14 shapes (11 on the flag, 3 on
+  Victor); the Prospector Saloon drops none.
+
+What the instruments could not see
+- The gallery film and the securitron pairs were taken with the first form
+  of the rule. For creature meshes the two forms drop the same shapes: all
+  30 shader-less shapes in the 368 creature meshes carry a bare material.
+  The Victor, flag and saloon shots are from the final build.
+- The gallery film has 521 frames in 62 s (8.4 a second): the recorder
+  dropped frames. One frame per station is what was looked at.
+- The two "before" shots are 834 and 882 pixels wide, the "after" shots
+  2,750: the window was being drawn reduced while another application was
+  in use.
+- Stills only. Nothing in this change moves.
+- Cost was not measured. The rule runs once per shape when a mesh is first
+  loaded, and what it removes is drawing work.
+
+Seen while doing this, not investigated
+- The Nevada flag's cloth hangs about a flag's length from its pole, in
+  both builds (both halves of the picture above).
+- With the box gone, the static layer on a securitron's screen shows as
+  fine white specks: its texture transform is not applied (known deltas).
+
 ## Workspace tooling added
 
 - `play.sh --crea-gallery`, `--saloon-dog`, `--saloon-dog-perf`,
@@ -398,6 +542,11 @@ Rig limits
   walk, every frame round a transition).
 - `tools/creacensus.py`, `tools/creakfcensus.py` (records and templates;
   what each kf file of a creature skeleton holds).
+- Added with the follow-up: `tools/createxcensus.py` (creature meshes that
+  name a texture no archive holds, who wears them, how they can enter the
+  game), `tools/nifnoshader.py` (shapes without a shader property),
+  `play.sh --goodsprings-victor-screen` and `--goodsprings-flag`; film
+  `filmstrip-gallery-unshaded`.
 - Films kept for this report, in workspace `screenshots/`:
   `filmstrip-gallery-walk`, `filmstrip-gallery-parts`, `filmstrip-dog-b`,
   `filmstrip-victor-a`, each with its `run.log`.

@@ -12,6 +12,7 @@ set(SHADER_FILES
     lib/water/ripples.glsl
     lib/view/depth.glsl
     lib/luminance/constants.glsl
+    lib/crt/screen.glsl
     lib/particle/soft.glsl
     lib/particle/occlusion.glsl
     lib/util/quickstep.glsl
