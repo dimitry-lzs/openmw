@@ -122,6 +122,8 @@ struct SDL_Window;
 
 namespace OMW
 {
+    class TestRunner;
+
     /// \brief Main engine class, that brings together all the components of OpenMW
     class Engine
     {
@@ -171,6 +173,8 @@ namespace OMW
         std::filesystem::path mSaveGameFile;
         // Grab mouse?
         bool mGrab;
+        bool mHeadless = false;
+        std::unique_ptr<TestRunner> mTestRunner;
 
         bool mExportFonts;
         unsigned int mRandomSeed;
@@ -233,6 +237,10 @@ namespace OMW
         void setSkipMenu(bool skipMenu, bool newGame);
 
         void setGrabMouse(bool grab) { mGrab = grab; }
+
+        /// Run without a window on the screen: the game draws into a hidden one, takes its input from a test
+        /// script only (see TestRunner) and leaves the desktop's pointer and focus alone.
+        void setHeadless(bool headless) { mHeadless = headless; }
 
         /// Initialise and enter main loop.
         void go();

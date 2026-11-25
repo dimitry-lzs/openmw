@@ -375,6 +375,10 @@ add_component_dir (fontloader
     fontloader
     )
 
+add_component_dir (testharness
+    script
+    )
+
 add_component_dir (sdlutil
     events
     gl4esinit

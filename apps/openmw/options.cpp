@@ -87,6 +87,9 @@ namespace OpenMW
 
         addOption("no-grab", bpo::value<bool>()->implicit_value(true)->default_value(false), "Don't grab mouse cursor");
 
+        addOption("headless", bpo::value<bool>()->implicit_value(true)->default_value(false),
+            "run without a window on the screen, for a test script (OPENMW_TEST_SCRIPT) to drive");
+
         addOption("export-fonts", bpo::value<bool>()->implicit_value(true)->default_value(false),
             "Export Morrowind .fnt fonts to PNG image and XML file in current directory");
 

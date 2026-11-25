@@ -16,7 +16,8 @@ namespace MWInput
     class BindingsManager
     {
     public:
-        BindingsManager(const std::filesystem::path& userFile, bool userFileExists);
+        /// @param save Whether the bindings are written back to the user's file when the game ends.
+        BindingsManager(const std::filesystem::path& userFile, bool userFileExists, bool save = true);
 
         virtual ~BindingsManager();
 
@@ -76,6 +77,7 @@ namespace MWInput
         std::filesystem::path mUserFile;
 
         bool mDragDrop;
+        bool mSave;
     };
 }
 #endif

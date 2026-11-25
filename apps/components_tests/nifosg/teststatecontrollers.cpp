@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -143,10 +144,77 @@ namespace NifOsg
         }
 
         // The whole transform at once.
+        // The original reads the sine and cosine of a texture rotation from a table of 512 entries to the turn.
+        const float sTableStep = 2.f * osg::PIf / 512.f;
+
+        osg::Matrixf rotation(float angle)
+        {
+            return TextureTransformController::makeMatrix(Values{ 0.f, 0.f, angle, 1.f, 1.f });
+        }
+
+        void expectSame(const osg::Matrixf& lhs, const osg::Matrixf& rhs)
+        {
+            for (int row = 0; row < 4; ++row)
+                for (int column = 0; column < 4; ++column)
+                    EXPECT_NEAR(lhs(row, column), rhs(row, column), 1e-6f) << row << ", " << column;
+        }
+
+        TEST(NifOsgTextureTransformTest, aRotationOfLessThanATableEntryTurnsNothing)
+        {
+            expectSame(rotation(0.9f * sTableStep), osg::Matrixf::identity());
+            expectSame(rotation(-0.9f * sTableStep), osg::Matrixf::identity());
+        }
+
+        TEST(NifOsgTextureTransformTest, aRotationTurnsByWholeTableEntries)
+        {
+            const osg::Matrixf three = rotation(3.5f * sTableStep);
+            expectSame(rotation(3.1f * sTableStep), three);
+            expectSame(rotation(3.9f * sTableStep), three);
+            const float angle = 3.f * sTableStep;
+            // About the centre, from the U axis towards negative V.
+            expectNear(transformed(three, 1.f, 0.5f), 0.5f + 0.5f * std::cos(angle), 0.5f - 0.5f * std::sin(angle));
+            // The next entry is a different matrix.
+            EXPECT_GT(std::abs(rotation(4.1f * sTableStep)(0, 1) - three(0, 1)), 1e-3f);
+        }
+
+        TEST(NifOsgTextureTransformTest, aNegativeRotationIsCutOffTowardsNoRotation)
+        {
+            const osg::Matrixf three = rotation(-3.5f * sTableStep);
+            expectSame(rotation(-3.1f * sTableStep), three);
+            expectSame(rotation(-3.9f * sTableStep), three);
+            const float angle = -3.f * sTableStep;
+            expectNear(transformed(three, 1.f, 0.5f), 0.5f + 0.5f * std::cos(angle), 0.5f - 0.5f * std::sin(angle));
+        }
+
+        TEST(NifOsgTextureTransformTest, aRotationOfMoreThanATurnIsTheSameAsWhatIsLeftOfIt)
+        {
+            expectSame(rotation((512.f + 3.5f) * sTableStep), rotation(3.5f * sTableStep));
+        }
+
+        TEST(NifOsgTextureTransformTest, aRotationThatIsNoNumberTurnsNothing)
+        {
+            expectSame(rotation(std::numeric_limits<float>::quiet_NaN()), osg::Matrixf::identity());
+            expectSame(rotation(std::numeric_limits<float>::infinity()), osg::Matrixf::identity());
+        }
+
+        TEST(NifOsgTextureTransformTest, theStepsOfTheRotationDoNotTouchTheOtherMembers)
+        {
+            // Within one table entry the translation still moves the picture smoothly.
+            const osg::Matrixf a
+                = TextureTransformController::makeMatrix(Values{ 1.f, 2.f, 3.2f * sTableStep, 0.5f, -0.75f });
+            const osg::Matrixf b
+                = TextureTransformController::makeMatrix(Values{ 1.01f, 2.f, 3.4f * sTableStep, 0.5f, -0.75f });
+            const osg::Vec3f moved = osg::Vec3f(0.5f, 0.5f, 0.f) * b - osg::Vec3f(0.5f, 0.5f, 0.f) * a;
+            const float angle = 3.f * sTableStep;
+            EXPECT_NEAR(moved.x(), 0.5f * -0.01f * std::cos(angle), 1e-5f);
+            EXPECT_NEAR(moved.y(), -0.75f * 0.01f * std::sin(angle), 1e-5f);
+        }
+
         TEST(NifOsgTextureTransformTest, composesScaleRotationAndTranslationInThatOrder)
         {
-            const float angle = 0.3f;
-            const osg::Matrixf matrix = TextureTransformController::makeMatrix(Values{ 2.f, 3.f, angle, 0.5f, -1.f });
+            const float angle = 24.f * sTableStep;
+            const osg::Matrixf matrix
+                = TextureTransformController::makeMatrix(Values{ 2.f, 3.f, 24.5f * sTableStep, 0.5f, -1.f });
             // (0.7, 0.4) less the centre, moved by (-2, 3), turned by -angle, scaled, and the centre again
             const float u = 0.2f - 2.f;
             const float v = -0.1f + 3.f;
@@ -166,6 +234,107 @@ namespace NifOsg
             EXPECT_EQ(values[TextureTransformController::Rotate], 0.f);
             EXPECT_EQ(values[TextureTransformController::ScaleU], 1.f);
             EXPECT_NEAR(values[TextureTransformController::ScaleV], 2.f, 1e-5f);
+        }
+
+        // A float track as a compressed B-spline: control points in a pool other tracks share.
+        struct FloatSpline
+        {
+            Nif::NiBSplineData mData;
+            Nif::NiBSplineBasisData mBasis;
+            Nif::NiBSplineCompFloatInterpolator mInterp;
+
+            FloatSpline(const std::vector<float>& values, float offset, float halfRange)
+            {
+                mBasis.mNumControlPoints = static_cast<std::uint32_t>(values.size());
+                mData.mCompactControlPoints = { 111, 222, 333 };
+                for (float value : values)
+                    mData.mCompactControlPoints.push_back(
+                        static_cast<std::int16_t>((value - offset) / halfRange * 32767.f));
+                mInterp.mRecordType = Nif::RC_NiBSplineCompFloatInterpolator;
+                mInterp.mStartTime = 0.f;
+                mInterp.mStopTime = 2.f;
+                mInterp.mSplineData = Nif::NiBSplineDataPtr(&mData);
+                mInterp.mBasisData = Nif::NiBSplineBasisDataPtr(&mBasis);
+                mInterp.mHandle = 3;
+                mInterp.mValue = -3.4028235e38f;
+                mInterp.mOffset = offset;
+                mInterp.mHalfRange = halfRange;
+            }
+        };
+
+        TEST(NifOsgTextureTransformTest, readsASplinedTrack)
+        {
+            // Control points that all hold one value give that value at any time...
+            FloatSpline level({ 0.75f, 0.75f, 0.75f, 0.75f, 0.75f }, 0.5f, 0.5f);
+            TextureTransformController controller;
+            ASSERT_TRUE(controller.setMember(TextureTransformController::ScaleU, &level.mInterp));
+            EXPECT_NEAR(controller.getValues(0.f)[TextureTransformController::ScaleU], 0.75f, 1e-4f);
+            EXPECT_NEAR(controller.getValues(1.3f)[TextureTransformController::ScaleU], 0.75f, 1e-4f);
+            // ...and a ramp begins at its first control point and ends at its last.
+            FloatSpline ramp({ 0.f, 0.25f, 0.5f, 0.75f, 1.f }, 0.5f, 0.5f);
+            ASSERT_TRUE(controller.setMember(TextureTransformController::ScaleV, &ramp.mInterp));
+            EXPECT_NEAR(controller.getValues(0.f)[TextureTransformController::ScaleV], 0.f, 1e-3f);
+            EXPECT_NEAR(controller.getValues(2.f)[TextureTransformController::ScaleV], 1.f, 1e-3f);
+            const float middle = controller.getValues(1.f)[TextureTransformController::ScaleV];
+            EXPECT_GT(middle, 0.3f);
+            EXPECT_LT(middle, 0.7f);
+        }
+
+        TEST(NifOsgTextureTransformTest, refusesASplinedTrackItCannotSample)
+        {
+            TextureTransformController controller;
+            // A cubic spline needs four control points.
+            FloatSpline few({ 1.f, 2.f, 3.f }, 2.f, 1.f);
+            EXPECT_FALSE(controller.setMember(TextureTransformController::ScaleU, &few.mInterp));
+            // Control points that begin past the end of the pool, or run off it.
+            FloatSpline beyond({ 1.f, 2.f, 3.f, 4.f }, 2.f, 2.f);
+            beyond.mInterp.mHandle = 400;
+            EXPECT_FALSE(controller.setMember(TextureTransformController::ScaleU, &beyond.mInterp));
+            beyond.mInterp.mHandle = 5;
+            EXPECT_FALSE(controller.setMember(TextureTransformController::ScaleU, &beyond.mInterp));
+            // No pool, no basis.
+            FloatSpline bare({ 1.f, 2.f, 3.f, 4.f }, 2.f, 2.f);
+            bare.mInterp.mSplineData = Nif::NiBSplineDataPtr(nullptr);
+            EXPECT_FALSE(controller.setMember(TextureTransformController::ScaleU, &bare.mInterp));
+            FloatSpline baseless({ 1.f, 2.f, 3.f, 4.f }, 2.f, 2.f);
+            baseless.mInterp.mBasisData = Nif::NiBSplineBasisDataPtr(nullptr);
+            EXPECT_FALSE(controller.setMember(TextureTransformController::ScaleU, &baseless.mInterp));
+            EXPECT_EQ(controller.getValues(0.f)[TextureTransformController::ScaleU], 1.f);
+        }
+
+        TEST(NifOsgTextureTransformTest, aSplinedTrackThatIsNotSplinedHoldsItsOwnValue)
+        {
+            FloatSpline constant({ 1.f, 2.f, 3.f, 4.f }, 2.f, 2.f);
+            constant.mInterp.mHandle = 0xFFFF;
+            constant.mInterp.mValue = 0.4f;
+            TextureTransformController controller;
+            ASSERT_TRUE(controller.setMember(TextureTransformController::ScaleU, &constant.mInterp));
+            EXPECT_EQ(controller.getValues(0.f)[TextureTransformController::ScaleU], 0.4f);
+            EXPECT_EQ(controller.getValues(1.7f)[TextureTransformController::ScaleU], 0.4f);
+            // With a value nobody set it is no track at all.
+            constant.mInterp.mValue = -3.4028235e38f;
+            TextureTransformController other;
+            EXPECT_FALSE(other.setMember(TextureTransformController::ScaleU, &constant.mInterp));
+            EXPECT_EQ(other.getValues(0.f)[TextureTransformController::ScaleU], 1.f);
+        }
+
+        TEST(NifOsgTextureTransformTest, aKeyedTrackWithoutKeysHoldsItsOwnValue)
+        {
+            FloatTrack constant({});
+            constant.mInterp.mDefaultValue = 2.5f;
+            TextureTransformController controller;
+            ASSERT_TRUE(controller.setMember(TextureTransformController::TranslateU, &constant.mInterp));
+            EXPECT_EQ(controller.getValues(3.f)[TextureTransformController::TranslateU], 2.5f);
+            // The lowest float is what a value holds that nobody set: no track, and the member stays as it was.
+            FloatTrack unset({});
+            TextureTransformController other;
+            EXPECT_FALSE(other.setMember(TextureTransformController::ScaleU, &unset.mInterp));
+            EXPECT_EQ(other.getValues(0.f)[TextureTransformController::ScaleU], 1.f);
+            // The data block may be missing altogether.
+            unset.mInterp.mData = Nif::NiFloatDataPtr(nullptr);
+            unset.mInterp.mDefaultValue = 0.25f;
+            ASSERT_TRUE(other.setMember(TextureTransformController::ScaleU, &unset.mInterp));
+            EXPECT_EQ(other.getValues(0.f)[TextureTransformController::ScaleU], 0.25f);
         }
 
         TEST(NifOsgTextureTransformTest, refusesAnInterpolatorThatIsNoFloatTrack)
@@ -219,6 +388,34 @@ namespace NifOsg
             EXPECT_NEAR(value.x(), 0.9f, 1e-3f);
             EXPECT_NEAR(value.y(), 0.9f, 1e-3f);
             EXPECT_NEAR(value.z(), 0.9f, 1e-3f);
+        }
+
+        TEST(NifOsgSelfIlluminationTest, aTrackThatIsNotSplinedHoldsItsOwnColour)
+        {
+            ColourSpline spline({ 0.03f, 0.03f, 0.03f, 0.03f }, 0.0323f, 0.0098f);
+            spline.mInterp.mHandle = 0xFFFF;
+            spline.mInterp.mValue = osg::Vec3f(0.1f, 0.2f, 0.3f);
+            SelfIlluminationController controller;
+            ASSERT_TRUE(controller.setData(&spline.mInterp));
+            controller.setEmissiveMultiple(2.f);
+            const osg::Vec3f value = controller.getValue(1.f);
+            EXPECT_NEAR(value.x(), 0.2f, 1e-5f);
+            EXPECT_NEAR(value.y(), 0.4f, 1e-5f);
+            EXPECT_NEAR(value.z(), 0.6f, 1e-5f);
+            // A colour nobody set is no track.
+            spline.mInterp.mValue = osg::Vec3f(-3.4028235e38f, -3.4028235e38f, -3.4028235e38f);
+            SelfIlluminationController other;
+            EXPECT_FALSE(other.setData(&spline.mInterp));
+        }
+
+        TEST(NifOsgSelfIlluminationTest, refusesASplinedTrackItCannotSample)
+        {
+            SelfIlluminationController controller;
+            ColourSpline few({ 0.03f, 0.03f, 0.03f }, 0.0323f, 0.0098f);
+            EXPECT_FALSE(controller.setData(&few.mInterp));
+            ColourSpline beyond({ 0.03f, 0.03f, 0.03f, 0.03f }, 0.0323f, 0.0098f);
+            beyond.mInterp.mHandle = 3;
+            EXPECT_FALSE(controller.setData(&beyond.mInterp));
         }
 
         TEST(NifOsgSelfIlluminationTest, followsTheControlPointsOfTheTrack)

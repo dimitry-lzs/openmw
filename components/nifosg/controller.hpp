@@ -320,12 +320,22 @@ namespace NifOsg
     /// nor the centre is in the sequence. They are those of every texture transform in FalloutNV's mesh archive
     /// that carries such a controller (729 of 729): 3ds Max order, about the centre of the texture.
     ///
-    /// Which way a translation and a rotation go is in no file. It is taken from the original: the drift of the
-    /// static on a securitron's screen, measured over a whole idle sequence in a recording of the game, against
-    /// 288 ways of building the matrix from the five tracks (three orders, three placements of the centre, the
-    /// inverse, both signs of the rotation and of each translation). The one used here misses the recording by
-    /// 2.6 pixels a frame (root mean square) where the drift is 14 to 30; the same product with the signs of the
-    /// mathematical convention misses it by 20. See the creature report.
+    /// Which way a translation and a rotation go is in no file. The matrix is the one the original game builds
+    /// for a transform of that method: the coordinate less the centre, moved by (-U, +V), turned from the U axis
+    /// towards negative V, scaled, and the centre added again.
+    ///
+    /// The original takes the sine and cosine of the rotation from a table of 512 entries to the turn, so a
+    /// rotation does not sweep: it stands for as long as the angle stays within one entry (0.7 degrees) and
+    /// then moves on by one. That is kept, because it is what the game shows. The static of a securitron's
+    /// screen is translated by up to 23 widths of its texture while it turns, so every entry moves the picture
+    /// by up to a third of the screen at once, three times a second, and between two entries the static drifts
+    /// in a straight line.
+    ///
+    /// Both were checked against a recording of the game, by the drift of that static over a whole idle
+    /// sequence: this matrix misses it by 0.8 pixels a frame (root mean square) where the drift is 14 to 30, the
+    /// same with a rotation that sweeps by 2.6, the same with the signs of the mathematical convention by 20;
+    /// and the recording's picture jumps on the frames where the table's entry changes. See the creature
+    /// report.
     class TextureTransformController : public SceneUtil::StateSetUpdater, public SceneUtil::Controller
     {
     public:
@@ -351,9 +361,14 @@ namespace NifOsg
 
         Values getValues(float time) const;
 
+        /// The angle a rotation is drawn at: that of the entry it falls in, of a table of 512 to the turn. What
+        /// is left of an entry is dropped towards no rotation, whichever way the rotation goes. An angle that is
+        /// no number is no rotation.
+        static float getTableAngle(float angle);
+
         /// What a texture coordinate is multiplied by: centre * scale * rotation * translation * (-centre),
         /// applied to a column vector, so the translation is in the texture's own units. The translation is
-        /// (-U, V) and the rotation turns the U axis towards negative V, as Gamebryo's rotations do.
+        /// (-U, V) and the rotation, at its table angle, turns the U axis towards negative V.
         static osg::Matrixf makeMatrix(const Values& values);
 
         void setDefaults(osg::StateSet* stateset) override;

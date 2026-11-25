@@ -76,9 +76,16 @@ choosing a room by eye once cost most of a session.
    its own `play.sh` scenario (`--data`/`--content`), never in
    `openmw.cfg`; relocate existing references rather than authoring records
    or assets, so deleting the directory removes the whole thing.
-7. **Screenshots**: workspace `tools/shot.sh <name>`. It captures the game
-   *window* by id (`screencapture -l`), so nothing in front of it lands in
-   the file. Still look at every shot before keeping it.
+7. **Screenshots**: headless, written by the game itself. Workspace
+   `./play.sh --<scenario> --headless --test-script=scenarios/tests/<name>.txt`
+   runs the scenario with no window on the screen and carries out the
+   script: `shot <frame> <file>`, `film <first> <last> <every> <dir>`,
+   `key`, `mouse`, `type`, `console`, `quit <frame>`, and `step <seconds>`
+   to fix the game time of a frame (see `components/testharness/script.hpp`).
+   Do not bring the game's window to the front to verify something: it takes
+   the user's keystrokes, and once recorded the journal in place of the
+   scene. `tools/shot.sh` is for when the user asks to watch a run live.
+   Still look at every shot before keeping it.
 
 ## Verifying anything that moves
 
@@ -92,15 +99,22 @@ nothing was wrong. Every one of those was avoidable.
    actor was 40 units off the floor is a reason to go and look at that moment,
    not something to interpret. No behavioural claim ships without frames.
 2. **Sample faster than the event: step through frames 100 ms apart.**
-   Anything that moves gets `tools/filmstrip.sh <name> <seconds>` (a frame
-   every 100 ms by default), and the frames around every transition get
-   opened one after another, checking position and animation progress frame
+   Anything that moves gets a headless film (`film` in a test script, with
+   `step 0.0166667` a shot every sixth frame is 100 ms of game time, and
+   every frame can be kept round a transition), and the frames around every
+   transition get opened one after another, checking position and animation progress frame
    to frame -- that is how Doc Mitchell was caught flying up before he sat.
    `tools/contactsheet.py` tiles them so the whole run gets looked at too. A
    5-second sample cannot see a 2-second bug, and a contact sheet alone
-   cannot see a 300 ms pop. The filmstrip records only the game window
-   (`tools/wincap.swift`, ScreenCaptureKit) at ~10 frames/s achieved; report
-   the achieved count, which it prints.
+   cannot see a 300 ms pop. A film with a fixed step is of game time: the
+   same frame number is the same game time on every run, so two builds or
+   two settings can be compared frame for frame where game time alone drives
+   what is filmed. What waits for a thread (navmesh tiles, cell preloading)
+   still lands on different frames from run to run, and such a film cannot
+   show a stutter.
+   For that, film without `step` (real time) and report the achieved rate
+   from the log. (`tools/filmstrip.sh` records the window, ~10 frames/s; it
+   needs the window in front and is the old way.)
 2a. **Measure the path; do not infer it.** The `navlab` rig attaches a
    per-frame tracer to the actor under test (position, heading, on-ground,
    AI package, animation group) and dumps every object footprint in the room

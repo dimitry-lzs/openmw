@@ -51,6 +51,10 @@ namespace SDLUtil
         if (gamma == mGamma && contrast == mContrast)
             return;
 
+        // The ramp is the display's: a window that is not shown on it has no business changing it.
+        if ((SDL_GetWindowFlags(mWindow) & SDL_WINDOW_HIDDEN) != 0)
+            return;
+
         mGamma = gamma;
         mContrast = contrast;
 

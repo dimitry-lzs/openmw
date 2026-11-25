@@ -19,7 +19,9 @@ namespace SDLUtil
     class InputWrapper
     {
     public:
-        InputWrapper(SDL_Window* window, osg::ref_ptr<osgViewer::Viewer> viewer, bool grab);
+        /// @param detached The window is not on the screen (a headless run): events are taken as if it had the
+        /// focus, and the pointer of the desktop is neither grabbed, hidden nor moved.
+        InputWrapper(SDL_Window* window, osg::ref_ptr<osgViewer::Viewer> viewer, bool grab, bool detached = false);
         ~InputWrapper();
 
         void setMouseEventCallback(MouseListener* listen) { mMouseListener = listen; }
@@ -79,6 +81,7 @@ namespace SDLUtil
 
         bool mWindowHasFocus;
         bool mMouseInWindow;
+        bool mDetached;
 
         Uint16 mScaleX;
         Uint16 mScaleY;

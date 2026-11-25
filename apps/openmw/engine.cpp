@@ -2,6 +2,8 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include <future>
 #include <system_error>
 
@@ -85,6 +87,7 @@
 #include "mwstate/statemanagerimp.hpp"
 
 #include "profile.hpp"
+#include "testrunner.hpp"
 
 namespace
 {
@@ -207,6 +210,9 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
             ScopedProfile<UserStatsType::Input> profile(frameStart, frameNumber, *timer, *stats);
             mInputManager->update(frametime, false);
         }
+
+        if (mTestRunner != nullptr)
+            mTestRunner->afterInput(*mWindowManager, *mStateManager);
 
         // When the window is minimized, pause the game. Currently this *has* to be here to work around a MyGUI bug.
         // If we are not currently rendering, then RenderItems will not be reused resulting in a memory leak upon
@@ -356,6 +362,9 @@ bool OMW::Engine::frame(unsigned frameNumber, float frametime)
     // if there is a separate Lua thread, it starts the update now
     mLuaWorker->allowUpdate(frameStart, frameNumber, *stats);
 
+    if (mTestRunner != nullptr)
+        mTestRunner->beforeRender();
+
     mViewer->renderingTraversals();
 
     mLuaWorker->finishUpdate(frameStart, frameNumber, *stats);
@@ -495,6 +504,22 @@ void OMW::Engine::setSkipMenu(bool skipMenu, bool newGame)
 void OMW::Engine::createWindow()
 {
     const int screen = Settings::video().mScreen;
+    // A headless run may be given a size of its own (OPENMW_HEADLESS_SIZE=<width>x<height>). It goes into the
+    // settings so that everything that asks for the resolution gets it; a headless run does not save them.
+    if (mHeadless)
+        if (const char* size = std::getenv("OPENMW_HEADLESS_SIZE"))
+        {
+            int headlessWidth = 0;
+            int headlessHeight = 0;
+            if (std::sscanf(size, "%dx%d", &headlessWidth, &headlessHeight) == 2 && headlessWidth > 0
+                && headlessHeight > 0)
+            {
+                Settings::video().mResolutionX.set(headlessWidth);
+                Settings::video().mResolutionY.set(headlessHeight);
+            }
+            else
+                Log(Debug::Error) << "OPENMW_HEADLESS_SIZE is not <width>x<height>: " << size;
+        }
     const int width = Settings::video().mResolutionX;
     const int height = Settings::video().mResolutionY;
     const Settings::WindowMode windowMode = Settings::video().mWindowMode;
@@ -512,7 +537,11 @@ void OMW::Engine::createWindow()
     }
 
     Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
-    if (windowMode == Settings::WindowMode::Fullscreen)
+    // A headless run draws into a window that is never shown, one pixel of it to a pixel of the resolution asked
+    // for, whatever the display in front of it is.
+    if (mHeadless)
+        flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN;
+    else if (windowMode == Settings::WindowMode::Fullscreen)
         flags |= SDL_WINDOW_FULLSCREEN;
     else if (windowMode == Settings::WindowMode::WindowedFullscreen)
         flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -589,7 +618,7 @@ void OMW::Engine::createWindow()
         traits->vsync = 0;
         traits->inheritedWindowData = new SDLUtil::GraphicsWindowSDL2::WindowData(mWindow);
 
-        graphicsWindow = new SDLUtil::GraphicsWindowSDL2(traits, vsync);
+        graphicsWindow = new SDLUtil::GraphicsWindowSDL2(traits, mHeadless ? SDLUtil::VSyncMode::Disabled : vsync);
         if (!graphicsWindow->valid())
             throw std::runtime_error("Failed to create GraphicsContext");
 
@@ -831,7 +860,7 @@ void OMW::Engine::prepareEngine()
     mEnvironment.setWindowManager(*mWindowManager);
 
     mInputManager = std::make_unique<MWInput::InputManager>(mWindow, mViewer, mScreenCaptureHandler, keybinderUser,
-        keybinderUserExists, userGameControllerdb, gameControllerdb, mGrab);
+        keybinderUserExists, userGameControllerdb, gameControllerdb, mGrab, mHeadless);
     mEnvironment.setInputManager(*mInputManager);
 
     // Create sound system
@@ -1028,20 +1057,33 @@ void OMW::Engine::go()
         mWindowManager->executeInConsole(mStartupScript);
     }
 
+    mTestRunner = TestRunner::create(*mViewer, mWindow);
+    const std::optional<double> testStep = mTestRunner == nullptr ? std::nullopt : mTestRunner->getStep();
+
     // Start the main rendering loop
     MWWorld::DateTimeManager& timeManager = *mWorld->getTimeManager();
     Misc::FrameRateLimiter frameRateLimiter = Misc::makeFrameRateLimiter(mEnvironment.getFrameRateLimit());
     const std::chrono::steady_clock::duration maxSimulationInterval(std::chrono::milliseconds(200));
     while (!mViewer->done() && !mStateManager->hasQuitRequest())
     {
-        const double dt = std::chrono::duration_cast<std::chrono::duration<double>>(
-                              std::min(frameRateLimiter.getLastFrameDuration(), maxSimulationInterval))
-                              .count()
-            * timeManager.getSimulationTimeScale();
+        // A test script may fix how much game time a frame is, so that its frame numbers are moments of the game
+        // whatever the machine makes of them.
+        const double frameDuration = testStep.has_value()
+            ? *testStep
+            : std::chrono::duration_cast<std::chrono::duration<double>>(
+                std::min(frameRateLimiter.getLastFrameDuration(), maxSimulationInterval))
+                  .count();
+        const double dt = frameDuration * timeManager.getSimulationTimeScale();
 
         mViewer->advance(timeManager.getRenderingSimulationTime());
 
         const unsigned frameNumber = mViewer->getFrameStamp()->getFrameNumber();
+
+        // Only frames the game is going to update and draw are the script's: frame() does nothing for a window
+        // that cannot be seen.
+        if (mTestRunner != nullptr && mStateManager->getState() == MWState::StateManager::State_Running
+            && mWindowManager->isWindowVisible())
+            mTestRunner->startFrame(timeManager.getSimulationTime());
 
         if (!frame(frameNumber, static_cast<float>(dt)))
         {
@@ -1070,12 +1112,21 @@ void OMW::Engine::go()
             }
         }
 
-        frameRateLimiter.limit();
+        if (!testStep.has_value())
+            frameRateLimiter.limit();
+    }
+
+    if (mTestRunner != nullptr)
+    {
+        mTestRunner->finish();
+        mTestRunner.reset();
     }
 
     mLuaWorker->join();
 
-    // Save user settings
+    // Save user settings. A headless run is a test: it leaves the user's files as it found them.
+    if (mHeadless)
+        return;
     Settings::Manager::saveUser(mCfgMgr.getUserConfigPath() / "settings.cfg");
     Settings::ShaderManager::get().save();
     mLuaManager->savePermanentStorage(mCfgMgr.getUserConfigPath());

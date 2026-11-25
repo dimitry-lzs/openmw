@@ -1,6 +1,7 @@
 #include "controller.hpp"
 
 #include <cmath>
+#include <limits>
 
 #include <osg/Material>
 #include <osg/MatrixTransform>
@@ -589,6 +590,20 @@ namespace NifOsg
         }
     }
 
+    namespace
+    {
+        /// Gamebryo leaves the lowest float there is in a track value nobody set.
+        bool isSetTrackValue(float value)
+        {
+            return std::isfinite(value) && value > std::numeric_limits<float>::lowest();
+        }
+
+        bool isSetTrackValue(const osg::Vec3f& value)
+        {
+            return isSetTrackValue(value.x()) && isSetTrackValue(value.y()) && isSetTrackValue(value.z());
+        }
+    }
+
     TextureTransformController::TextureTransformController(
         const TextureTransformController& copy, const osg::CopyOp& copyop)
         : osg::Object(copy, copyop)
@@ -606,13 +621,30 @@ namespace NifOsg
         switch (interpolator->mRecordType)
         {
             case Nif::RC_NiFloatInterpolator:
-                channel.mKeys = FloatInterpolator(static_cast<const Nif::NiFloatInterpolator*>(interpolator));
-                break;
-            case Nif::RC_NiBSplineCompFloatInterpolator:
-                channel.mSpline = BSplineValues(*static_cast<const Nif::NiBSplineCompFloatInterpolator*>(interpolator));
-                if (!channel.mSpline.valid())
+            {
+                const auto* keyed = static_cast<const Nif::NiFloatInterpolator*>(interpolator);
+                channel.mKeys = FloatInterpolator(keyed);
+                // Without keys the track is its one value, and a value nobody set is no track.
+                if (channel.mKeys.empty() && !isSetTrackValue(keyed->mDefaultValue))
                     return false;
                 break;
+            }
+            case Nif::RC_NiBSplineCompFloatInterpolator:
+            {
+                const auto* spline = static_cast<const Nif::NiBSplineCompFloatInterpolator*>(interpolator);
+                if (Nif::isUsedBSplineHandle(spline->mHandle))
+                {
+                    channel.mSpline = BSplineValues(*spline);
+                    if (!channel.mSpline.valid())
+                        return false;
+                }
+                // A channel that is not splined holds still at the interpolator's own value.
+                else if (isSetTrackValue(spline->mValue))
+                    channel.mKeys = FloatInterpolator(nullptr, spline->mValue);
+                else
+                    return false;
+                break;
+            }
             default:
                 return false;
         }
@@ -634,6 +666,16 @@ namespace NifOsg
         return values;
     }
 
+    float TextureTransformController::getTableAngle(float angle)
+    {
+        if (!std::isfinite(angle))
+            return 0.f;
+        const double entriesToTheTurn = 512.0;
+        const double turn = 2.0 * osg::PI;
+        // What is left of an entry is dropped, as a conversion to an integer drops it: towards no rotation.
+        return static_cast<float>(std::trunc(angle * (entriesToTheTurn / turn)) * (turn / entriesToTheTurn));
+    }
+
     osg::Matrixf TextureTransformController::makeMatrix(const Values& values)
     {
         const osg::Vec3f centre(0.5f, 0.5f, 0.f);
@@ -643,7 +685,7 @@ namespace NifOsg
         // both the other way round the static of a securitron's screen drifts to the left where the original's
         // drifts to the right (see the header).
         matrix.postMultTranslate(osg::Vec3f(-values[TranslateU], values[TranslateV], 0.f));
-        matrix.postMultRotate(osg::Quat(-values[Rotate], osg::Vec3f(0.f, 0.f, 1.f)));
+        matrix.postMultRotate(osg::Quat(-getTableAngle(values[Rotate]), osg::Vec3f(0.f, 0.f, 1.f)));
         matrix.postMultScale(osg::Vec3f(values[ScaleU], values[ScaleV], 1.f));
         matrix.postMultTranslate(centre);
         return matrix;
@@ -682,12 +724,27 @@ namespace NifOsg
         switch (interpolator->mRecordType)
         {
             case Nif::RC_NiPoint3Interpolator:
-                mKeys = Vec3Interpolator(static_cast<const Nif::NiPoint3Interpolator*>(interpolator));
+            {
+                const auto* keyed = static_cast<const Nif::NiPoint3Interpolator*>(interpolator);
+                Vec3Interpolator keys(keyed);
+                if (keys.empty() && !isSetTrackValue(keyed->mDefaultValue))
+                    return false;
+                mKeys = std::move(keys);
                 mSpline = BSplineValues();
                 return true;
+            }
             case Nif::RC_NiBSplineCompPoint3Interpolator:
             {
-                BSplineValues spline(*static_cast<const Nif::NiBSplineCompPoint3Interpolator*>(interpolator));
+                const auto* splined = static_cast<const Nif::NiBSplineCompPoint3Interpolator*>(interpolator);
+                if (!Nif::isUsedBSplineHandle(splined->mHandle))
+                {
+                    if (!isSetTrackValue(splined->mValue))
+                        return false;
+                    mKeys = Vec3Interpolator(nullptr, splined->mValue);
+                    mSpline = BSplineValues();
+                    return true;
+                }
+                BSplineValues spline(*splined);
                 if (!spline.valid())
                     return false;
                 mSpline = std::move(spline);

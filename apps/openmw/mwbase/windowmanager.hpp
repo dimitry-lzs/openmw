@@ -281,6 +281,9 @@ namespace MWBase
 
         virtual void executeInConsole(const std::filesystem::path& path) = 0;
 
+        /// Runs one line as the console would, without opening it.
+        virtual void executeCommandInConsole(const std::string& command) = 0;
+
         virtual void enableRest() = 0;
         virtual bool getRestEnabled() = 0;
         virtual bool getJournalAllowed() = 0;

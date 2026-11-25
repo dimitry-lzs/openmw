@@ -171,9 +171,10 @@ namespace MWInput
         bool mDetectingKeyboard;
     };
 
-    BindingsManager::BindingsManager(const std::filesystem::path& userFile, bool userFileExists)
+    BindingsManager::BindingsManager(const std::filesystem::path& userFile, bool userFileExists, bool save)
         : mUserFile(userFile)
         , mDragDrop(false)
+        , mSave(save)
     {
         const auto file = userFileExists ? userFile : std::filesystem::path();
         mInputBinder = std::make_unique<InputControlSystem>(file);
@@ -196,7 +197,8 @@ namespace MWInput
 
     BindingsManager::~BindingsManager()
     {
-        saveBindings();
+        if (mSave)
+            saveBindings();
     }
 
     void BindingsManager::update(float dt)

@@ -180,7 +180,9 @@ namespace SDLUtil
         if (!mValid)
             return false;
 
-        SDL_ShowWindow(mWindow);
+        // A window that was handed in hidden is meant to stay off the screen (a headless run draws into it).
+        if (mOwnsWindow || (SDL_GetWindowFlags(mWindow) & SDL_WINDOW_HIDDEN) == 0)
+            SDL_ShowWindow(mWindow);
 
         getEventQueue()->syncWindowRectangleWithGraphicsContext();
 

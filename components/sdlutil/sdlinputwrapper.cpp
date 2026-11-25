@@ -8,7 +8,7 @@
 namespace SDLUtil
 {
 
-    InputWrapper::InputWrapper(SDL_Window* window, osg::ref_ptr<osgViewer::Viewer> viewer, bool grab)
+    InputWrapper::InputWrapper(SDL_Window* window, osg::ref_ptr<osgViewer::Viewer> viewer, bool grab, bool detached)
         : mSDLWindow(window)
         , mViewer(std::move(viewer))
         , mMouseListener(nullptr)
@@ -26,17 +26,23 @@ namespace SDLUtil
         , mWantRelative(false)
         , mGrabPointer(false)
         , mMouseRelative(false)
-        , mFirstMouseMove(true)
+        // The first motion a window sees says where the pointer came in from, not how far it moved. A detached
+        // wrapper sees no pointer at all: its first motion is the script's, and counts.
+        , mFirstMouseMove(!detached)
         , mMouseZ(0)
         , mMouseX(0)
         , mMouseY(0)
         , mPendingWheelY(0.0)
         , mWindowHasFocus(true)
         , mMouseInWindow(true)
+        , mDetached(detached)
     {
-        Uint32 flags = SDL_GetWindowFlags(mSDLWindow);
-        mWindowHasFocus = (flags & SDL_WINDOW_INPUT_FOCUS);
-        mMouseInWindow = (flags & SDL_WINDOW_MOUSE_FOCUS);
+        if (!mDetached)
+        {
+            Uint32 flags = SDL_GetWindowFlags(mSDLWindow);
+            mWindowHasFocus = (flags & SDL_WINDOW_INPUT_FOCUS);
+            mMouseInWindow = (flags & SDL_WINDOW_MOUSE_FOCUS);
+        }
         _setWindowScale();
     }
 
@@ -251,7 +257,7 @@ namespace SDLUtil
                 updateMouseSettings();
                 break;
             case SDL_WINDOWEVENT_LEAVE:
-                mMouseInWindow = false;
+                mMouseInWindow = mDetached;
                 updateMouseSettings();
                 break;
             case SDL_WINDOWEVENT_MOVED:
@@ -288,7 +294,7 @@ namespace SDLUtil
                 updateMouseSettings();
                 break;
             case SDL_WINDOWEVENT_FOCUS_LOST:
-                mWindowHasFocus = false;
+                mWindowHasFocus = mDetached;
                 updateMouseSettings();
                 break;
             case SDL_WINDOWEVENT_CLOSE:
@@ -319,6 +325,8 @@ namespace SDLUtil
     /// \brief Moves the mouse to the specified point within the viewport
     void InputWrapper::warpMouse(int x, int y)
     {
+        if (mDetached)
+            return;
         SDL_WarpMouseInWindow(mSDLWindow, x, y);
         mWarpCompensate = true;
         mWarpX = static_cast<Uint16>(x);
@@ -348,6 +356,15 @@ namespace SDLUtil
 
     void InputWrapper::updateMouseSettings()
     {
+        if (mDetached)
+        {
+            // Nothing of this window is on the screen: the pointer there is somebody else's.
+            mGrabPointer = false;
+            mWrapPointer = false;
+            mMouseRelative = mWantRelative;
+            return;
+        }
+
         mGrabPointer = mWantGrab && mMouseInWindow && mWindowHasFocus;
         SDL_SetWindowGrab(mSDLWindow, mGrabPointer && mAllowGrab ? SDL_TRUE : SDL_FALSE);
 

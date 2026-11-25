@@ -119,6 +119,7 @@ file(GLOB UNITTEST_SRC_FILES
     sceneutil/riggeometry.cpp
     sceneutil/testfurnituremarkers.cpp
     sceneutil/testcrtscreen.cpp
+    testharness/testscript.cpp
 
     bsa/testbsafile.cpp
     bsa/testcompressedbsafile.cpp

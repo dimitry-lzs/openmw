@@ -23,6 +23,8 @@ extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = 0x
 #endif
 
 #include <filesystem>
+#include <stdexcept>
+#include <string_view>
 
 #if (defined(__APPLE__) || defined(__linux) || defined(__unix) || defined(__posix))
 #include <unistd.h>
@@ -37,6 +39,28 @@ extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = 0x
  * \retval true - Everything goes OK
  * \retval false - Error
  */
+namespace
+{
+    /// Whether the command line asks for a headless run, in either spelling the option takes. A run is headless
+    /// from its first moment or not at all, so the option counts only here: see parseOptions.
+    bool isHeadlessOnCommandLine(int argc, char* argv[])
+    {
+        for (int i = 1; i < argc; ++i)
+        {
+            const std::string_view argument(argv[i]);
+            if (argument == "--headless")
+                return true;
+            constexpr std::string_view prefix = "--headless=";
+            if (argument.substr(0, prefix.size()) == prefix)
+            {
+                const std::string_view value = argument.substr(prefix.size());
+                return value != "0" && value != "false" && value != "off" && value != "no";
+            }
+        }
+        return false;
+    }
+}
+
 bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::ConfigurationManager& cfgMgr)
 {
     // Create a local alias for brevity
@@ -73,6 +97,11 @@ bool parseOptions(int argc, char** argv, OMW::Engine& engine, Files::Configurati
     MWGui::DebugWindow::startLogRecording();
 
     engine.setGrabMouse(!variables["no-grab"].as<bool>());
+    // A run is headless from before the window system starts, which is before any file of settings is read.
+    const bool headless = variables["headless"].as<bool>();
+    if (headless && !isHeadlessOnCommandLine(argc, argv))
+        throw std::runtime_error("A headless run has to be asked for on the command line (--headless)");
+    engine.setHeadless(headless);
 
     // Font encoding settings
     std::string encoding(variables["encoding"].as<std::string>());
@@ -215,6 +244,10 @@ int runApplication(int argc, char* argv[])
 
 #ifdef __APPLE__
     setenv("OSG_GL_TEXTURE_STORAGE", "OFF", 0);
+    // SDL makes the process a foreground application as it starts, long before the options are read: one that is
+    // to stay off the screen has to say so first, or it takes the keyboard from whatever the user is typing into.
+    if (isHeadlessOnCommandLine(argc, argv))
+        setenv("SDL_MAC_BACKGROUND_APP", "1", 1);
 #endif
 
     osg::setNotifyHandler(new OSGLogHandler());

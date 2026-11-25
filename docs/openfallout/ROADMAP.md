@@ -112,12 +112,16 @@ simulation has its first working piece — the game's own scripts run)
   and levelled lists resolved per reference, skeleton plus skinned and rigid
   body parts, base scale, idle, and walking at the pace of their own gait
   files with wander packages; all 44 skeletons and 198 part files shown and
-  looked at
+  looked at; sequences that drive a shape's texture and brightness are
+  played, so a securitron's screen flickers and its static drifts as the
+  original's does
   ([reports/fnv-creatures](reports/fnv-creatures/fnv-creatures.md)).
   Remaining: turn animations and turn rate, combat, death and ragdoll,
   sounds, flight, swimming, loot, dialogue, spawns against the player's
-  level, creature-sized path-finding outdoors, texture-transform controllers
-  (securitron screens), the handful that do not walk yet.
+  level, creature-sized path-finding outdoors, texture transforms a nif
+  animates by itself or merely states (167 in the mesh archive: effects,
+  computer screens, control panels), the no-lighting brightness rule beyond
+  creatures, the handful that do not walk yet.
 
 ## Simulation
 
@@ -198,3 +202,12 @@ Each feature follows: design spec → implementation plan → TDD implementation
 (`docs/openfallout/reports/<feature>/<feature>.md`) → joint review
 (quality + measured performance) → merge to main with the report and a
 roadmap update. Conventions: see [CLAUDE.md](../../CLAUDE.md).
+
+Verification shots and films are taken headlessly by the game itself
+(`--headless`, a script named by `OPENMW_TEST_SCRIPT`: screenshots, films,
+keys, mouse, typed text, console commands and a fixed game time per frame;
+`components/testharness/script.hpp`). Since the tag `conspicuous` the
+decompilation project `fnv_decomp` is used as a reference for the original's
+behaviour: the behaviour is followed, the code is our own, evident bugs of
+the original are not carried over, and each report says which facts came
+from it.

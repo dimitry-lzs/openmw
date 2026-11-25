@@ -484,7 +484,9 @@ What the rule rests on
 - My knowledge of the original: Victor has no green box on his face there.
   I had no reference shot of the original to put beside ours, and no way to
   read the game's own code. That the game draws a shape only through its
-  shader property is inferred, not read.
+  shader property is inferred, not read. (Later the same day a recording of
+  the original and the reference project became available: see the next
+  follow-up. The recording shows no box on Victor's screen.)
 
 How it was tested
 - Unit tests: 6 new in `NifOsgLoaderFO3UnshadedShapeTest`; the two that
@@ -533,6 +535,257 @@ Seen while doing this, not investigated
 - With the box gone, the static layer on a securitron's screen shows as
   fine white specks: its texture transform is not applied (known deltas).
 
+## Follow-up, 2026-11-24 and 25: the flag, the securitron's screen, a headless test harness
+
+Asked by the user: the flag ("seen while doing this" above), then "victor's
+face is not looking just as original; improve the specks moving, making it
+closer to the original", with cool-retro-term as inspiration for a more
+realistic tube; then, mid-work, to take verification shots headlessly the way
+the reference project `fnv_decomp` does, and to use that project to follow
+the original's behaviour ("behaves the same way, different code"), without
+its bugs. **Not committed: waiting for approval.**
+
+Where the reference project was used
+- The tag `conspicuous` is on `64ab958cc6`, the last commit made without it.
+  The working tree as it stood before the reference was opened is kept as a
+  patch in the workspace
+  (`docs/plans/2026-11-24-worktree-before-reference-project.patch`): the flag,
+  the screen's animation, the texture flags, the brightness rule, the CRT
+  option and the direction of the static's drift are all in it.
+- Taken from the reference, as behaviour, in code of our own:
+  - the test harness's vocabulary (a script of commands keyed by frame number,
+    named by an environment variable; `--headless`);
+  - that the original reads the sine and cosine of a texture rotation from a
+    table of 512 entries to the turn (`TextureTransformController::getTableAngle`).
+- Confirmed by the reference, already in the patch from measurement: the
+  texture matrix of the 3ds Max method (coordinate less the centre, moved by
+  (-U, +V), turned from U towards negative V, scaled, centre added).
+- Read in the reference, nothing changed for it: the no-lighting shader's
+  colour. The original multiplies the material's emissive colour by its
+  multiple always when HDR is on, and only for colours below 0.1 when it is
+  off; ours always multiplies, which is the HDR path. It replaces one fixed
+  colour by another before use; by their other uses these look like black and
+  white, which is our "a black emissive is left alone", but I did not read
+  the two values (no executable here).
+- Upstream OpenMW does not take work informed by a decompilation. Nothing
+  after the tag can be offered upstream.
+
+What was missing
+- One face of each of the game's five flags hung 215 units from its pole.
+- A securitron's screen stood still: the sequences that move its textures
+  and its brightness (tracks of a kf file that name a shape, not a bone) were
+  not read. The static over the face showed as fine white specks at full
+  brightness, tiled wrongly.
+- Every verification shot needed the game's window in front. On 2026-11-24 a
+  film recorded the journal instead of the scene: the window had taken the
+  keys the user was typing.
+
+How it is implemented
+- Flag: a skinned shape is placed by the node its skin names as root. All
+  4,153 skinned shapes of FalloutNV's mesh archive name the file's own root;
+  58 of them sit below a node with a transform, and the loader applied that
+  transform as well (`mIsSkinRoot` in `nifloader.cpp`).
+- Screen, files: `NiTexturingProperty` clamp and filter flags are read
+  (`Texture::setFlags`); kf tracks that name a shape are loaded as state
+  controllers (`isShapeTrack`, `loadShapeTrack`,
+  `KeyframeHolder::mStateControllers`), linear keys and compressed B-splines
+  (`BSplineValues`); `Animation` attaches them to per-instance state sets.
+- Screen, texture transform (`TextureTransformController`): five float tracks
+  into the matrix above. 729 of 729 texture transforms in the mesh archive
+  state the 3ds Max method about the centre (`tools/textransformcensus.py`).
+  The rotation moves in table entries of 0.7 degrees, as in the original. The
+  static is translated by up to 23 texture widths while it turns, so each
+  entry moves the whole picture by up to a third of the screen, three times a
+  second; between entries it drifts in a straight line. That jerk is part of
+  how the screen looks in the game, so it is kept, not smoothed.
+- Screen, brightness (`materialcolour.cpp`, `SelfIlluminationController`):
+  no-lighting shapes are multiplied by their material's emissive colour times
+  its multiple (the `MaterialColor` constant of the game's no-lighting pixel
+  shaders); a sequence's SELF_ILLUM track animates it. Applied to creatures
+  only so far.
+- CRT option, an extra the game does not have: `[Shaders] crt screens` names
+  model paths whose texture-animated shapes are drawn as a cathode ray tube
+  (`crtscreen.cpp`, `lib/crt/screen.glsl`, `CRT_SCREEN` in
+  `bs/nolighting`): raster lines that follow the tube's curve, a little
+  jitter, a darker rim. Empty by default. To see it:
+  `./play.sh --goodsprings-victor-screen-crt`, or put
+  `crt screens = meshes/creatures/nvsecuritron/` under `[Shaders]`.
+- Harness: `components/testharness/script.*` reads the script (`shot`,
+  `film`, `key`, `mouse`, `type`, `console`, `quit`, `step`);
+  `apps/openmw/testrunner.*` carries it out, counting frames from the first
+  frame of the running game. Shots are read back from the frame after the
+  interface is drawn, and only of the frame's own drawing: a loading screen
+  that a command of the same frame brings up is not it. Within a frame the
+  script's input comes first, then its console commands, then the game
+  updates and draws. Keys are named by their place on the keyboard. `step`
+  fixes the game time of a frame, so a frame number is the same game time on
+  every run. `--headless` draws into a window that is never shown, keeps the
+  process out of the foreground (macOS), takes no input from the desktop,
+  leaves the display's gamma alone and writes neither settings nor key
+  bindings. It has to be on the command line: the window system is started
+  before any settings file is read. `play.sh --<scenario> --headless --test-script=FILE` runs one;
+  the scripts in use are in workspace `scenarios/tests/`.
+
+How it was tested
+- Unit tests, new suites: `TestHarnessScriptTest` (20),
+  `NifOsgTextureTransformTest` (22), `NifOsgStateTrackLoaderTest`,
+  `NifOsgSelfIlluminationTest` (6), `NifOsgNoLightingMaterialColourTest` (10),
+  `SceneUtilCrtScreenTest`, `NifOsgLoaderSkinRootTest`,
+  `NifTexturingPropertyTest`. Six of the texture transform tests were written
+  before the table angle and failed against the sweeping rotation.
+  `components-tests`: 1,777 pass, 7 fail (the Euler-angle tests that fail on
+  this machine without these changes). `openmw-tests`: 582 pass.
+- Harness, every command once (`scenarios/tests/harness-selftest.txt`, Doc
+  Mitchell's house, no window): the mouse turns the view, W walks, a console
+  command hides the interface, the console opens with its key and a typed
+  `tm` runs.
+
+  ![Harness self-test](harness-selftest.jpg)
+
+  The first version named keys through the keyboard layout and the console
+  key did nothing on this machine's layout; shot 5 caught it.
+  `scenarios/tests/harness-load.txt` takes a shot on the frame a console
+  command loads another cell: the picture is of that cell.
+- That nothing is on the screen: `tools/winlist.swift` lists the game's
+  windows while a run is going. In all five film runs and the self-test the
+  game's window was there and not on screen. (Until the review below it was
+  on screen, behind everything: see there.)
+- The static against a recording of the original (1920x1080, 60 frames a
+  second, two idle sequences of 13.3 s). Instrument: speck maps of
+  consecutive frames cross-correlated, per window of 20 frames, which reads
+  the drift between two table entries; and per pair of frames, scored at the
+  shift an ordinary frame predicts and at the shift a change of entry
+  predicts.
+
+  | | recording | ours (`goodsprings-victor-screen-front-victor-screen-loop`, 870 frames) |
+  |---|---|---|
+  | drift against the matrix with table steps, rms | 0.50 px a frame (mean drift 19.7) | 0.44 px a frame (mean drift 29.8) |
+  | the same with a sweeping rotation | 2.75 | 4.01 |
+  | with the signs of the mathematical convention | 20.3 | (not built) |
+  | frames between jumps, early in the sequence | 28, 48, 67, 87, 107 | 13, 33, 53, 73 |
+  | predicted jumps seen within two frames | 52 of 84 | 32 of 42 |
+
+  Before the table angle our film missed the recording's drift late in the
+  sequence by up to a half ((+0.63, +4.39) of the screen a second against the
+  recording's (+1.65, +5.09) at 12.75 s); that residual is what the table
+  explains.
+- Specks, one second of the sequence, before the table angle (not measured
+  again): 34 a frame against the recording's 48; size 1.6 x 1.1 % of the
+  screen against 1.4 x 1.0 %; brightness over the field, median 21 against 23
+  levels, brightest 46 against 68; deepest dip of the flicker 0.73 against
+  0.72.
+
+  ![Ours and the original](screen-ours-vs-original.jpg)
+
+- Default against the CRT option on the same frame (the fixed step makes the
+  two runs frame for frame alike). Of the CRT film, two runs of six
+  consecutive frames were looked at for anything that flashes or tears:
+  nothing does. The rest of its 61 consecutive frames and its 201 frames
+  100 ms apart were not opened one by one.
+
+  ![Default and CRT](screen-default-vs-crt.jpg)
+
+- The flag from both sides, final build, `scenarios/tests/flag-10s.txt` (101
+  frames 100 ms apart and 61 consecutive ones each side). Looked at: two
+  stills six seconds apart and eight frames 133 ms apart from each side.
+  Both faces hang from the pole and the cloth ripples without a jump.
+
+  ![The flag from both sides](flag-both-sides.jpg)
+
+Measured performance
+- Not measured for the screen: two state-set updaters per securitron, a
+  matrix and a uniform a frame each.
+- Harness: the 870-frame film ran in 18 s with every frame written as JPEG
+  (the game's start included); a script that asks for nothing costs one map
+  lookup a frame, and without a script nothing is created.
+
+Known remaining deltas
+- The original's picture is amber and ours grey: its whole frame is warm
+  (image space or time of day), not the screen alone. Not looked into.
+- The original's glass shows faint oval highlights (the `Screenreflection`
+  layer); ours does not.
+- Its brightest specks are about 1.4 times brighter than ours and there are
+  more of them. Unexplained.
+- Texture transforms that a nif file animates by itself are still not run,
+  and a transform's own values are ignored: 167 of the 729 are not the
+  identity (effects, computer screens, control panels, a jukebox). On a
+  securitron this changes nothing: its sequence drives all five members of
+  the static, and its faces state none.
+- The brightness rule is applied to creatures only.
+- `--headless` was run on macOS only. The harness has no draw-call trace
+  (the reference's `trace`).
+
+What the instruments could not see
+- The drift measurement reads nothing where the specks are too sparse: 2.1
+  to 2.75 s and 8.75 to 10.4 s of the sequence, in both films. Jumps smaller
+  than about 5 px (round 3 s, where the translation passes zero) are not told
+  from ordinary frames.
+- The recording dropped or doubled 87 of 1,640 frames, so its time base
+  wanders by more than two frames in places; 12 jumps were seen where none
+  was predicted within two frames.
+- Whether the table angle is cut off towards zero or rounded down cannot be
+  seen: the two differ only below zero, by one entry, and the picture is the
+  same. Cutting off is what the original does.
+- Every headless run was made with the screen locked, the user away. That
+  the window is not on screen is from the window server's list; that a run
+  does not disturb someone typing was not tried with someone typing.
+- Our films are of game time in fixed steps, not of wall-clock time: they
+  cannot show a stutter. A fixed step also does not make a run repeat itself
+  where the game waits for a thread (navmesh tiles, cells being preloaded),
+  and game time then runs faster than the clock those threads work by. The
+  screen and the flag are driven by game time alone, and the two screen runs
+  did give the same picture on the same frame.
+
+Review of the uncommitted work (2026-11-25)
+- By a second agent that was given the diff and its intent, not my
+  conclusions; read-only. It confirmed the per-instance handling of state
+  sets (`materialcolour.cpp`, `crtscreen.cpp`, the controllers,
+  `Animation`), the version limits of each loader rule, the spline bounds
+  and the capture's threading. What it found, and what was done:
+  1. **The headless window was shown.** OSG's window wrapper showed every
+     window when its context was realised, the hidden one included: until
+     this fix each "headless" run had a 1376x864 window on the desktop,
+     never in front. Confirmed with the window server's list, fixed
+     (`sdlgraphicswindow.cpp`), all films taken again. With it: the gamma
+     ramp of the display is no longer set for a hidden window, the bindings
+     file is no longer rewritten, and `--headless=1` or a `headless` line in
+     a settings file no longer gives a half-headless run (the second is
+     refused).
+  2. **A shot could be of a loading screen** drawn while its frame was
+     updated. Shots are now asked for just before the frame's own drawing,
+     by the number the viewer gives that drawing. Console commands moved to
+     after the frame's input, so a command that loads a cell no longer runs
+     before the keys of its frame are taken.
+  3. **The first scripted mouse motion of a run was dropped** (the input
+     wrapper discards the first motion a window sees). Not for a headless
+     run any more.
+  4. **`film` with a step near 2^64 wrapped round** and scheduled frames
+     before its first. Shots are now counted, not stepped to. Frame numbers
+     are limited to 100,000,000 and a film or a motion to 100,000 frames.
+  5. **Frames were counted while the game drew none** (window minimised),
+     and a shot that was never drawn held the exit up for 40 s. Frames the
+     game skips are not the script's; the wait is 20 s once, then the shots
+     are given up with an error line.
+  6. **A fixed step is not a repeatable run**: see "could not see" above;
+     the claim was reworded everywhere it stood.
+  7. **Tracks without keys or without a spline** were dropped or, for a
+     keyed track holding the "nobody set this" value, read as -3.4e38. Such
+     a track is now its constant, and an unset constant is no track. How
+     many of the game's files have one was not counted.
+  8. **Tests that would pass with the feature broken**: splined float
+     tracks had no test (added: sampling, too few control points, a handle
+     past the pool, missing data, constants). Left as it is: nothing tests
+     that reading a skin marks its root (`NiSkinInstance::post`); the tests
+     set the mark by hand, and only the flag films show the whole chain.
+     `testrunner.cpp` has no unit test; `harness-selftest.txt` and
+     `harness-load.txt` are its test.
+- Noted by the review, not looked into: a skinned part of a creature built
+  from parts may lose its shape names and shader mark when attached
+  (`attachSkinnedEsm4Part`), so shape tracks and the brightness rule may not
+  reach it. A securitron's screens get both (the log names them).
+- Not reviewed: the two commits already on the branch (`64ab958cc6`,
+  `a2298ea86a`), GLSL by running it on other hardware, Linux and Windows.
+
 ## Workspace tooling added
 
 - `play.sh --crea-gallery`, `--saloon-dog`, `--saloon-dog-perf`,
@@ -547,6 +800,23 @@ Seen while doing this, not investigated
   game), `tools/nifnoshader.py` (shapes without a shader property),
   `play.sh --goodsprings-victor-screen` and `--goodsprings-flag`; film
   `filmstrip-gallery-unshaded`.
+- Added with the second follow-up: `play.sh --headless`,
+  `--test-script=`, `--shots=`, `--size=`, `--log=`; test scripts in
+  `scenarios/tests/` (`harness-selftest`, `victor-screen-loop`,
+  `victor-screen-20s`, `flag-10s`); scenarios
+  `--goodsprings-victor-screen-front`, `-slow`, `-crt`,
+  `--goodsprings-flag-back`; `fixedcam.lua` can face an actor square-on;
+  `tools/textransformcensus.py`, `tools/nifskinroot.py`,
+  `tools/kftrackcensus.py`, `tools/nolightemit.py`, `tools/sdpdump.py`,
+  `tools/winlist.swift` (the game's windows and whether they are on
+  screen); the drift scripts in `tools/screenstudy/`; test script
+  `harness-load`.
+- Films of the second follow-up, in workspace `screenshots/`, each with its
+  `run.log`: `goodsprings-victor-screen-front-victor-screen-loop`,
+  `goodsprings-victor-screen-front-victor-screen-20s`,
+  `goodsprings-victor-screen-crt-victor-screen-20s`,
+  `goodsprings-flag-flag-10s`, `goodsprings-flag-back-flag-10s`,
+  `mitchell-walking-harness-selftest`, `mitchell-walking-harness-load`.
 - Films kept for this report, in workspace `screenshots/`:
   `filmstrip-gallery-walk`, `filmstrip-gallery-parts`, `filmstrip-dog-b`,
   `filmstrip-victor-a`, each with its `run.log`.
