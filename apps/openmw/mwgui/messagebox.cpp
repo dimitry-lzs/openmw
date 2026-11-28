@@ -143,6 +143,13 @@ namespace MWGui
         return true;
     }
 
+    bool MessageBoxManager::pressInteractiveButton(std::size_t index)
+    {
+        if (mInterMessageBoxe == nullptr || mInterMessageBoxe->mMarkedToDelete)
+            return false;
+        return mInterMessageBoxe->pressButton(index);
+    }
+
     bool MessageBoxManager::isInteractiveMessageBox()
     {
         return mInterMessageBoxe != nullptr;
@@ -442,6 +449,14 @@ namespace MWGui
             }
             index++;
         }
+    }
+
+    bool InteractiveMessageBox::pressButton(std::size_t index)
+    {
+        if (index >= mButtons.size())
+            return false;
+        buttonActivated(mButtons[index]);
+        return true;
     }
 
     int InteractiveMessageBox::readPressedButton()

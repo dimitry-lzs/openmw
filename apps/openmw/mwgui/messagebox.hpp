@@ -45,6 +45,11 @@ namespace MWGui
 
         void setLastButtonPressed(int index);
 
+        /// Press button \a index of the interactive message box as a click
+        /// does (Fallout's console uses it to choose headlessly).
+        /// \return false when there is no box or no such button.
+        bool pressInteractiveButton(std::size_t index);
+
         typedef MyGUI::delegates::MultiDelegate<int> EventHandle_Int;
 
         // Note: this delegate unassigns itself after it was fired, i.e. works once.
@@ -96,6 +101,9 @@ namespace MWGui
             const std::vector<std::string>& buttons, bool immediate, size_t defaultFocus);
         void mousePressed(MyGUI::Widget* widget);
         int readPressedButton();
+
+        /// \return false when there is no button \a index.
+        bool pressButton(std::size_t index);
 
         MyGUI::Widget* getDefaultKeyFocus() override;
 

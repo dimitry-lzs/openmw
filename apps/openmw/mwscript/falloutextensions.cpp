@@ -23,6 +23,7 @@
 
 #include "falloutactorvalueextensions.hpp"
 #include "falloutinterpretercontext.hpp"
+#include "falloutmessageextensions.hpp"
 #include "falloutqueries.hpp"
 #include "falloutquests.hpp"
 #include "falloutscripts.hpp"
@@ -623,15 +624,6 @@ namespace MWScript
                     runtime.push(FalloutQueries::isInCombat(ptr) ? 1 : 0);
                 }
             };
-
-            /// No Fallout message box takes a button yet (ShowMessage is not
-            /// implemented), so no button was ever pressed: the game's answer
-            /// for that is -1, and 0 would read as "the first button".
-            class OpGetButtonPressed : public Interpreter::Opcode0
-            {
-            public:
-                void execute(Interpreter::Runtime& runtime) override { runtime.push(-1); }
-            };
         }
     }
 
@@ -704,6 +696,7 @@ namespace MWScript
         interpreter.installSegment5<OpGetGlobalValue>(Codes::opcodeGetGlobalValue);
         interpreter.installSegment5<OpIsInCombat<ImplicitTarget>>(Codes::opcodeIsInCombat);
         interpreter.installSegment5<OpIsInCombat<ExplicitTarget>>(Codes::opcodeIsInCombatExplicit);
-        interpreter.installSegment5<OpGetButtonPressed>(Codes::opcodeGetButtonPressed);
+        // GetButtonPressed among them.
+        installFalloutMessageOpcodes(interpreter);
     }
 }

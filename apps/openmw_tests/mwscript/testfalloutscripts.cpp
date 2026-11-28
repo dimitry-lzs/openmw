@@ -490,13 +490,13 @@ namespace
             "scn TestScript\n"
             "short a\n"
             "begin GameMode\n"
-            "\tShowMessage MyMessage\n"
+            "\tShowTutorialMenu MyMessage\n"
             "\tset a to 2\n"
             "end\n");
 
         ASSERT_TRUE(script.has_value());
         ASSERT_FALSE(mContext.getMissingFunctions().empty());
-        EXPECT_EQ(mContext.getMissingFunctions().front(), "showmessage");
+        EXPECT_EQ(mContext.getMissingFunctions().front(), "showtutorialmenu");
 
         const Compiler::FalloutBlock* block = findBlock(*script, Compiler::FalloutBlockType::GameMode);
         ASSERT_NE(block, nullptr);
@@ -857,5 +857,79 @@ namespace
         const bool read
             = Compiler::compileFalloutFragment("set nosuchlocal to 1\nif\n", mErrorHandler, mContext, fragment);
         EXPECT_FALSE(read && mErrorHandler.isGood());
+    }
+
+    // ShowMessage's shape: the message's name, then its variables in order,
+    // then the optional duration -- all optional arguments, so the opcode
+    // gets their count and tells variables from duration by the text.
+    struct ShowMessageCall
+    {
+        std::string mMessage;
+        std::vector<float> mArguments;
+        int mCalls = 0;
+    };
+
+    class ShowMessageOpcode : public Interpreter::Opcode1
+    {
+        ShowMessageCall& mCall;
+
+    public:
+        explicit ShowMessageOpcode(ShowMessageCall& call)
+            : mCall(call)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime, unsigned int optional) override
+        {
+            mCall.mMessage = runtime.getStringLiteral(runtime[0].mInteger);
+            runtime.pop();
+            mCall.mArguments.clear();
+            for (unsigned int i = 0; i < optional; ++i)
+            {
+                mCall.mArguments.push_back(runtime[0].mFloat);
+                runtime.pop();
+            }
+            ++mCall.mCalls;
+        }
+    };
+
+    TEST_F(FalloutScriptTest, shouldPassShowMessageItsVariablesAndDurationInOrder)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "short rank\n"
+            "float skill\n"
+            "begin GameMode\n"
+            "\tset rank to 3\n"
+            "\tset skill to 45\n"
+            "\tShowMessage TrapLaserOnDisarmDetectMsg skill rank\n"
+            "end\n"
+            "begin OnActivate\n"
+            "\tShowMessage VCG01CasualHardcoreMessage 1\n"
+            "end\n"
+            "begin OnLoad\n"
+            "\tShowMessage VCG01ChooseSexMessage\n"
+            "end\n");
+        ASSERT_TRUE(script.has_value());
+        EXPECT_TRUE(mContext.getMissingFunctions().empty());
+
+        ShowMessageCall call;
+        mInterpreter.installSegment3<ShowMessageOpcode>(Compiler::Fallout::opcodeShowMessage, call);
+        TestInterpreterContext context;
+
+        run(findBlock(*script, Compiler::FalloutBlockType::GameMode)->mProgram, context);
+        EXPECT_EQ(call.mMessage, "traplaserondisarmdetectmsg");
+        ASSERT_EQ(call.mArguments.size(), 2u);
+        EXPECT_FLOAT_EQ(call.mArguments[0], 45.f);
+        EXPECT_FLOAT_EQ(call.mArguments[1], 3.f);
+
+        run(findBlock(*script, Compiler::FalloutBlockType::OnActivate)->mProgram, context);
+        EXPECT_EQ(call.mMessage, "vcg01casualhardcoremessage");
+        ASSERT_EQ(call.mArguments.size(), 1u);
+        EXPECT_FLOAT_EQ(call.mArguments[0], 1.f);
+
+        run(findBlock(*script, Compiler::FalloutBlockType::OnLoad)->mProgram, context);
+        EXPECT_TRUE(call.mArguments.empty());
+        EXPECT_EQ(call.mCalls, 3);
     }
 }

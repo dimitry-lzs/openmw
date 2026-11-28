@@ -33,6 +33,7 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutconditionsintegration.hpp"
+#include "falloutconditionsmessages.hpp"
 #include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
 
@@ -625,6 +626,12 @@ namespace MWScript
             return call.unanswered("awaits the actor values runtime");
         }
 
+        /// The player's notes whoever the item runs on, as the original asks.
+        std::optional<double> fnGetHasNote(const Call& call)
+        {
+            return ConditionMessages::getHasNote(call.scripts(), call.form(0));
+        }
+
         using A = ConditionAnswerer;
 
         // Sorted by index. Indices and names: ESM4::getConditionFunctions().
@@ -671,6 +678,7 @@ namespace MWScript
             { 354, A::Engine, true, fnIsEssential }, // IsEssential
             { 365, A::Engine, true, fnIsChild }, // IsChild
             { 372, A::Engine, true, fnIsInList }, // IsInList
+            { 382, A::Messages, false, fnGetHasNote }, // GetHasNote
             { 392, A::Engine, false, fnIsPC1stPerson }, // IsPC1stPerson
             { 420, A::Quests, false, fnGetObjectiveCompleted }, // GetObjectiveCompleted
             { 421, A::Quests, false, fnGetObjectiveDisplayed }, // GetObjectiveDisplayed
@@ -717,6 +725,8 @@ namespace MWScript
                 return "quests (integration)";
             case ConditionAnswerer::ActorValues:
                 return "actor values (integration)";
+            case ConditionAnswerer::Messages:
+                return "messages and notes";
             case ConditionAnswerer::Nobody:
                 return "nobody yet";
         }

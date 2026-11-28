@@ -264,6 +264,7 @@ add_component_dir (esm4
     loadlvli
     loadlvln
     loadmato
+    loadmesg
     loadmisc
     loadmset
     loadmstt
@@ -345,7 +346,7 @@ add_component_dir (compiler
     lineparser literals locals output parser scanner scriptparser skipparser streamerrorhandler
     stringparser tokenloc nullerrorhandler opcodes extensions0 declarationparser
     quickfileparser discardparser junkparser
-    falloutextensions falloutfileparser falloutfragment
+    falloutextensions falloutfileparser falloutfragment falloutmessageextensions
     )
 
 add_component_dir (interpreter
@@ -380,6 +381,10 @@ add_component_dir (fontloader
 
 add_component_dir (falloutav
     actorvalue formulas profile sheet
+    )
+
+add_component_dir (falloutmessages
+    messagetext messagequeues
     )
 
 add_component_dir (testharness

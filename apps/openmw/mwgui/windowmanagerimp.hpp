@@ -166,6 +166,7 @@ namespace MWGui
         bool isPostProcessorHudVisible() const override;
         bool isSettingsWindowVisible() const override;
         bool isInteractiveMessageBoxActive() const override;
+        MessageBoxManager& getMessageBoxManager() { return *mMessageBoxManager; }
 
         void toggleVisible(GuiWindow wnd) override;
 

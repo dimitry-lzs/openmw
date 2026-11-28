@@ -651,6 +651,17 @@ namespace Compiler
         const int opcodeIsInCombat = 0x3000119;
         const int opcodeIsInCombatExplicit = 0x300011a;
         const int opcodeGetButtonPressed = 0x300011b;
+
+        // Messages and notes (segment 5 0x3000800-0x30008ff, segment 3
+        // 0x22800-0x228ff). ShowMessage's variables and duration are optional.
+        const int opcodeShowMessage = 0x22800;
+        const int opcodeShowMessageExplicit = 0x22801;
+        const int opcodeAddNote = 0x3000800;
+        const int opcodeAddNoteExplicit = 0x3000801;
+        const int opcodeRemoveNote = 0x3000802;
+        const int opcodeRemoveNoteExplicit = 0x3000803;
+        const int opcodeGetHasNote = 0x3000804;
+        const int opcodeGetHasNoteExplicit = 0x3000805;
     }
 
     // Console-only debug access to the Fallout script runtime. Console
@@ -673,6 +684,13 @@ namespace Compiler
         const int opcodeQuestState = 0x3000400;
         const int opcodeQuestSetStage = 0x3000401;
         const int opcodeQuestList = 0x3000402;
+        // Messages and notes (0x3000460-0x300046f)
+        const int opcodeShowMessage = 0x3000460;
+        const int opcodePressButton = 0x3000461;
+        const int opcodeNotes = 0x3000462;
+        const int opcodeAddNote = 0x3000463;
+        const int opcodeNotify = 0x3000464;
+        const int opcodeMessages = 0x3000465;
     }
 
     namespace User

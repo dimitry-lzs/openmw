@@ -28,8 +28,31 @@
 
 #include <stdexcept>
 
+#include <components/debug/debuglog.hpp>
+
 #include "reader.hpp"
 //#include "writer.hpp"
+
+namespace
+{
+    /// A FormId subrecord, or a skipped one shorter than four bytes.
+    ESM::FormId readNoteFormId(ESM4::Reader& reader, const ESM4::Note& note)
+    {
+        ESM::FormId id;
+        const std::uint32_t size = reader.subRecordHeader().dataSize;
+        if (size < 4)
+        {
+            Log(Debug::Warning) << "ESM4 note '" << note.mEditorId << "' "
+                                << ESM::printName(reader.subRecordHeader().typeId) << " is " << size
+                                << " bytes; ignoring it";
+            reader.skipSubRecordData();
+            return id;
+        }
+        reader.getFormId(id);
+        reader.skipSubRecordData(size - 4);
+        return id;
+    }
+}
 
 void ESM4::Note::load(ESM4::Reader& reader)
 {
@@ -63,14 +86,48 @@ void ESM4::Note::load(ESM4::Reader& reader)
                 reader.getFormId(mDropSound);
                 break;
             case ESM::fourCC("DATA"):
+            {
+                if (subHdr.dataSize < 1)
+                {
+                    reader.skipSubRecordData();
+                    break;
+                }
+                std::uint8_t type = 0;
+                reader.get(type);
+                reader.skipSubRecordData(subHdr.dataSize - 1);
+                mType = static_cast<Type>(type);
+                break;
+            }
+            case ESM::fourCC("ONAM"):
+            {
+                const ESM::FormId quest = readNoteFormId(reader, *this);
+                if (!quest.isZeroOrUnset())
+                    mQuests.push_back(quest);
+                break;
+            }
+            case ESM::fourCC("XNAM"):
+                reader.getZString(mImage);
+                break;
+            case ESM::fourCC("SNAM"):
+                if (mType == Type::Voice)
+                    mSpeaker = readNoteFormId(reader, *this);
+                else if (mType == Type::Sound)
+                    mSound = readNoteFormId(reader, *this);
+                else
+                    reader.skipSubRecordData();
+                break;
+            case ESM::fourCC("TNAM"):
+                if (mType == Type::Text)
+                    reader.getLocalizedString(mText);
+                else if (mType == Type::Voice)
+                    mTopic = readNoteFormId(reader, *this);
+                else
+                    reader.skipSubRecordData();
+                break;
             case ESM::fourCC("MODT"): // Model data
             case ESM::fourCC("MODC"):
             case ESM::fourCC("MODS"):
             case ESM::fourCC("MODF"): // Model data end
-            case ESM::fourCC("ONAM"):
-            case ESM::fourCC("SNAM"):
-            case ESM::fourCC("TNAM"):
-            case ESM::fourCC("XNAM"):
             case ESM::fourCC("OBND"):
             case ESM::fourCC("VMAD"):
             case ESM::fourCC("DNAM"): // FO4

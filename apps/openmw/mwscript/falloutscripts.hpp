@@ -41,6 +41,7 @@ namespace MWWorld
 namespace MWScript
 {
     class FalloutConditions;
+    class FalloutMessageRuntime;
     class FalloutScripts;
 
     /// What an FNV script sees at compile time. Every bare name in the source
@@ -156,6 +157,9 @@ namespace MWScript
         /// The condition (CTDA) evaluator, which reads this runtime's
         /// globals and script variables.
         FalloutConditions& getConditions();
+
+        /// Messages, message boxes, notifications and notes.
+        FalloutMessageRuntime& getMessages();
 
         void clear();
 
@@ -298,6 +302,7 @@ namespace MWScript
         bool mPlayerRecordsRead = false;
 
         std::unique_ptr<FalloutConditions> mConditions;
+        std::unique_ptr<FalloutMessageRuntime> mMessages;
 
         float mFrameDuration = 0.f;
         float mQuestSeconds = 0.f;
