@@ -33,6 +33,7 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutconditionsintegration.hpp"
+#include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
 
 namespace MWScript
@@ -243,7 +244,12 @@ namespace MWScript
 
         std::optional<double> fnGetCurrentTime(const Call&)
         {
-            return MWBase::Environment::get().getWorld()->getTimeStamp().getHour();
+            return FalloutQueries::getCurrentTime();
+        }
+
+        std::optional<double> fnGetDayOfWeek(const Call&)
+        {
+            return FalloutQueries::getDayOfWeek();
         }
 
         std::optional<double> fnGetScale(const Call& call)
@@ -253,10 +259,7 @@ namespace MWScript
 
         std::optional<double> fnGetInSameCell(const Call& call)
         {
-            const MWWorld::Ptr other = call.reference(0);
-            if (other.isEmpty())
-                return 0.0;
-            return boolean(call.mRunOn.getCell() == other.getCell());
+            return boolean(FalloutQueries::isInSameCell(call.mRunOn, call.reference(0)));
         }
 
         std::optional<double> fnGetDisabled(const Call& call)
@@ -396,15 +399,13 @@ namespace MWScript
 
         std::optional<double> fnIsInCombat(const Call& call)
         {
-            if (!call.mRunOn.getClass().isActor())
-                return 0.0;
-            return boolean(call.mRunOn.getClass().getCreatureStats(call.mRunOn).getAiSequence().isInCombat());
+            // The player has no AI sequence to ask: whether anyone fights it.
+            return boolean(FalloutQueries::isInCombat(call.mRunOn));
         }
 
         std::optional<double> fnIsInInterior(const Call& call)
         {
-            const MWWorld::Cell* cell = cellOf(call.mRunOn);
-            return boolean(cell != nullptr && !cell->isExterior());
+            return boolean(FalloutQueries::isInInterior(call.mRunOn));
         }
 
         // The engine is the PC game, and has no Hardcore mode: these four
@@ -421,9 +422,7 @@ namespace MWScript
 
         std::optional<double> fnGetInWorldspace(const Call& call)
         {
-            const MWWorld::Cell* cell = cellOf(call.mRunOn);
-            const ESM::RefId wanted = call.form(0);
-            return boolean(cell != nullptr && cell->isExterior() && !wanted.empty() && cell->getWorldSpace() == wanted);
+            return boolean(FalloutQueries::isInWorldspace(call.mRunOn, call.form(0)));
         }
 
         std::optional<double> fnIsActor(const Call& call)
@@ -660,6 +659,7 @@ namespace MWScript
             { 84, A::Engine, false, fnGetDeadCount }, // GetDeadCount
             { 131, A::Engine, false, fnGetPCIsSex }, // GetPCIsSex
             { 136, A::Engine, true, fnGetIsReference }, // GetIsReference
+            { 170, A::Engine, false, fnGetDayOfWeek }, // GetDayOfWeek
             { 277, A::ActorValues, true, fnGetBaseActorValue }, // GetBaseActorValue
             { 286, A::Engine, true, fnIsSneaking }, // IsSneaking
             { 287, A::Engine, true, fnIsRunning }, // IsRunning
@@ -736,7 +736,10 @@ namespace MWScript
         {
             report->clear();
             for (const ESM4::Condition& condition : conditions)
-                report->push_back(ItemReport{ &condition });
+            {
+                ItemReport& item = report->emplace_back();
+                item.mCondition = &condition;
+            }
         }
 
         const ESM4::ConditionListResult result

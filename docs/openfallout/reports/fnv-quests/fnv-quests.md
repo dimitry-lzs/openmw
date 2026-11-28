@@ -54,6 +54,20 @@ The timers are the scripts' own: 3.017 s for `fTimer 3`, 0.200 s for 0.2 and
 script last ran (see below); getting that wrong would have shown here as
 timers running at the wrong speed.
 
+> **After integration (2026-11-28).** This branch was merged with conditions and
+> actor values; see [the integration report](../fnv-gameplay-foundations/fnv-gameplay-foundations.md).
+> - The quest loader reads `CTDA` with the shared `ESM4::Condition` reader.
+> - Stage log entries with conditions are evaluated on the player. The log
+>   says whether each entry's conditions held: CGTutorial stage 2 runs its PC
+>   entry and not its Xbox one.
+> - The CGTutorial stages 200, 210 and 218 that "Side effects of running quest
+>   scripts" lists as still different are no longer set at the start.
+>   `getav <limb>Condition` answers from actor values, and `GetHealthPercentage`
+>   and `GetWeaponHealthPerc` are now script functions; the latter answers 100
+>   for an actor holding no weapon.
+> - The condition functions of the same names as the queries in
+>   `falloutqueries.hpp` call them.
+
 ## What was missing
 
 - `ESM4::Quest` kept the name, flags, script and quest conditions and skipped

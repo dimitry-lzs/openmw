@@ -78,6 +78,12 @@ namespace Compiler
             "rewardkarma", "f", Fallout::opcodeRewardKarma, Fallout::opcodeRewardKarmaExplicit); // 137
         extensions.registerFunction("getxpfornextlevel", 'l', "", Fallout::opcodeGetXPForNextLevel,
             Fallout::opcodeGetXPForNextLevelExplicit); // 1
+        // VCGTutorialSCRIPT, running from the first frame, reads both on the
+        // player: answered 0 they set the hurt and broken-weapon tutorial stages.
+        extensions.registerFunction("gethealthpercentage", 'f', "", Fallout::opcodeGetHealthPercentage,
+            Fallout::opcodeGetHealthPercentageExplicit);
+        extensions.registerFunction("getweaponhealthperc", 'f', "", Fallout::opcodeGetWeaponHealthPerc,
+            Fallout::opcodeGetWeaponHealthPercExplicit);
         // Quests. Counts are call sites in FalloutNV.esm's SCPT sources, stage
         // result scripts and dialogue result scripts together (workspace
         // tools/fnv-quests-census.py --calls). Every call site the game ships

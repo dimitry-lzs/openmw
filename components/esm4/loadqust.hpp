@@ -31,7 +31,8 @@
 #include <string>
 #include <vector>
 
-#include "script.hpp" // TargetCondition, ScriptDefinition
+#include "condition.hpp"
+#include "script.hpp" // ScriptDefinition
 #include <components/esm/defs.hpp>
 #include <components/esm/formid.hpp>
 
@@ -67,7 +68,7 @@ namespace ESM4
         bool mHasLogText = false;
         /// CTDA: the entry only happens when these hold for the player. 26
         /// conditions on 20 entries in FalloutNV.esm.
-        std::vector<TargetCondition> mConditions;
+        std::vector<Condition> mConditions;
         /// The result script: a statement fragment with no scn and no blocks.
         ScriptDefinition mScript;
         ESM::FormId mNextQuest; // NAM0, 3 entries in FalloutNV.esm
@@ -91,7 +92,7 @@ namespace ESM4
         std::uint8_t mFlags = 0;
         /// CTDA after the QSTA: which of an objective's targets the compass
         /// shows. 1,229 in FalloutNV.esm; stored, not evaluated here.
-        std::vector<TargetCondition> mConditions;
+        std::vector<Condition> mConditions;
     };
 
     struct QuestObjective
@@ -122,7 +123,7 @@ namespace ESM4
         QuestData mData{};
 
         /// The quest's own conditions (CTDA before the first stage or objective).
-        std::vector<TargetCondition> mTargetConditions;
+        std::vector<Condition> mTargetConditions;
 
         std::vector<QuestStage> mStages;
         std::vector<QuestObjective> mObjectives;

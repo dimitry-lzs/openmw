@@ -607,6 +607,10 @@ namespace Compiler
         const int opcodeRewardKarmaExplicit = 0x3000215;
         const int opcodeGetXPForNextLevel = 0x3000216;
         const int opcodeGetXPForNextLevelExplicit = 0x3000217;
+        const int opcodeGetHealthPercentage = 0x3000218;
+        const int opcodeGetHealthPercentageExplicit = 0x3000219;
+        const int opcodeGetWeaponHealthPerc = 0x300021a;
+        const int opcodeGetWeaponHealthPercExplicit = 0x300021b;
 
         // Calls that take an optional argument live in segment 3, whose
         // opcodes are 17 bits wide. Morrowind's own end at 0x20030.

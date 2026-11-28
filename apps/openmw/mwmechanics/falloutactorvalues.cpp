@@ -193,6 +193,18 @@ namespace MWMechanics::FalloutActorValues
         return sheet == nullptr ? 0 : sheet->getLevel();
     }
 
+    float getHealthFraction(const MWWorld::Ptr& ptr)
+    {
+        const FalloutAV::Sheet* sheet = getSheet(ptr);
+        if (sheet == nullptr)
+            return 0.f;
+        // The base is the whole number the game reads with GetBaseActorValue.
+        const float base = std::floor(sheet->getBase(FalloutAV::Health));
+        if (base == 0.f)
+            return 1.f;
+        return sheet->getCurrent(FalloutAV::Health) / base;
+    }
+
     const FalloutAV::Settings& getSettings()
     {
         State& s = state();

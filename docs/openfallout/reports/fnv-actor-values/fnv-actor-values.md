@@ -12,6 +12,18 @@ game time later, sets it with `SetAV`; Victor's, a bighorner's, Sunny Smiles's,
 Doc's and the player's values are printed by the engine and match the
 arithmetic below.
 
+> **After integration (2026-11-28).** This branch was merged with quests and
+> conditions; see [the integration report](../fnv-gameplay-foundations/fnv-gameplay-foundations.md).
+> - The condition functions `GetActorValue`, `GetBaseActorValue`,
+>   `GetPermanentActorValue`, `GetLevel` and `GetHealthPercentage` are answered
+>   from here. `GetActorValue` on a disabled actor answers from its record.
+> - Two script functions were added in this area's opcode range for a quest
+>   script that runs from the first frame:
+>   - `GetHealthPercentage`, through the new `getHealthFraction`, current over
+>     base health;
+>   - `GetWeaponHealthPerc`, which answers 100 for an actor holding no weapon,
+>     as the original does; no FNV weapon is equipped in this engine yet.
+
 ## What was missing
 
 - `ESM4::Npc` skipped the FO3/FNV `DATA` (base health, SPECIAL) and `DNAM`

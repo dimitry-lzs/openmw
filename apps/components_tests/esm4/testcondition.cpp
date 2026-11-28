@@ -268,7 +268,7 @@ namespace ESM4
         struct Answers
         {
             std::map<int, ConditionItemResult> mById;
-            std::vector<int> mAsked;
+            std::vector<int> mAsked = {};
 
             ConditionListResult run(const std::vector<Condition>& list)
             {

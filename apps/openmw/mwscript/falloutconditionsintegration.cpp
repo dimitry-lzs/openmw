@@ -1,70 +1,77 @@
 #include "falloutconditionsintegration.hpp"
 
-// The condition functions other runtimes answer. Each body is the one line
-// to change when that runtime lands: until then it answers "cannot evaluate"
-// (the item is false, the call is counted and logged once), never a guess.
-// The query interfaces are the ones the coordination plan names:
-// quests in apps/openmw/mwscript/falloutquests.hpp (reached from
-// FalloutScripts), actor values in apps/openmw/mwmechanics/falloutactorvalues.hpp.
+#include <components/falloutav/actorvalue.hpp>
+#include <components/falloutav/sheet.hpp>
+
+#include "../mwmechanics/falloutactorvalues.hpp"
+
+#include "falloutquests.hpp"
+#include "falloutscripts.hpp"
+
+// The condition functions the quests runtime (apps/openmw/mwscript/falloutquests.hpp)
+// and the actor values runtime (apps/openmw/mwmechanics/falloutactorvalues.hpp)
+// answer.
 
 namespace MWScript::ConditionIntegration
 {
-    std::optional<double> getStage(FalloutScripts& /*scripts*/, const ESM::RefId& /*quest*/)
+    std::optional<double> getStage(FalloutScripts& scripts, const ESM::RefId& quest)
     {
-        return std::nullopt; // quests: return scripts.getQuests().getStage(quest);
+        return scripts.getQuests().getCurrentStage(quest);
     }
 
-    std::optional<double> getStageDone(FalloutScripts& /*scripts*/, const ESM::RefId& /*quest*/, int /*stage*/)
+    std::optional<double> getStageDone(FalloutScripts& scripts, const ESM::RefId& quest, int stage)
     {
-        return std::nullopt; // quests: return scripts.getQuests().isStageDone(quest, stage);
+        return scripts.getQuests().isStageDone(quest, stage) ? 1.0 : 0.0;
     }
 
-    std::optional<double> getQuestRunning(FalloutScripts& /*scripts*/, const ESM::RefId& /*quest*/)
+    std::optional<double> getQuestRunning(FalloutScripts& scripts, const ESM::RefId& quest)
     {
-        return std::nullopt; // quests: return scripts.getQuests().isRunning(quest);
+        return scripts.getQuests().isRunning(quest) ? 1.0 : 0.0;
     }
 
-    std::optional<double> getQuestCompleted(FalloutScripts& /*scripts*/, const ESM::RefId& /*quest*/)
+    std::optional<double> getQuestCompleted(FalloutScripts& scripts, const ESM::RefId& quest)
     {
-        return std::nullopt; // quests: return scripts.getQuests().isCompleted(quest);
+        return scripts.getQuests().isCompleted(quest) ? 1.0 : 0.0;
     }
 
-    std::optional<double> getObjectiveDisplayed(
-        FalloutScripts& /*scripts*/, const ESM::RefId& /*quest*/, int /*objective*/)
+    std::optional<double> getObjectiveDisplayed(FalloutScripts& scripts, const ESM::RefId& quest, int objective)
     {
-        return std::nullopt; // quests: return scripts.getQuests().isObjectiveDisplayed(quest, objective);
+        return scripts.getQuests().isObjectiveDisplayed(quest, objective) ? 1.0 : 0.0;
     }
 
-    std::optional<double> getObjectiveCompleted(
-        FalloutScripts& /*scripts*/, const ESM::RefId& /*quest*/, int /*objective*/)
+    std::optional<double> getObjectiveCompleted(FalloutScripts& scripts, const ESM::RefId& quest, int objective)
     {
-        return std::nullopt; // quests: return scripts.getQuests().isObjectiveCompleted(quest, objective);
+        return scripts.getQuests().isObjectiveCompleted(quest, objective) ? 1.0 : 0.0;
     }
 
-    std::optional<double> getActorValue(const MWWorld::Ptr& /*actor*/, int /*code*/)
+    // The actor value functions answer every reference: something that is not
+    // an actor reads as 0, as in the game. A disabled actor answers from its
+    // record (the game reads the actor base then).
+    std::optional<double> getActorValue(const MWWorld::Ptr& actor, int code)
     {
-        return std::nullopt; // actor values: return MWMechanics::getFalloutActorValue(actor, code);
+        const FalloutAV::Sheet* sheet = MWMechanics::FalloutActorValues::getSheet(actor);
+        if (sheet == nullptr)
+            return 0.0;
+        return actor.getRefData().isEnabled() ? sheet->getCurrent(code) : sheet->getRecordValue(code);
     }
 
-    std::optional<double> getBaseActorValue(const MWWorld::Ptr& /*actor*/, int /*code*/)
+    std::optional<double> getBaseActorValue(const MWWorld::Ptr& actor, int code)
     {
-        return std::nullopt; // actor values: return MWMechanics::getFalloutBaseActorValue(actor, code);
+        return MWMechanics::FalloutActorValues::getBase(actor, code);
     }
 
-    std::optional<double> getPermanentActorValue(const MWWorld::Ptr& /*actor*/, int /*code*/)
+    std::optional<double> getPermanentActorValue(const MWWorld::Ptr& actor, int code)
     {
-        return std::nullopt; // actor values: return MWMechanics::getFalloutPermanentActorValue(actor, code);
+        return MWMechanics::FalloutActorValues::getPermanent(actor, code);
     }
 
-    std::optional<double> getLevel(const MWWorld::Ptr& /*actor*/)
+    std::optional<double> getLevel(const MWWorld::Ptr& actor)
     {
-        return std::nullopt; // actor values: return MWMechanics::getFalloutLevel(actor);
+        return MWMechanics::FalloutActorValues::getLevel(actor);
     }
 
-    std::optional<double> getHealthPercentage(const MWWorld::Ptr& /*actor*/)
+    std::optional<double> getHealthPercentage(const MWWorld::Ptr& actor)
     {
-        // actor values: current health over permanent (base plus permanent
-        // modifiers) health, as a fraction: return MWMechanics::getFalloutHealthFraction(actor);
-        return std::nullopt;
+        return MWMechanics::FalloutActorValues::getHealthFraction(actor);
     }
 }

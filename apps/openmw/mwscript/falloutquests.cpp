@@ -362,7 +362,13 @@ namespace MWScript
                 return;
             }
             if (!mEvaluateConditions(*state.mRecord, entry.mConditions))
+            {
+                Log(Debug::Verbose) << "Fallout quest " << name << ": stage " << stage.mIndex << " log entry "
+                                    << entryIndex << " not run: its conditions do not hold";
                 return;
+            }
+            Log(Debug::Verbose) << "Fallout quest " << name << ": stage " << stage.mIndex << " log entry " << entryIndex
+                                << ": its conditions hold";
         }
 
         state.mEntryDone[stageIndex][entryIndex] = true;

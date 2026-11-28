@@ -38,6 +38,10 @@ namespace MWMechanics::FalloutActorValues
     float getPermanent(const MWWorld::Ptr& ptr, int code);
     /// GetLevel. Zero for something with no actor values.
     int getLevel(const MWWorld::Ptr& ptr);
+    /// GetHealthPercentage: current health over base health, 1 when the base is
+    /// 0 (the game's Actor::GetHealthPercentage). Zero for something with no
+    /// actor values.
+    float getHealthFraction(const MWWorld::Ptr& ptr);
 
     /// The game settings the formulas read, from the loaded game files.
     const FalloutAV::Settings& getSettings();

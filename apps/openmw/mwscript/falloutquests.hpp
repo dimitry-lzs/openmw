@@ -14,7 +14,7 @@ namespace ESM4
 {
     struct Quest;
     struct QuestLogEntry;
-    struct TargetCondition;
+    struct Condition;
 }
 
 namespace MWScript
@@ -65,7 +65,7 @@ namespace MWScript
         /// evaluator once it is integrated; until then a log entry that has
         /// conditions does not happen, and the log says so.
         using ConditionEvaluator
-            = std::function<bool(const ESM4::Quest& quest, const std::vector<ESM4::TargetCondition>& conditions)>;
+            = std::function<bool(const ESM4::Quest& quest, const std::vector<ESM4::Condition>& conditions)>;
         using Notifier = std::function<void(QuestNotice notice, const ESM4::Quest& quest, std::string_view text)>;
 
         FalloutQuests();

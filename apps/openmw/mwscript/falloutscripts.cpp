@@ -696,6 +696,12 @@ namespace MWScript
         mQuestStates.setResultScriptRunner(
             [this](const ESM4::Quest& quest, std::size_t stageIndex, std::size_t entryIndex,
                 const ESM4::QuestLogEntry& entry) { runStageResultScript(quest, stageIndex, entryIndex, entry); });
+        // The game tests a stage entry's conditions with the player as the
+        // subject and no target.
+        mQuestStates.setConditionEvaluator([this](const ESM4::Quest&, const std::vector<ESM4::Condition>& conditions) {
+            const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+            return getConditions().evaluate(conditions, player, MWWorld::Ptr()).mValue;
+        });
         mQuestStates.setNotifier([](QuestNotice notice, const ESM4::Quest& quest, std::string_view text) {
             // The FNV HUD does not exist yet; Morrowind's message box is the
             // nearest thing that puts the line on the screen.

@@ -162,7 +162,7 @@ namespace ESM4
             EXPECT_EQ(quest.mData.flags, Quest::Flag_StartGameEnabled);
             EXPECT_FLOAT_EQ(quest.mData.questDelay, 0.5f);
             ASSERT_EQ(quest.mTargetConditions.size(), 1u);
-            EXPECT_EQ(quest.mTargetConditions[0].functionIndex, static_cast<std::uint32_t>(FUN_GetIsID));
+            EXPECT_EQ(quest.mTargetConditions[0].mFunction, static_cast<std::uint16_t>(FUN_GetIsID));
         }
 
         TEST(Esm4QuestTest, shouldReadEveryStageWithItsLogEntries)
@@ -189,7 +189,7 @@ namespace ESM4
             EXPECT_EQ(last.mFlags, QuestLogEntry::Flag_CompleteQuest);
             EXPECT_EQ(last.mLogText, "It is done.");
             ASSERT_EQ(last.mConditions.size(), 1u);
-            EXPECT_EQ(last.mConditions[0].functionIndex, static_cast<std::uint32_t>(FUN_GetStageDone));
+            EXPECT_EQ(last.mConditions[0].mFunction, static_cast<std::uint16_t>(FUN_GetStageDone));
             EXPECT_TRUE(last.mScript.scriptSource.empty());
             EXPECT_EQ(last.mNextQuest, ESM::FormId::fromUint32(0x00104def));
         }
@@ -208,7 +208,7 @@ namespace ESM4
             EXPECT_TRUE(objective.mTargets[0].mConditions.empty());
             EXPECT_EQ(objective.mTargets[1].mFlags, QuestTarget::Flag_CompassMarkerIgnoresLocks);
             ASSERT_EQ(objective.mTargets[1].mConditions.size(), 2u);
-            EXPECT_EQ(objective.mTargets[1].mConditions[1].functionIndex, static_cast<std::uint32_t>(FUN_GetDisabled));
+            EXPECT_EQ(objective.mTargets[1].mConditions[1].mFunction, static_cast<std::uint16_t>(FUN_GetDisabled));
             // None of the target conditions leaked into the quest's own.
             EXPECT_EQ(quest.mTargetConditions.size(), 1u);
         }

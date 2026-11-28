@@ -218,6 +218,31 @@ namespace MWScript
                 }
             };
 
+            template <class Target>
+            class OpGetHealthPercentage : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const MWWorld::Ptr ptr = Target()(runtime);
+                    runtime.push(AV::getHealthFraction(ptr));
+                }
+            };
+
+            /// The game answers the equipped weapon's condition, and 100 for an
+            /// actor holding no weapon. Nothing in this engine equips an FNV
+            /// weapon yet, so every actor holds none.
+            template <class Target>
+            class OpGetWeaponHealthPerc : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const MWWorld::Ptr ptr = Target()(runtime);
+                    runtime.push(AV::getSheet(ptr) == nullptr ? 0.f : 100.f);
+                }
+            };
+
             /// RewardXP and RewardKarma reward the player, whoever the script runs on.
             template <class Target>
             class OpRewardXP : public Interpreter::Opcode0
@@ -411,6 +436,10 @@ namespace MWScript
         interpreter.installSegment5<OpRewardKarma<ExplicitTarget>>(Codes::opcodeRewardKarmaExplicit);
         interpreter.installSegment5<OpGetXPForNextLevel<ImplicitTarget>>(Codes::opcodeGetXPForNextLevel);
         interpreter.installSegment5<OpGetXPForNextLevel<ExplicitTarget>>(Codes::opcodeGetXPForNextLevelExplicit);
+        interpreter.installSegment5<OpGetHealthPercentage<ImplicitTarget>>(Codes::opcodeGetHealthPercentage);
+        interpreter.installSegment5<OpGetHealthPercentage<ExplicitTarget>>(Codes::opcodeGetHealthPercentageExplicit);
+        interpreter.installSegment5<OpGetWeaponHealthPerc<ImplicitTarget>>(Codes::opcodeGetWeaponHealthPerc);
+        interpreter.installSegment5<OpGetWeaponHealthPerc<ExplicitTarget>>(Codes::opcodeGetWeaponHealthPercExplicit);
     }
 
     void installFalloutActorValueDebugOpcodes(Interpreter::Interpreter& interpreter)

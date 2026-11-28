@@ -248,8 +248,8 @@ namespace
     TEST_F(FalloutQuestsTest, anEntryWithConditionsWaitsForTheEvaluator)
     {
         ESM4::Quest& record = addTypical();
-        ESM4::TargetCondition condition{};
-        condition.functionIndex = ESM4::FUN_GetIsID;
+        ESM4::Condition condition;
+        condition.mFunction = ESM4::FUN_GetIsID;
         record.mStages[0].mLogEntries[0].mConditions.push_back(condition);
         const ESM::RefId quest = idOf(record);
         start();
@@ -266,16 +266,15 @@ namespace
     TEST_F(FalloutQuestsTest, anEntryWhoseConditionsHoldHappens)
     {
         ESM4::Quest& record = addTypical();
-        ESM4::TargetCondition condition{};
+        ESM4::Condition condition;
         record.mStages[1].mLogEntries[0].mConditions.push_back(condition);
         record.mStages[1].mLogEntries[1].mConditions.push_back(condition);
         record.mStages[1].mLogEntries[1].mConditions.push_back(condition);
         const ESM::RefId quest = idOf(record);
         start();
         // Only the entry with two conditions holds.
-        mQuests.setConditionEvaluator([](const ESM4::Quest&, const std::vector<ESM4::TargetCondition>& conditions) {
-            return conditions.size() == 2;
-        });
+        mQuests.setConditionEvaluator(
+            [](const ESM4::Quest&, const std::vector<ESM4::Condition>& conditions) { return conditions.size() == 2; });
 
         mQuests.setStage(quest, 20);
 

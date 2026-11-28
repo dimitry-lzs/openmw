@@ -37,29 +37,6 @@
 
 namespace
 {
-    /// \return was a condition read into \a out?
-    bool readCondition(ESM4::Reader& reader, ESM4::TargetCondition& out)
-    {
-        const std::uint32_t size = reader.subRecordHeader().dataSize;
-        if (size == 24) // TES4
-        {
-            reader.get(&out, 24);
-            out.reference = 0; // unused in TES4 but keep it clean
-            return true;
-        }
-        if (size == sizeof(ESM4::TargetCondition)) // FO3/FONV
-        {
-            reader.get(out);
-            if (out.reference)
-                reader.adjustFormId(out.reference);
-            return true;
-        }
-        // One record with size 20 (EDID GenericSupMutBehemoth), and anything
-        // truncated: reading it would run into the next subrecord.
-        reader.skipSubRecordData();
-        return false;
-    }
-
     /// Reads a fixed-size subrecord, or skips one of the wrong size so the
     /// stream stays in step. \return was it read?
     template <class T>
@@ -174,8 +151,10 @@ void ESM4::Quest::load(ESM4::Reader& reader)
                 break;
             case ESM::fourCC("CTDA"):
             {
-                TargetCondition cond;
-                if (!readCondition(reader, cond))
+                // Condition::load takes the 28-, 24- and 20-byte forms, adjusts the
+                // FormIds it holds to the load order, and consumes a shorter one.
+                Condition cond;
+                if (!cond.load(reader))
                     break;
                 if (QuestLogEntry* logEntry = currentEntry())
                     logEntry->mConditions.push_back(cond);

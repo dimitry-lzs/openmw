@@ -4,6 +4,23 @@ Roadmap areas: Scripting, Dialogue & quests, AI. Spec: workspace
 `docs/specs/2026-11-28-fnv-conditions.md`. Branch `feature/fnv-conditions`,
 uncommitted.
 
+> **After integration (2026-11-28).** This branch was merged with quests and
+> actor values; see [the integration report](../fnv-gameplay-foundations/fnv-gameplay-foundations.md).
+> - The 11 functions "left for integration" below now answer: the six quest
+>   functions from quest state, and the five actor value ones from actor values.
+> - `GetHealthPercentage` is current health over *base* health, 1 when the
+>   base is 0 (`Actor::GetHealthPercentage`), not over permanent health as
+>   noted below.
+> - Quest stage log entries are the first caller of the evaluator, with the
+>   player as the subject.
+> - `GetCurrentTime`, `GetInSameCell`, `IsInCombat`, `IsInInterior` and
+>   `GetInWorldspace` now share the quests branch's queries. `IsInCombat`
+>   asks of the player whether anyone fights them.
+> - `GetDayOfWeek` (170) is answered.
+>
+> The "not wired yet" and "not evaluated by anything yet" items under Known
+> remaining deltas are superseded by this.
+
 ## What was missing
 
 - FalloutNV.esm holds 68,005 conditions (`CTDA`) over 144 functions: dialogue
