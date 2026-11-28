@@ -47,7 +47,7 @@ add_openmw_dir (mwgui
     recharge mode videowidget backgroundimage itemwidget screenfader debugwindow spellmodel spellview
     draganddrop timeadvancer jailscreen itemchargeview keyboardnavigation textcolours statswatcher
     postprocessorhud settings worlditemmodel itemtransfer controllerbuttonsoverlay inventorytabsoverlay
-    falloutmessagepresenter
+    falloutmessagepresenter falloutchargenservices falloutchargenwindow
     )
 
 add_openmw_dir (mwdialogue
@@ -64,6 +64,7 @@ add_openmw_dir (mwscript
     falloutactorvalueextensions
     falloutmessages falloutmessageextensions falloutnotification falloutconditionsmessages
     falloutcommands falloutcommandextensions falloutconditionscommands
+    falloutchargen falloutchargenextensions falloutconditionschargen
     falloutfactionextensions falloutconditionsfactions
     falloutinventoryextensions falloutconditionsinventory
     falloutdialogue falloutdialogueruntime falloutdialogueextensions falloutconditionsdialogue

@@ -34,6 +34,7 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutconditionscommands.hpp"
+#include "falloutconditionschargen.hpp"
 #include "falloutconditionsdialogue.hpp"
 #include "falloutconditionsfactions.hpp"
 #include "falloutconditionsintegration.hpp"
@@ -284,7 +285,13 @@ namespace MWScript
         std::optional<double> fnGetIsRace(const Call& call)
         {
             if (isPlayer(call.mRunOn))
-                return call.unanswered("the player has no FNV race");
+            {
+                // The race the player chose (falloutconditionschargen.hpp).
+                const ESM::RefId race = ConditionChargen::getPlayerRace();
+                if (race.empty())
+                    return call.unanswered("the player has no FNV race");
+                return boolean(race == call.form(0));
+            }
             const ESM4::Npc* traits = traitsOf(call, call.mRunOn);
             return boolean(traits != nullptr && ESM::RefId::formIdRefId(traits->mRace) == call.form(0));
         }
@@ -292,11 +299,10 @@ namespace MWScript
         /// 0 male, 1 female; nullopt for something without a sex.
         std::optional<int> sexOf(const MWWorld::Ptr& ptr)
         {
+            // The sex the player chose (falloutconditionschargen.hpp), not
+            // that of the engine's stand-in player record.
             if (isPlayer(ptr))
-            {
-                const MWWorld::LiveCellRef<ESM::NPC>* npc = ptr.get<ESM::NPC>();
-                return npc->mBase->isMale() ? 0 : 1;
-            }
+                return ConditionChargen::getPlayerSex();
             if (isEsm4Npc(ptr))
                 return MWClass::ESM4Npc::isFemale(ptr) ? 1 : 0;
             return std::nullopt;

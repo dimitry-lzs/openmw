@@ -27,6 +27,7 @@
 #include "falloutfactionextensions.hpp"
 #include "falloutinterpretercontext.hpp"
 #include "falloutinventoryextensions.hpp"
+#include "falloutchargenextensions.hpp"
 #include "falloutmessageextensions.hpp"
 #include "falloutperkextensions.hpp"
 #include "falloutpackageextensions.hpp"
@@ -710,5 +711,6 @@ namespace MWScript
         installFalloutMessageOpcodes(interpreter);
         installFalloutCommandOpcodes(interpreter);
         installFalloutPackageOpcodes(interpreter);
+        installFalloutChargenOpcodes(interpreter);
     }
 }

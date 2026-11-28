@@ -932,4 +932,116 @@ namespace
         EXPECT_TRUE(call.mArguments.empty());
         EXPECT_EQ(call.mCalls, 3);
     }
+
+    // The chargen calls' shapes: a fixed count, then the optional arguments
+    // the opcode gets the number of; SexChange's sex is a name.
+    struct ChargenCall
+    {
+        std::vector<std::string> mNames;
+        std::vector<int> mIntegers;
+        std::vector<unsigned int> mOptional;
+    };
+
+    template <bool name, bool fixed>
+    class ChargenOpcode : public Interpreter::Opcode1
+    {
+        ChargenCall& mCall;
+
+    public:
+        explicit ChargenOpcode(ChargenCall& call)
+            : mCall(call)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime, unsigned int optional) override
+        {
+            if constexpr (name)
+            {
+                mCall.mNames.emplace_back(runtime.getStringLiteral(runtime[0].mInteger));
+                runtime.pop();
+            }
+            if constexpr (fixed)
+            {
+                mCall.mIntegers.push_back(runtime[0].mInteger);
+                runtime.pop();
+            }
+            for (unsigned int i = 0; i < optional; ++i)
+            {
+                mCall.mIntegers.push_back(runtime[0].mInteger);
+                runtime.pop();
+            }
+            mCall.mOptional.push_back(optional);
+        }
+    };
+
+    class CountingOpcode : public Interpreter::Opcode0
+    {
+        int& mCount;
+
+    public:
+        explicit CountingOpcode(int& count)
+            : mCount(count)
+        {
+        }
+
+        void execute(Interpreter::Runtime&) override { ++mCount; }
+    };
+
+    class ChargenPointsOpcode : public Interpreter::Opcode0
+    {
+        ChargenCall& mCall;
+
+    public:
+        explicit ChargenPointsOpcode(ChargenCall& call)
+            : mCall(call)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime) override
+        {
+            mCall.mIntegers.push_back(runtime[0].mInteger);
+            runtime.pop();
+        }
+    };
+
+    TEST_F(FalloutScriptTest, shouldCompileTheChargenCallsWithTheGamesArgumentForms)
+    {
+        const auto script = compile(
+            "scn TestScript\n"
+            "begin GameMode\n"
+            "\tGetPlayerName;\n"
+            "\tShowRaceMenu\n"
+            "\tShowLoveTesterMenuParams 40;\n"
+            "\tSetSPECIALPoints 40\n"
+            "\tSetTagSkills 3 1;\n"
+            "\tSetTagSkills 3\n"
+            "\tShowTraitMenu\n"
+            "\tsexChange female 1\n"
+            "end\n");
+        ASSERT_TRUE(script.has_value());
+        EXPECT_TRUE(mContext.getMissingFunctions().empty());
+
+        ChargenCall tester;
+        ChargenCall tags;
+        ChargenCall sex;
+        mInterpreter.installSegment3<ChargenOpcode<false, false>>(Compiler::Fallout::opcodeShowLoveTesterMenu, tester);
+        mInterpreter.installSegment3<ChargenOpcode<false, true>>(Compiler::Fallout::opcodeSetTagSkills, tags);
+        mInterpreter.installSegment3<ChargenOpcode<true, false>>(Compiler::Fallout::opcodeSexChange, sex);
+        int plain = 0;
+        mInterpreter.installSegment5<CountingOpcode>(Compiler::Fallout::opcodeGetPlayerName, plain);
+        mInterpreter.installSegment5<CountingOpcode>(Compiler::Fallout::opcodeShowRaceMenu, plain);
+        mInterpreter.installSegment5<CountingOpcode>(Compiler::Fallout::opcodeShowTraitMenu, plain);
+        ChargenCall special;
+        mInterpreter.installSegment5<ChargenPointsOpcode>(Compiler::Fallout::opcodeSetSpecialPoints, special);
+        TestInterpreterContext context;
+        run(findBlock(*script, Compiler::FalloutBlockType::GameMode)->mProgram, context);
+
+        EXPECT_EQ(plain, 3);
+        EXPECT_EQ(tester.mIntegers, std::vector<int>{ 40 });
+        EXPECT_EQ(special.mIntegers, std::vector<int>{ 40 });
+        EXPECT_EQ(tags.mIntegers, (std::vector<int>{ 3, 1, 3 }));
+        EXPECT_EQ(tags.mOptional, (std::vector<unsigned int>{ 1, 0 }));
+        EXPECT_EQ(sex.mNames, std::vector<std::string>{ "female" });
+        EXPECT_EQ(sex.mIntegers, std::vector<int>{ 1 });
+    }
 }

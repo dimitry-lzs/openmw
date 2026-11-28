@@ -44,6 +44,7 @@ namespace MWScript
     class FalloutCommandRuntime;
     class FalloutConditions;
     class FalloutMessageRuntime;
+    class FalloutChargenRuntime;
     class FalloutDialogueRuntime;
     class FalloutPackageRuntime;
     class FalloutScripts;
@@ -168,6 +169,9 @@ namespace MWScript
         /// World and actor commands: player controls, destroyed and open
         /// state, actor flags (falloutcommands.hpp).
         FalloutCommandRuntime& getCommands();
+        /// The character creation and level-up menus, and the player's FNV
+        /// race and sex.
+        FalloutChargenRuntime& getChargen();
 
         void clear();
 
@@ -324,6 +328,7 @@ namespace MWScript
         std::unique_ptr<FalloutConditions> mConditions;
         std::unique_ptr<FalloutMessageRuntime> mMessages;
         std::unique_ptr<FalloutCommandRuntime> mCommands;
+        std::unique_ptr<FalloutChargenRuntime> mChargen;
         std::unique_ptr<FalloutDialogueRuntime> mDialogue;
         std::unique_ptr<FalloutPackageRuntime> mPackages;
         std::unordered_map<std::uint64_t, Fragment> mResultFragments;

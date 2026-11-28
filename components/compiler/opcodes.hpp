@@ -675,6 +675,18 @@ namespace Compiler
         const int opcodeRemoveNoteExplicit = 0x3000803;
         const int opcodeGetHasNote = 0x3000804;
         const int opcodeGetHasNoteExplicit = 0x3000805;
+        // Character creation and level-up menus (segment 5 0x3000b00-0x3000bff,
+        // segment 3 0x22b00-0x22bff)
+        const int opcodeGetPlayerName = 0x3000b00;
+        const int opcodeShowRaceMenu = 0x3000b01;
+        const int opcodeSetSpecialPoints = 0x3000b02;
+        const int opcodeAddSpecialPoints = 0x3000b03;
+        const int opcodeAddTagSkills = 0x3000b04;
+        const int opcodeShowTraitMenu = 0x3000b05;
+        const int opcodeShowLoveTesterMenu = 0x22b00;
+        const int opcodeSetTagSkills = 0x22b01;
+        const int opcodeSexChange = 0x22b02;
+        const int opcodeSexChangeExplicit = 0x22b03;
         // Factions and reputation (0x3000700-0x30007ff)
         const int opcodeAddToFaction = 0x3000700;
         const int opcodeAddToFactionExplicit = 0x3000701;
@@ -920,6 +932,19 @@ namespace Compiler
         const int opcodeCommandState = 0x30004a0;
         const int opcodeControls = 0x30004a1;
         const int opcodePlaceAtMe = 0x30004a2;
+        // Character creation menus (0x3000490-0x300049f)
+        const int opcodeChargenState = 0x3000490;
+        const int opcodeChargenOpen = 0x3000491;
+        const int opcodeChargenText = 0x3000492;
+        const int opcodeChargenSelect = 0x3000493;
+        const int opcodeChargenIncrease = 0x3000494;
+        const int opcodeChargenDecrease = 0x3000495;
+        const int opcodeChargenSet = 0x3000496;
+        const int opcodeChargenConfirm = 0x3000497;
+        const int opcodeChargenBack = 0x3000498;
+        const int opcodeChargenReset = 0x3000499;
+        const int opcodeChargenCancel = 0x300049a;
+        const int opcodeChargenWhen = 0x300049b;
     }
 
     namespace User

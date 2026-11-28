@@ -562,6 +562,18 @@ namespace Compiler
             extensions.registerInstruction("fnvaddnote", "c", FalloutDebug::opcodeAddNote);
             extensions.registerInstruction("fnvnotify", "S", FalloutDebug::opcodeNotify);
             extensions.registerInstruction("fnvmessages", "", FalloutDebug::opcodeMessages);
+            extensions.registerInstruction("fnvchargen", "", FalloutDebug::opcodeChargenState);
+            extensions.registerInstruction("fnvchargenopen", "Sl", FalloutDebug::opcodeChargenOpen);
+            extensions.registerInstruction("fnvchargentext", "S", FalloutDebug::opcodeChargenText);
+            extensions.registerInstruction("fnvchargenselect", "S", FalloutDebug::opcodeChargenSelect);
+            extensions.registerInstruction("fnvchargenup", "S", FalloutDebug::opcodeChargenIncrease);
+            extensions.registerInstruction("fnvchargendown", "S", FalloutDebug::opcodeChargenDecrease);
+            extensions.registerInstruction("fnvchargenset", "Sl", FalloutDebug::opcodeChargenSet);
+            extensions.registerInstruction("fnvchargenconfirm", "", FalloutDebug::opcodeChargenConfirm);
+            extensions.registerInstruction("fnvchargenback", "", FalloutDebug::opcodeChargenBack);
+            extensions.registerInstruction("fnvchargenreset", "", FalloutDebug::opcodeChargenReset);
+            extensions.registerInstruction("fnvchargencancel", "", FalloutDebug::opcodeChargenCancel);
+            extensions.registerInstruction("fnvchargenwhen", "lS", FalloutDebug::opcodeChargenWhen);
             extensions.registerInstruction("fnvfactions", "c", FalloutDebug::opcodeFactions);
             extensions.registerInstruction("fnvfaction", "c", FalloutDebug::opcodeFactionState);
             extensions.registerInstruction("fnvfactioncall", "cccl", FalloutDebug::opcodeFactionCall);

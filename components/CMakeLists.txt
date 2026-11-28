@@ -352,7 +352,7 @@ add_component_dir (compiler
     stringparser tokenloc nullerrorhandler opcodes extensions0 declarationparser
     quickfileparser discardparser junkparser
     falloutextensions falloutfileparser falloutfragment falloutmessageextensions falloutperkextensions
-    falloutcommandextensions falloutpackageextensions
+    falloutcommandextensions falloutpackageextensions falloutchargenextensions
     )
 
 add_component_dir (interpreter
@@ -391,6 +391,10 @@ add_component_dir (falloutav
 
 add_component_dir (falloutmessages
     messagetext messagequeues
+    )
+
+add_component_dir (falloutchargen
+    menu nameentry racesex special tagskills traits levelup
     )
 
 add_component_dir (falloutfaction
