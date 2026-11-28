@@ -2,6 +2,7 @@
 
 #include <components/debug/debuglog.hpp>
 #include <components/esm4/loadarmo.hpp>
+#include <components/esm4/loadclas.hpp>
 #include <components/esm4/loadclot.hpp>
 #include <components/esm4/loadlvli.hpp>
 #include <components/esm4/loadlvln.hpp>
@@ -19,6 +20,7 @@
 
 #include "../mwmechanics/aiwander.hpp"
 #include "../mwmechanics/creaturestats.hpp"
+#include "../mwmechanics/falloutactorvalues.hpp"
 #include "../mwmechanics/movement.hpp"
 
 #include "../mwphysics/physicssystem.hpp"
@@ -84,6 +86,7 @@ namespace MWClass
         std::vector<const ESM4::Clothing*> mEquippedClothing;
 
         MWMechanics::CreatureStats mCreatureStats;
+        FalloutAV::Sheet mActorValues;
         MWMechanics::Movement mMovement;
         MWWorld::ContainerStore mInventory;
         std::vector<const ESM4::AIPackage*> mAiPackages;
@@ -172,6 +175,17 @@ namespace MWClass
                 data->mAiPackages.push_back(packages.search(packageId));
         }
 
+        if (base->mIsFONV)
+        {
+            FalloutAV::NpcRecords records;
+            records.mStats = chooseTemplate(npcRecs, ESM4::Npc::Template_UseStats);
+            records.mAIData = chooseTemplate(npcRecs, ESM4::Npc::Template_UseAIData);
+            records.mBaseData = data->mBaseData;
+            if (data->mTraits != nullptr)
+                records.mClass = store->get<ESM4::Class>().search(data->mTraits->mClass);
+            data->mActorValues = MWMechanics::FalloutActorValues::makeNpcSheet(records);
+        }
+
         // Placeholder vitals: enough to keep the mechanics-actor path alive
         // (mDead stays false — never seed health below 1) until real FNV
         // stats are mapped.
@@ -194,6 +208,11 @@ namespace MWClass
     const std::vector<const ESM4::Clothing*>& ESM4Npc::getEquippedClothing(const MWWorld::Ptr& ptr)
     {
         return getCustomData(ptr).mEquippedClothing;
+    }
+
+    FalloutAV::Sheet& ESM4Npc::getActorValues(const MWWorld::Ptr& ptr)
+    {
+        return getCustomData(ptr).mActorValues;
     }
 
     const ESM4::Npc* ESM4Npc::getTraitsRecord(const MWWorld::Ptr& ptr)
@@ -257,8 +276,8 @@ namespace MWClass
                 data.mCreatureStats.getAiSequence().stack(aiWander, ptr, /*cancelOther*/ false);
             }
             else
-                Log(Debug::Verbose) << "ESM4 AI: " << ptr.getCellRef().getRefId()
-                                    << " has no wander-like package (of " << data.mAiPackages.size() << ")";
+                Log(Debug::Verbose) << "ESM4 AI: " << ptr.getCellRef().getRefId() << " has no wander-like package (of "
+                                    << data.mAiPackages.size() << ")";
         }
         return data.mCreatureStats;
     }

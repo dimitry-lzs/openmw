@@ -15,6 +15,7 @@
 #include "../mwbase/scriptmanager.hpp"
 #include "../mwbase/world.hpp"
 
+#include "falloutactorvalueextensions.hpp"
 #include <components/esm4/loadqust.hpp>
 
 #include "falloutquests.hpp"
@@ -212,6 +213,7 @@ namespace MWScript
             interpreter.installSegment5<OpGetVar>(Compiler::FalloutDebug::opcodeGetVar);
             interpreter.installSegment5<OpScriptStats>(Compiler::FalloutDebug::opcodeScriptStats);
             interpreter.installSegment5<OpActivate>(Compiler::FalloutDebug::opcodeActivate);
+            installFalloutActorValueDebugOpcodes(interpreter);
             interpreter.installSegment5<OpQuestState>(Compiler::FalloutDebug::opcodeQuestState);
             interpreter.installSegment5<OpQuestSetStage>(Compiler::FalloutDebug::opcodeQuestSetStage);
             interpreter.installSegment5<OpQuestList>(Compiler::FalloutDebug::opcodeQuestList);

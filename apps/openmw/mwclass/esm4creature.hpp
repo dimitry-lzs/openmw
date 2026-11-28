@@ -14,6 +14,11 @@
 
 #include "esm4base.hpp"
 
+namespace FalloutAV
+{
+    class Sheet;
+}
+
 namespace MWClass
 {
     class ESM4CreatureCustomData;
@@ -94,6 +99,8 @@ namespace MWClass
 
         /// The body-part files, beside the skeleton; none for a creature that is not there.
         static const std::vector<VFS::Path::Normalized>& getPartModels(const MWWorld::ConstPtr& ptr);
+        /// The FNV actor values (MWMechanics::FalloutActorValues).
+        static FalloutAV::Sheet& getActorValues(const MWWorld::Ptr& ptr);
 
     private:
         static ESM4CreatureCustomData& getCustomData(const MWWorld::ConstPtr& ptr);

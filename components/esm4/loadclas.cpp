@@ -54,7 +54,17 @@ void ESM4::Class::load(ESM4::Reader& reader)
                 reader.getZString(mIcon);
                 break;
             case ESM::fourCC("DATA"):
-            case ESM::fourCC("ATTR"):
+                if (subHdr.dataSize >= 16 && subHdr.dataSize <= 28) // FO3/FNV; TES4 and TES5 differ
+                {
+                    mFo3Data = Fo3Stats::readClassData(reader);
+                    mHasFo3Data = true;
+                }
+                else
+                    reader.skipSubRecordData();
+                break;
+            case ESM::fourCC("ATTR"): // FO3/FNV
+                mAttributeWeights = Fo3Stats::readAttributes(reader);
+                break;
             case ESM::fourCC("PRPS"):
                 reader.skipSubRecordData();
                 break;

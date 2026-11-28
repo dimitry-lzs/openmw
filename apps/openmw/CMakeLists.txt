@@ -59,6 +59,7 @@ add_openmw_dir (mwscript
     aiextensions controlextensions extensions globalscripts ref dialogueextensions
     animationextensions transformationextensions consoleextensions userextensions
     falloutscripts falloutinterpretercontext falloutextensions falloutdebugextensions falloutquests falloutqueries
+    falloutactorvalueextensions
     )
 
 add_openmw_dir (mwlua
@@ -109,6 +110,7 @@ add_openmw_dir (mwmechanics
     disease pickpocket levelledlist combat steering obstacle autocalcspell difficultyscaling aicombataction summoning
     character actors objects aistate weaponpriority spellpriority weapontype spellutil
     spelleffects
+    falloutactorvalues
     )
 
 add_openmw_dir (mwstate

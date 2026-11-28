@@ -103,6 +103,12 @@ void ESM4::Npc::load(ESM4::Reader& reader)
             //
             case ESM::fourCC("AIDT"):
             {
+                if (subHdr.dataSize == 20) // FO3/FNV
+                {
+                    mFo3AIData = Fo3Stats::readAIData(reader);
+                    mHasFo3AIData = true;
+                    break;
+                }
                 if (subHdr.dataSize != 12)
                 {
                     reader.skipSubRecordData(); // FIXME: process the subrecord rather than skip
@@ -136,8 +142,24 @@ void ESM4::Npc::load(ESM4::Reader& reader)
 
                 if (subHdr.dataSize == 33)
                     reader.get(&mData, 33); // FIXME: check packing
-                else // FIXME FO3
+                else if (subHdr.dataSize <= 11) // FO3/FNV: base health and SPECIAL
+                {
+                    mFo3Data = Fo3Stats::readNpcData(reader);
+                    mHasFo3Data = true;
+                }
+                else
                     reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("DNAM"):
+            {
+                if (subHdr.dataSize > 28) // TES5 and later: not skill values and offsets
+                {
+                    reader.skipSubRecordData();
+                    break;
+                }
+                mFo3Skills = Fo3Stats::readNpcSkills(reader); // FO3/FNV
+                mHasFo3Skills = true;
                 break;
             }
             case ESM::fourCC("ZNAM"):
@@ -264,7 +286,6 @@ void ESM4::Npc::load(ESM4::Reader& reader)
             case ESM::fourCC("ATKR"):
             case ESM::fourCC("CRIF"):
             case ESM::fourCC("CSDT"):
-            case ESM::fourCC("DNAM"):
             case ESM::fourCC("ECOR"):
             case ESM::fourCC("ANAM"):
             case ESM::fourCC("ATKD"):

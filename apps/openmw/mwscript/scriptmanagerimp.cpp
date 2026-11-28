@@ -17,6 +17,7 @@
 #include <components/compiler/quickfileparser.hpp>
 #include <components/compiler/scanner.hpp>
 
+#include "../mwmechanics/falloutactorvalues.hpp"
 #include "../mwworld/esmstore.hpp"
 
 #include "extensions.hpp"
@@ -136,6 +137,7 @@ namespace MWScript
 
         mGlobalScripts.clear();
         mFalloutScripts.clear();
+        MWMechanics::FalloutActorValues::resetPlayer();
     }
 
     std::pair<int, int> ScriptManager::compileAll()
