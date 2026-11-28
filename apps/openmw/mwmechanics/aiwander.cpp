@@ -346,7 +346,7 @@ namespace MWMechanics
         if (mFonvSandbox && !storage.mCheckedPlacedSeat)
         {
             storage.mCheckedPlacedSeat = true;
-            if ((mSandboxFlags & ESM4::AIPackage::Sandbox_NoSitting) == 0
+            if ((mSandboxFlags & ESM4::AIPackage::Sandbox_NoFurniture) == 0
                 && actor.getCell()->getCell()->getId().is<ESM::FormId>() && usePlacedSeat(actor, storage))
                 return false;
         }
@@ -359,7 +359,7 @@ namespace MWMechanics
         // way -- an actor that has just decided to sit down does not finish
         // its stroll first. Checked ahead of the wander branches below, which
         // skip themselves entirely while a manual walk leg is in progress.
-        if (mFonvSandbox && (mSandboxFlags & ESM4::AIPackage::Sandbox_NoSitting) == 0 && storage.mSitCooldown <= 0.f
+        if (mFonvSandbox && (mSandboxFlags & ESM4::AIPackage::Sandbox_NoFurniture) == 0 && storage.mSitCooldown <= 0.f
             && actor.getCell()->getCell()->getId().is<ESM::FormId>() && Misc::Rng::rollDice(100, prng) < sSitChance
             && useNearbyFurniture(actor, storage))
             return false;

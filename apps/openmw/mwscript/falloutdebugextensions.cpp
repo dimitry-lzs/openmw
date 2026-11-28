@@ -30,6 +30,7 @@
 #include "falloutfactionextensions.hpp"
 #include "falloutinventoryextensions.hpp"
 #include "falloutmessageextensions.hpp"
+#include "falloutpackageextensions.hpp"
 #include <components/esm4/loadqust.hpp>
 
 #include "falloutquests.hpp"
@@ -431,6 +432,7 @@ namespace MWScript
             installFalloutMessageDebugOpcodes(interpreter);
             installFalloutInventoryDebugOpcodes(interpreter);
             installFalloutDialogueDebugOpcodes(interpreter);
+            installFalloutPackageDebugOpcodes(interpreter);
         }
     }
 }

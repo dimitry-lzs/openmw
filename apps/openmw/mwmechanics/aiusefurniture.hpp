@@ -79,6 +79,25 @@ namespace MWMechanics
         /// the furniture, and the package taking over paths from where it is.
         void interrupt(const MWWorld::Ptr& actor);
 
+        /// FNV packages that send an actor to a piece of furniture (a Travel
+        /// whose location is a chair) keep it seated until the package
+        /// changes, instead of standing it up after a while.
+        void setHoldSeat(bool hold) { mHoldSeat = hold; }
+        /// Stand up the ordinary way, through the exit animation, as soon as
+        /// the actor is seated (or at once, if it already is).
+        void standUp()
+        {
+            mHoldSeat = false;
+            mRemainingSitTime = 0.f;
+        }
+
+        /// The game's sit/sleep states as far as this package goes: 0 not
+        /// sitting (still walking up), 2 about to sit (turning to the seat,
+        /// the enter animation), 4 sitting, 5 getting up (SIT_SLEEP_STATE in
+        /// the reference project).
+        int getSitState() const;
+        const SeatTarget& getSeat() const { return mSeat; }
+
         /// For an actor whose furniture package was taken away without being
         /// run again (a script removing packages): the package could not put
         /// collision back or get the body off the seat, so do both.
@@ -127,6 +146,7 @@ namespace MWMechanics
         bool mSeatedLogged = false; // one seated-state diagnostic per sit
         float mRemainingSitTime;
         bool mStartSeated = false;
+        bool mHoldSeat = false;
         bool mCollisionDisabled = false;
         bool mCleanedUp = false;
         float mActorWait = 0.f; // time held still for another actor in the way

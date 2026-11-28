@@ -20,6 +20,12 @@ namespace ESM4
         bool mIsSandbox = false;
     };
 
+    // The wander parameters of one Wander or Sandbox package, if it has a
+    // usable radius: what selectWanderPackage takes from the first such
+    // package, and what the FNV package runtime hands the engine's wander
+    // AI for the package it chose.
+    std::optional<WanderSelection> getWanderParameters(const AIPackage& package);
+
     // Walks an actor's AI packages in priority order (position 0 = highest)
     // and returns the parameters of the first Wander or Sandbox package with
     // a positive radius, if any. Schedules and conditions are ignored — this

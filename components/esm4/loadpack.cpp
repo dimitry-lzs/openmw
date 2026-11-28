@@ -32,14 +32,77 @@
 #include "reader.hpp"
 //#include "writer.hpp"
 
+namespace
+{
+    // The subrecords that follow POBA, POEA or POCA belong to that action
+    // until the next marker: the idle (INAM), the result script and the topic
+    // (TNAM). TESPackage::Load in the reference project reads each marker and
+    // hands the action its following subrecords the same way.
+    ESM4::AIPackage::Action* currentAction(ESM4::AIPackage& package, std::uint32_t marker)
+    {
+        switch (marker)
+        {
+            case ESM::fourCC("POBA"):
+                return &package.mOnBegin;
+            case ESM::fourCC("POEA"):
+                return &package.mOnEnd;
+            case ESM::fourCC("POCA"):
+                return &package.mOnChange;
+        }
+        return nullptr;
+    }
+
+    void readLocation(ESM4::Reader& reader, const ESM4::SubRecordHeader& subHdr, ESM4::AIPackage::PLDT& location)
+    {
+        if (subHdr.dataSize != sizeof(location))
+        {
+            reader.skipSubRecordData();
+            return;
+        }
+        reader.get(location);
+        // An object-type location names a kind of object, not a record.
+        // Current location, editor location and the linked reference name
+        // none; their word is whatever the editor left there.
+        if (location.type == ESM4::AIPackage::Location_NearReference
+            || location.type == ESM4::AIPackage::Location_InCell
+            || location.type == ESM4::AIPackage::Location_ObjectId)
+            reader.adjustFormId(location.location);
+    }
+
+    void readTarget(
+        ESM4::Reader& reader, const ESM4::SubRecordHeader& subHdr, ESM4::AIPackage::PTDT& target, float* value)
+    {
+        // TES4 stores 12 bytes; FO3/FNV 16, the last a float.
+        if (subHdr.dataSize != sizeof(target) && subHdr.dataSize != sizeof(target) + 4)
+        {
+            reader.skipSubRecordData();
+            return;
+        }
+        reader.get(target);
+        if (subHdr.dataSize == sizeof(target) + 4)
+        {
+            float extra = 0.f;
+            reader.get(extra);
+            if (value != nullptr)
+                *value = extra;
+        }
+        // An object-type target names a kind of object, not a record.
+        if (target.type == ESM4::AIPackage::Target_Reference || target.type == ESM4::AIPackage::Target_ObjectId)
+            reader.adjustFormId(target.target);
+    }
+}
+
 void ESM4::AIPackage::load(ESM4::Reader& reader)
 {
     mId = reader.getFormIdFromHeader();
     mFlags = reader.hdr().record.flags;
 
+    std::uint32_t actionMarker = 0;
+
     while (reader.getSubRecordHeader())
     {
         const ESM4::SubRecordHeader& subHdr = reader.subRecordHeader();
+        Action* action = currentAction(*this, actionMarker);
         switch (subHdr.typeId)
         {
             case ESM::fourCC("EDID"):
@@ -47,9 +110,7 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
                 break;
             case ESM::fourCC("PKDT"):
             {
-                if (subHdr.dataSize == sizeof(PKDT)) // TES4: flags u4, type i4
-                    reader.get(mData);
-                else if (subHdr.dataSize == 12) // FO3/FNV: flags u4, type u1, pad u1, fallout
+                if (subHdr.dataSize == 12) // FO3/FNV: flags u4, type u1, pad u1, fallout
                 { // behavior flags u2, type-specific flags u2, pad u2
                     reader.get(mData.flags);
                     std::uint8_t type = 0;
@@ -58,7 +119,19 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
                     reader.skipSubRecordData(1); // uninitialized pad
                     reader.get(mFalloutBehaviorFlags);
                     reader.get(mTypeSpecificFlags);
-                    reader.skipSubRecordData(2); // uninitialized pad (0xCDCD fill observed)
+                    reader.skipSubRecordData(2); // uninitialized pad (0xCD fill observed)
+                }
+                else if (subHdr.dataSize == sizeof(PKDT))
+                {
+                    // TES4, and a handful of FNV records saved in the old
+                    // layout: flags u4, type u1, then three pad bytes (0xCD
+                    // fill observed in FalloutNV.esm). Only the low byte is
+                    // the type.
+                    reader.get(mData.flags);
+                    std::uint8_t type = 0;
+                    reader.get(type);
+                    mData.type = type;
+                    reader.skipSubRecordData(3);
                 }
                 else if (subHdr.dataSize == 4)
                 {
@@ -70,41 +143,30 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
 
                 break;
             }
-            case ESM::fourCC("PSDT"): // reader.get(mSchedule); break;
+            case ESM::fourCC("PSDT"):
             {
                 if (subHdr.dataSize != sizeof(mSchedule))
                     reader.skipSubRecordData(); // FIXME:
                 else
-                    reader.get(mSchedule); // TES4
+                {
+                    reader.get(mSchedule);
+                    mHasSchedule = true;
+                }
 
                 break;
             }
             case ESM::fourCC("PLDT"):
-            {
-                if (subHdr.dataSize != sizeof(mLocation))
-                    reader.skipSubRecordData(); // FIXME:
-                else
-                {
-                    reader.get(mLocation); // TES4
-                    if (mLocation.type != 5)
-                        reader.adjustFormId(mLocation.location);
-                }
-
+                readLocation(reader, subHdr, mLocation);
                 break;
-            }
+            case ESM::fourCC("PLD2"):
+                readLocation(reader, subHdr, mLocation2);
+                break;
             case ESM::fourCC("PTDT"):
-            {
-                if (subHdr.dataSize != sizeof(mTarget))
-                    reader.skipSubRecordData(); // FIXME: FO3
-                else
-                {
-                    reader.get(mTarget); // TES4
-                    if (mTarget.type != 2) // target is an object type, not a FormId, when 2
-                        reader.adjustFormId(mTarget.target);
-                }
-
+                readTarget(reader, subHdr, mTarget, &mTargetValue);
                 break;
-            }
+            case ESM::fourCC("PTD2"):
+                readTarget(reader, subHdr, mTarget2, nullptr);
+                break;
             case ESM::fourCC("CTDA"):
             {
                 Condition condition;
@@ -113,36 +175,129 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
 
                 break;
             }
+            case ESM::fourCC("CNAM"):
+            {
+                if (subHdr.dataSize == 4)
+                    reader.getFormId(mCombatStyle);
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("PKPT"):
+            {
+                if (subHdr.dataSize == 2)
+                    reader.get(mPatrolFlags);
+                else if (subHdr.dataSize == 1)
+                {
+                    std::uint8_t flags = 0;
+                    reader.get(flags);
+                    mPatrolFlags = flags;
+                }
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("PKFD"):
+            case ESM::fourCC("PKE2"):
+            {
+                std::int32_t& value = subHdr.typeId == ESM::fourCC("PKFD") ? mFollowValue : mEscortDistance;
+                if (subHdr.dataSize == 4)
+                    reader.get(value);
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("PKDD"):
+            {
+                if (subHdr.dataSize == sizeof(mDialogueData))
+                {
+                    reader.get(mDialogueData);
+                    mHasDialogueData = true;
+                }
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("IDLF"):
+            {
+                if (subHdr.dataSize == 1)
+                    reader.get(mIdleFlags);
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("IDLT"):
+            {
+                if (subHdr.dataSize == 4)
+                    reader.get(mIdleTimer);
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("IDLA"):
+            {
+                for (std::uint32_t read = 0; read + 4 <= subHdr.dataSize; read += 4)
+                {
+                    ESM::FormId idle;
+                    reader.getFormId(idle);
+                    mIdles.push_back(idle);
+                }
+                if (subHdr.dataSize % 4 != 0)
+                    reader.skipSubRecordData(subHdr.dataSize % 4);
+                break;
+            }
+            case ESM::fourCC("POBA"):
+            case ESM::fourCC("POEA"):
+            case ESM::fourCC("POCA"):
+            {
+                actionMarker = subHdr.typeId;
+                currentAction(*this, actionMarker)->mPresent = true;
+                reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("INAM"):
+            {
+                if (action != nullptr && subHdr.dataSize == 4)
+                    reader.getFormId(action->mIdle);
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("TNAM"):
+            {
+                if (action != nullptr && subHdr.dataSize == 4)
+                    reader.getFormId(action->mTopic);
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("SCTX"):
+            {
+                if (action != nullptr)
+                    reader.getString(action->mScriptSource);
+                else
+                    reader.skipSubRecordData();
+                break;
+            }
+            case ESM::fourCC("SCDA"):
+            {
+                if (action != nullptr)
+                    action->mHasCompiledScript = subHdr.dataSize > 0;
+                reader.skipSubRecordData();
+                break;
+            }
             case ESM::fourCC("CTDT"): // always 20 for TES4
-            case ESM::fourCC("TNAM"): // FO3
-            case ESM::fourCC("INAM"): // FO3
-            case ESM::fourCC("CNAM"): // FO3
             case ESM::fourCC("SCHR"): // FO3
-            case ESM::fourCC("POBA"): // FO3
-            case ESM::fourCC("POCA"): // FO3
-            case ESM::fourCC("POEA"): // FO3
-            case ESM::fourCC("SCTX"): // FO3
-            case ESM::fourCC("SCDA"): // FO3
             case ESM::fourCC("SCRO"): // FO3
-            case ESM::fourCC("IDLA"): // FO3
             case ESM::fourCC("IDLC"): // FO3
-            case ESM::fourCC("IDLF"): // FO3
-            case ESM::fourCC("IDLT"): // FO3
-            case ESM::fourCC("PKDD"): // FO3
-            case ESM::fourCC("PKD2"): // FO3
-            case ESM::fourCC("PKPT"): // FO3
+            case ESM::fourCC("IDLB"): // FO3
             case ESM::fourCC("PKED"): // FO3
-            case ESM::fourCC("PKE2"): // FO3
             case ESM::fourCC("PKAM"): // FO3
             case ESM::fourCC("PUID"): // FO3
             case ESM::fourCC("PKW3"): // FO3
-            case ESM::fourCC("PTD2"): // FO3
-            case ESM::fourCC("PLD2"): // FO3
-            case ESM::fourCC("PKFD"): // FO3
             case ESM::fourCC("SLSD"): // FO3
             case ESM::fourCC("SCVR"): // FO3
             case ESM::fourCC("SCRV"): // FO3
-            case ESM::fourCC("IDLB"): // FO3
             case ESM::fourCC("ANAM"): // TES5
             case ESM::fourCC("BNAM"): // TES5
             case ESM::fourCC("FNAM"): // TES5

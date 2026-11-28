@@ -15,6 +15,7 @@
 #include "../mwbase/world.hpp"
 
 #include "../mwmechanics/aiwander.hpp"
+#include "../mwscript/falloutpackages.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/falloutactorvalues.hpp"
 #include "../mwmechanics/movement.hpp"
@@ -206,20 +207,20 @@ namespace MWClass
         if (!data.mAiInitialized)
         {
             data.mAiInitialized = true;
-            // As for ESM4Npc: schedules and conditions are ignored, the first wander-like package
-            // makes the creature stroll round where it stands. Creatures do not use furniture.
-            if (const auto wander = ESM4::selectWanderPackage(data.mAiPackages); wander && data.mMobile)
+            // As for ESM4Npc, through the FNV package runtime; creatures do
+            // not use furniture. An immobile creature (a turret) runs none.
+            if (!data.mMobile)
+                Log(Debug::Verbose) << "ESM4 AI: creature " << ptr.getCellRef().getRefId()
+                                    << " is immobile (packages: " << data.mAiPackages.size() << ")";
+            else if (!MWScript::startFalloutActorPackages(ptr, data.mAiPackages, /*usesFurniture*/ false))
             {
-                MWMechanics::AiWander aiWander(
-                    wander->mRadius, /*duration*/ 0, /*timeOfDay*/ 0, /*idle*/ {}, /*repeat*/ true);
-                Log(Debug::Verbose) << "ESM4 AI: creature " << ptr.getCellRef().getRefId()
-                                    << " wanders r=" << wander->mRadius;
-                data.mCreatureStats.getAiSequence().stack(aiWander, ptr, /*cancelOther*/ false);
+                if (const auto wander = ESM4::selectWanderPackage(data.mAiPackages))
+                {
+                    MWMechanics::AiWander aiWander(
+                        wander->mRadius, /*duration*/ 0, /*timeOfDay*/ 0, /*idle*/ {}, /*repeat*/ true);
+                    data.mCreatureStats.getAiSequence().stack(aiWander, ptr, /*cancelOther*/ false);
+                }
             }
-            else
-                Log(Debug::Verbose) << "ESM4 AI: creature " << ptr.getCellRef().getRefId()
-                                    << (data.mMobile ? " has no wander-like package (of " : " is immobile (packages: ")
-                                    << data.mAiPackages.size() << ")";
         }
         return data.mCreatureStats;
     }

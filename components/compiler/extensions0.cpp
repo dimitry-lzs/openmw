@@ -568,6 +568,10 @@ namespace Compiler
             extensions.registerInstruction("fnvreputations", "", FalloutDebug::opcodeReputations);
             extensions.registerInstruction("fnvrepcall", "ccff", FalloutDebug::opcodeReputationCall);
             extensions.registerInstruction("fnvfactionrelation", "cc", FalloutDebug::opcodeFactionRelation);
+            extensions.registerInstruction("fnvpackages", "c", FalloutDebug::opcodePackages);
+            extensions.registerInstruction("fnvevp", "cl", FalloutDebug::opcodePackageEvaluate);
+            extensions.registerInstruction("fnvaddscriptpackage", "cc", FalloutDebug::opcodePackageAdd);
+            extensions.registerInstruction("fnvremovescriptpackage", "c", FalloutDebug::opcodePackageRemove);
             extensions.registerInstruction("fnvinv", "c", FalloutDebug::opcodeInventory);
             extensions.registerInstruction("fnvinvcall", "cccf", FalloutDebug::opcodeInventoryCall);
             extensions.registerInstruction("fnvtalk", "cc", FalloutDebug::opcodeDialogueTalk);

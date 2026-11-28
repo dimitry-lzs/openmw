@@ -107,6 +107,9 @@ file(GLOB UNITTEST_SRC_FILES
 
     falloutinv/testfalloutinv.cpp
 
+    falloutai/testpackageselection.cpp
+    esm4/testpackagecorpus.cpp
+
     fx/lexer.cpp
     fx/technique.cpp
 

@@ -27,6 +27,7 @@
 #include "falloutinterpretercontext.hpp"
 #include "falloutinventoryextensions.hpp"
 #include "falloutmessageextensions.hpp"
+#include "falloutpackageextensions.hpp"
 #include "falloutqueries.hpp"
 #include "falloutquests.hpp"
 #include "falloutscripts.hpp"
@@ -704,5 +705,6 @@ namespace MWScript
         interpreter.installSegment5<OpIsInCombat<ExplicitTarget>>(Codes::opcodeIsInCombatExplicit);
         // GetButtonPressed among them.
         installFalloutMessageOpcodes(interpreter);
+        installFalloutPackageOpcodes(interpreter);
     }
 }

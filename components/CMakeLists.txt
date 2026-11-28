@@ -351,7 +351,7 @@ add_component_dir (compiler
     lineparser literals locals output parser scanner scriptparser skipparser streamerrorhandler
     stringparser tokenloc nullerrorhandler opcodes extensions0 declarationparser
     quickfileparser discardparser junkparser
-    falloutextensions falloutfileparser falloutfragment falloutmessageextensions
+    falloutextensions falloutfileparser falloutfragment falloutmessageextensions falloutpackageextensions
     )
 
 add_component_dir (interpreter
@@ -398,6 +398,10 @@ add_component_dir (falloutfaction
 
 add_component_dir (falloutinv
     equipment inventory levelledlist
+    )
+
+add_component_dir (falloutai
+    procedures schedule selection
     )
 
 add_component_dir (testharness

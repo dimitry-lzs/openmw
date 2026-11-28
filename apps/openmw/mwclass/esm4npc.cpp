@@ -22,6 +22,7 @@
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/falloutactorvalues.hpp"
 #include "../mwmechanics/movement.hpp"
+#include "../mwscript/falloutpackages.hpp"
 
 #include "../mwphysics/physicssystem.hpp"
 
@@ -280,23 +281,22 @@ namespace MWClass
         if (!data.mAiInitialized)
         {
             data.mAiInitialized = true;
-            // Milestone approximation: package schedules and conditions are
-            // ignored; the first wander-like package makes the NPC stroll
-            // around its spawn point all day. Sandbox packages additionally
-            // let the NPC use furniture within the radius.
-            if (const auto wander = ESM4::selectWanderPackage(data.mAiPackages))
+            // The FNV package runtime chooses the package the way the game
+            // does (schedules, conditions, list order) and runs it; a Sandbox
+            // still makes the engine's wander with furniture use.
+            if (!MWScript::startFalloutActorPackages(ptr, data.mAiPackages, /*usesFurniture*/ true))
             {
-                MWMechanics::AiWander aiWander(
-                    wander->mRadius, /*duration*/ 0, /*timeOfDay*/ 0, /*idle*/ {}, /*repeat*/ true);
-                if (wander->mIsSandbox)
-                    aiWander.setFonvSandbox(wander->mSandboxFlags);
-                Log(Debug::Verbose) << "ESM4 AI: " << ptr.getCellRef().getRefId() << " wanders r=" << wander->mRadius
-                                    << " sandbox=" << wander->mIsSandbox << " flags=" << wander->mSandboxFlags;
-                data.mCreatureStats.getAiSequence().stack(aiWander, ptr, /*cancelOther*/ false);
+                // No script runtime (a test harness): the first wander-like
+                // package, all day, as before the package runtime existed.
+                if (const auto wander = ESM4::selectWanderPackage(data.mAiPackages))
+                {
+                    MWMechanics::AiWander aiWander(
+                        wander->mRadius, /*duration*/ 0, /*timeOfDay*/ 0, /*idle*/ {}, /*repeat*/ true);
+                    if (wander->mIsSandbox)
+                        aiWander.setFonvSandbox(wander->mSandboxFlags);
+                    data.mCreatureStats.getAiSequence().stack(aiWander, ptr, /*cancelOther*/ false);
+                }
             }
-            else
-                Log(Debug::Verbose) << "ESM4 AI: " << ptr.getCellRef().getRefId() << " has no wander-like package (of "
-                                    << data.mAiPackages.size() << ")";
         }
         return data.mCreatureStats;
     }

@@ -41,6 +41,8 @@ namespace MWScript
         /// Topics and INFOs: the dialogue runtime
         /// (falloutconditionsdialogue.cpp).
         Dialogue,
+        /// AI packages and furniture use (falloutconditionspackages.cpp).
+        Packages,
         /// The engine has nothing to answer it with yet.
         Nobody,
     };
