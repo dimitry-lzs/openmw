@@ -1,5 +1,6 @@
 #include "parser.hpp"
 
+#include "context.hpp"
 #include "errorhandler.hpp"
 #include "exception.hpp"
 #include "scanner.hpp"
@@ -43,6 +44,11 @@ namespace Compiler
     const Context& Parser::getContext() const
     {
         return mContext;
+    }
+
+    bool Parser::isFalloutDialect() const
+    {
+        return mContext.getDialect() == Dialect::Fallout;
     }
 
     std::string Parser::toLower(const std::string& name)

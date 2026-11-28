@@ -41,6 +41,7 @@ namespace MWWorld
 
 namespace MWScript
 {
+    class FalloutCommandRuntime;
     class FalloutConditions;
     class FalloutMessageRuntime;
     class FalloutDialogueRuntime;
@@ -162,6 +163,10 @@ namespace MWScript
 
         /// Messages, message boxes, notifications and notes.
         FalloutMessageRuntime& getMessages();
+
+        /// World and actor commands: player controls, destroyed and open
+        /// state, actor flags (falloutcommands.hpp).
+        FalloutCommandRuntime& getCommands();
 
         void clear();
 
@@ -314,6 +319,7 @@ namespace MWScript
 
         std::unique_ptr<FalloutConditions> mConditions;
         std::unique_ptr<FalloutMessageRuntime> mMessages;
+        std::unique_ptr<FalloutCommandRuntime> mCommands;
         std::unique_ptr<FalloutDialogueRuntime> mDialogue;
         std::unordered_map<std::uint64_t, Fragment> mResultFragments;
         /// Who is activating the reference whose OnActivate block runs.

@@ -1,6 +1,7 @@
 #include "falloutextensions.hpp"
 
 #include "extensions.hpp"
+#include "falloutcommandextensions.hpp"
 #include "falloutmessageextensions.hpp"
 #include "falloutperkextensions.hpp"
 #include "opcodes.hpp"
@@ -128,6 +129,7 @@ namespace Compiler
 
         registerFalloutMessageExtensions(extensions);
         registerFalloutPerkExtensions(extensions);
+        registerFalloutCommandExtensions(extensions);
         // Factions and reputation. Counts are call sites in FalloutNV.esm's
         // SCPT sources, stage and dialogue results (workspace
         // tools/fnv-factions-census.py --calls); argument forms are the

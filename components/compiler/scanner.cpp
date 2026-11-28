@@ -1,6 +1,7 @@
 #include "scanner.hpp"
 
 #include <cassert>
+#include <cctype>
 #include <sstream>
 
 #include "errorhandler.hpp"
@@ -113,10 +114,22 @@ namespace Compiler
 
         MultiChar c;
 
+        const bool memberDot = mMemberDotNext;
+        mMemberDotNext = false;
+
         if (!get(c))
         {
             parser.parseEOF(*this);
             return false;
+        }
+        else if (memberDot && c == '.')
+        {
+            // Read as a float literal this would swallow the member's leading
+            // digits (see scanName).
+            mExpectName = false;
+            TokenLoc loc(mLoc);
+            mLoc.mLiteral.clear();
+            return parser.parseSpecial(S_member, loc, *this);
         }
         else if (c == ';')
         {
@@ -346,9 +359,28 @@ namespace Compiler
             }
         }
 
+        // The GECK reads a word up to the first character that is not a letter,
+        // a digit, `_`, `-` or `.`, and a `.` inside a word that starts with a
+        // letter ends a reference: what follows is the member, whatever its
+        // first character (ScriptCompiler::GetNextWord). Five base-game scripts
+        // and most of the INFO results the grammar could not read name
+        // `RepconHQFreeform.1stFloorAlarm`.
+        if (parser.isFalloutDialect() && !name.empty() && std::isalpha(static_cast<unsigned char>(name[0])))
+            mMemberDotNext = isMemberDotFollowedByDigit();
+
         cont = parser.parseName(name, loc, *this);
 
         return true;
+    }
+
+    bool Scanner::isMemberDotFollowedByDigit()
+    {
+        if (mStream.peek() != '.')
+            return false;
+        mStream.get();
+        const int next = mStream.peek();
+        mStream.putback('.');
+        return next != std::char_traits<char>::eof() && std::isdigit(next);
     }
 
     bool Scanner::scanName(std::string& name)

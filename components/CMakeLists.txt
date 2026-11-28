@@ -352,6 +352,7 @@ add_component_dir (compiler
     stringparser tokenloc nullerrorhandler opcodes extensions0 declarationparser
     quickfileparser discardparser junkparser
     falloutextensions falloutfileparser falloutfragment falloutmessageextensions falloutperkextensions
+    falloutcommandextensions
     )
 
 add_component_dir (interpreter

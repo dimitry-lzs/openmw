@@ -582,6 +582,10 @@ namespace Compiler
             extensions.registerInstruction("fnvperkentry", "clf", FalloutDebug::opcodePerkEntryPoint);
             extensions.registerInstruction("fnvlevelup", "ccl", FalloutDebug::opcodeLevelUp);
             extensions.registerInstruction("fnvtagskill", "cl", FalloutDebug::opcodeTagSkill);
+            // World and actor commands: what a command changed, read back.
+            extensions.registerInstruction("fnvcommandstate", "c", FalloutDebug::opcodeCommandState);
+            extensions.registerInstruction("fnvcontrols", "", FalloutDebug::opcodeControls);
+            extensions.registerInstruction("fnvplaceatme", "ccl", FalloutDebug::opcodePlaceAtMe);
         }
     }
 

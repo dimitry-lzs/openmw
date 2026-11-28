@@ -36,6 +36,7 @@
 #include "../mwworld/scene.hpp"
 #include "../mwworld/worldmodel.hpp"
 
+#include "falloutcommands.hpp"
 #include "falloutextensions.hpp"
 #include "falloutinterpretercontext.hpp"
 #include "falloutmessages.hpp"
@@ -276,6 +277,13 @@ namespace MWScript
         return *mMessages;
     }
 
+    FalloutCommandRuntime& FalloutScripts::getCommands()
+    {
+        if (mCommands == nullptr)
+            mCommands = std::make_unique<FalloutCommandRuntime>();
+        return *mCommands;
+    }
+
     void FalloutScripts::clear()
     {
         mInstances.clear();
@@ -296,6 +304,8 @@ namespace MWScript
         MWMechanics::FalloutPerks::get().reset();
         if (mDialogue != nullptr)
             mDialogue->clear();
+        if (mCommands != nullptr)
+            mCommands->clear();
         mStats.mInstances = 0;
         mStats.mQuests = 0;
     }
@@ -404,7 +414,14 @@ namespace MWScript
 
     ESM::RefId FalloutScripts::resolveName(std::string_view editorId) const
     {
-        return mStore.searchByEditorId(editorId);
+        ESM::RefId id = mStore.searchByEditorId(editorId);
+        // PlayerREF is no record in the files: the game reserves FormId 0x14
+        // for the player's reference and its compiler knows the name (47 call
+        // sites in FalloutNV.esm, VHDKimballSpeechSCRIPT among them). Without
+        // it the name compiled as an unknown call yielding 0.
+        if (id.empty() && Misc::StringUtils::ciEqual(editorId, "playerref"))
+            id = ESM::RefId::formIdRefId(ESM::FormId::fromUint32(0x14));
+        return id;
     }
 
     void FalloutScripts::readPlayerRecords()
@@ -455,6 +472,11 @@ namespace MWScript
             return {};
         const ESM::FormId formId = *formIdPtr;
         MWWorld::WorldModel& worldModel = *MWBase::Environment::get().getWorldModel();
+
+        // A reference PlaceAtMe created: the game's 0xFF prefix over the
+        // engine's own counter (FalloutCommandRuntime::createdReferenceId).
+        if (formId.mContentFile == 0xff)
+            return worldModel.getPtr(ESM::RefNum{ formId.mIndex, -1 });
 
         if (MWWorld::Ptr ptr = worldModel.getPtr(formId); !ptr.isEmpty())
             return ptr;

@@ -22,6 +22,7 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutactorvalueextensions.hpp"
+#include "falloutcommandextensions.hpp"
 #include "falloutdialogueextensions.hpp"
 #include "falloutfactionextensions.hpp"
 #include "falloutinterpretercontext.hpp"
@@ -706,5 +707,6 @@ namespace MWScript
         interpreter.installSegment5<OpIsInCombat<ExplicitTarget>>(Codes::opcodeIsInCombatExplicit);
         // GetButtonPressed among them.
         installFalloutMessageOpcodes(interpreter);
+        installFalloutCommandOpcodes(interpreter);
     }
 }

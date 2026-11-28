@@ -46,6 +46,10 @@ namespace Compiler
         virtual ~Parser();
         ///< destructor
 
+        /// Is this the Fallout script language? The scanner asks, for the
+        /// tokens the two dialects read differently.
+        bool isFalloutDialect() const;
+
         virtual bool parseInt(int value, const TokenLoc& loc, Scanner& scanner);
         ///< Handle an int token.
         /// \return fetch another token?

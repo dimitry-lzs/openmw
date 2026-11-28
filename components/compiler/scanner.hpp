@@ -207,6 +207,9 @@ namespace Compiler
         bool mIgnoreNewline;
         bool mExpectName;
         bool mIgnoreSpecial;
+        /// Fallout: the name just read is followed by a `.` and a digit, and
+        /// that dot is the member operator (`RepconHQFreeform.1stFloorAlarm`).
+        bool mMemberDotNext = false;
 
     public:
         enum Keyword
@@ -270,6 +273,8 @@ namespace Compiler
         bool scanFloat(const std::string& intValue, Parser& parser, bool& cont);
 
         bool scanName(MultiChar& c, Parser& parser, bool& cont, std::string name = {});
+
+        bool isMemberDotFollowedByDigit();
 
         /// \param name May contain the start of the name (one or more characters)
         bool scanName(std::string& name);

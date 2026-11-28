@@ -29,6 +29,7 @@
 #include "../mwmechanics/npcstats.hpp"
 #include "../mwmechanics/spellutil.hpp"
 
+#include "../mwscript/falloutcommands.hpp"
 #include "../mwscript/falloutscripts.hpp"
 
 #include "../mwrender/camera.hpp"
@@ -205,6 +206,12 @@ namespace MWWorld
             return;
 
         if (!toActivate.getClass().hasToolTip(toActivate))
+            return;
+
+        // A destroyed object is no target in FNV: the crosshair skips it and a
+        // door does not open (TESObjectREFR::GetTargetType, TESObjectDOOR::Activate).
+        if (!toActivate.getClass().isActor()
+            && MWBase::Environment::get().getScriptManager()->getFalloutScripts().getCommands().isDestroyed(toActivate))
             return;
 
         MWBase::Environment::get().getLuaManager()->objectActivated(toActivate, player);
