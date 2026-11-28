@@ -16,6 +16,63 @@ Progress tracker and roadmap: `docs/openfallout/ROADMAP.md`.
   always include the feature's report and a `ROADMAP.md` update in the same
   merge, so main carries a complete map of what was added and how.
 
+## The original game's behaviour: look it up, never guess
+
+The user's standing order (2026-11-24, restated 2026-11-28): do not guess
+how anything works in the original game. Learn it from the decompilation
+project and re-implement it faithfully.
+
+- **The reference** is `fnv_decomp`
+  (`/Volumes/Storage/Developer/fnv_decomp`, branch `macos-apple-silicon`).
+  It decompiles FalloutNV.exe 1.4.0.525 function by function, with the
+  original class and function names.
+- **Read it before designing or changing any game behaviour**: formulas,
+  constants, order of operations, state machines, what a record field means,
+  edge cases. Find the functions that do it there and follow them. A design
+  that says "probably" about the original has not been looked up yet.
+- **Reproduce the behaviour, not the code.** Write our own code in OpenMW's
+  style. Never paste, transliterate or mechanically port its code,
+  identifiers, comments or structure. In the user's words: "as when bsd was
+  rewritten from unix - behaves the same way, different code".
+- **Where we diverge, fix it.** Where the original has an evident bug, do
+  not inherit it: diverge on purpose and say so in the report.
+- **Say where each fact came from.** Every report lists the facts taken from
+  the reference (function, file). Where a rule could not be found there, say
+  "not traced" and name what was followed instead (a census of the game
+  data, documented behaviour). A guess presented as fact is the failure this
+  rule exists to prevent.
+- **Check its names.** The decompilation sometimes attaches a class name to
+  the wrong function: trust the logic and check the names. A constant it
+  names only by address is read from the executable
+  (`/Volumes/Storage/Developer/fnv_local/FalloutNV.exe`; read it, never run
+  it).
+- **Nothing derived from it goes upstream.** OpenMW does not accept such
+  work. The local tag `conspicuous` marks where reference-informed commits
+  begin.
+
+## Keep features modular; never break what already works
+
+- **Own files.** A feature lives in its own files and directories
+  (`components/fallout<area>/`, `apps/openmw/mw*/fallout<area>*`). Its
+  state sits in one runtime object with a clear reset, so it can be
+  serialised later.
+- **Narrow hooks into existing features.** Touch them only through named
+  hooks: a registration line, a call into the new runtime, a table entry.
+  Never rewrite another feature's logic in passing. Shared files (CMake
+  lists, opcode tables, extension registration, stores, the condition table)
+  get small, additive hunks.
+- **Changing existing behaviour is a decision.** Change what an earlier
+  feature does only when the reference shows it is wrong, and record the
+  evidence in the report.
+- **Prove nothing broke.** Before a feature is handed back, the unit suites
+  pass with only the known baseline failures. The headless runs that
+  verified the earlier features it touches (named in their reports) give
+  the same result, or the report explains each difference with frames or
+  log lines.
+- **Morrowind stays untouched.** Fallout behaviour sits behind the ESM4 and
+  Fallout paths (`Compiler::Dialect`, the ESM4 classes, `Fallout*`
+  runtimes), so Morrowind content and its tests are unaffected.
+
 ## Per-feature workflow
 
 1. Design spec → user approval → implementation plan (workspace `docs/specs/`
