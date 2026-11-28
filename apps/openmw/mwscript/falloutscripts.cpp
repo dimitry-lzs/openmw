@@ -1,6 +1,7 @@
 #include "falloutscripts.hpp"
 
 #include "falloutconditions.hpp"
+#include "falloutdialogueruntime.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -173,6 +174,65 @@ namespace MWScript
 
     FalloutScripts::~FalloutScripts() = default;
 
+    FalloutDialogueRuntime& FalloutScripts::getDialogue()
+    {
+        if (mDialogue == nullptr)
+            mDialogue = std::make_unique<FalloutDialogueRuntime>(*this);
+        return *mDialogue;
+    }
+
+    bool FalloutScripts::runResultFragment(
+        std::uint64_t key, const std::string& name, const std::string& source, const MWWorld::Ptr& target)
+    {
+        auto found = mResultFragments.find(key);
+        if (found == mResultFragments.end())
+        {
+            found = mResultFragments.emplace(key, Fragment{}).first;
+            Fragment& fragment = found->second;
+            const Compiler::ContextOverride override(mErrorHandler, name);
+            mErrorHandler.reset();
+            try
+            {
+                fragment.mUsable = Compiler::compileFalloutFragment(source, mErrorHandler, mContext, fragment.mFragment)
+                    && mErrorHandler.isGood();
+            }
+            catch (const std::exception& error)
+            {
+                Log(Debug::Error) << "Fallout " << name << " threw while compiling: " << error.what();
+                fragment.mUsable = false;
+            }
+            if (fragment.mUsable)
+                ++mStats.mFragmentsCompiled;
+            else
+            {
+                ++mStats.mFragmentsFailed;
+                Log(Debug::Warning) << "Fallout " << name << " did not compile; it will not run";
+            }
+        }
+
+        const Fragment& fragment = found->second;
+        if (!fragment.mUsable)
+            return false;
+        if (fragment.mFragment.mProgram.mInstructions.empty())
+            return true;
+
+        FalloutInstance instance;
+        instance.mOrigin = name;
+        instance.mTarget = target;
+        instance.mLocals.configure(fragment.mFragment.mLocals);
+        FalloutInterpreterContext context(*this, instance);
+        try
+        {
+            mInterpreter.run(fragment.mFragment.mProgram, context);
+            ++mStats.mBlocksRun;
+        }
+        catch (const std::exception& error)
+        {
+            Log(Debug::Error) << "Fallout " << name << " failed: " << error.what();
+        }
+        return true;
+    }
+
     FalloutConditions& FalloutScripts::getConditions()
     {
         if (mConditions == nullptr)
@@ -201,6 +261,8 @@ namespace MWScript
         if (mMessages != nullptr)
             mMessages->clear();
         MWMechanics::FalloutFactions::get().reset();
+        if (mDialogue != nullptr)
+            mDialogue->clear();
         mStats.mInstances = 0;
         mStats.mQuests = 0;
     }
@@ -581,8 +643,14 @@ namespace MWScript
         {
             if (block.mType != type)
                 continue;
-            // `begin OnTriggerEnter player` only fires for the player.
-            if (!parameter.empty() && !parameterMatchesPlayer(block.mParameter))
+            // `begin SayToDone <topic>` only fires for that topic, and `begin
+            // OnTriggerEnter player` only for the player.
+            if (type == Compiler::FalloutBlockType::SayToDone)
+            {
+                if (!block.mParameter.empty() && !Misc::StringUtils::ciEqual(block.mParameter, parameter))
+                    continue;
+            }
+            else if (!parameter.empty() && !parameterMatchesPlayer(block.mParameter))
                 continue;
             if (block.mProgram.mInstructions.empty())
                 continue;
@@ -615,10 +683,28 @@ namespace MWScript
             addReference(target);
             instance = findInstance(target);
         }
-        if (instance == nullptr)
-            return;
 
-        runBlock(*instance, Compiler::FalloutBlockType::OnActivate, actor);
+        // The default action of an actor the player activates is to talk. A
+        // script's OnActivate block takes the activation instead, unless it
+        // calls Activate itself (the game's "now do the default thing"), which
+        // arrives here while the block is still running.
+        const MWWorld::Ptr player = MWBase::Environment::get().getWorld()->getPlayerPtr();
+        if (instance != nullptr && instance->mRunning)
+        {
+            if (mActivator == player && target.getClass().isActor())
+                getDialogue().onPlayerActivate(target);
+            return;
+        }
+        bool ran = false;
+        if (instance != nullptr)
+        {
+            const MWWorld::Ptr previous = mActivator;
+            mActivator = actor;
+            ran = runBlock(*instance, Compiler::FalloutBlockType::OnActivate, actor);
+            mActivator = previous;
+        }
+        if (!ran && actor == player && target != player && target.getClass().isActor())
+            getDialogue().onPlayerActivate(target);
     }
 
     void FalloutScripts::update(float duration)
@@ -641,6 +727,8 @@ namespace MWScript
         // The game runs the scripts of the running quests first, then those
         // of the references in the loaded cells.
         runQuestScripts(duration);
+        if (mDialogue != nullptr)
+            mDialogue->update(duration);
 
         // A running block can create instances (Enable on a reference in an
         // unvisited cell), so the size

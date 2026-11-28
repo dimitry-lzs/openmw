@@ -34,6 +34,7 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutconditionsfactions.hpp"
+#include "falloutconditionsdialogue.hpp"
 #include "falloutconditionsintegration.hpp"
 #include "falloutconditionsmessages.hpp"
 #include "falloutconditionsinventory.hpp"
@@ -638,6 +639,16 @@ namespace MWScript
             return ConditionMessages::getHasNote(call.scripts(), call.form(0));
         }
 
+        std::optional<double> fnGetTalkedToPC(const Call& call)
+        {
+            return DialogueConditions::getTalkedToPC(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnIsTalking(const Call& call)
+        {
+            return DialogueConditions::isTalking(call.scripts(), call.mRunOn);
+        }
+
         using A = ConditionAnswerer;
 
         // Sorted by index. Indices and names: ESM4::getConditionFunctions().
@@ -653,6 +664,7 @@ namespace MWScript
             { 42, A::Factions, true, fnSameFaction }, // SameFaction
             { 46, A::Engine, true, fnGetDead }, // GetDead
             { 47, A::Inventory, true, fnGetItemCount }, // GetItemCount
+            { 50, A::Dialogue, true, fnGetTalkedToPC }, // GetTalkedToPC
             { 53, A::Engine, false, fnGetScriptVariable }, // GetScriptVariable
             { 56, A::Quests, false, fnGetQuestRunning }, // GetQuestRunning
             { 58, A::Quests, false, fnGetStage }, // GetStage
@@ -679,6 +691,7 @@ namespace MWScript
             { 132, A::Factions, false, fnGetPCInFaction }, // GetPCInFaction
             { 133, A::Factions, true, fnSameFactionAsPC }, // SameFactionAsPC
             { 136, A::Engine, true, fnGetIsReference }, // GetIsReference
+            { 141, A::Dialogue, true, fnIsTalking }, // IsTalking
             { 170, A::Engine, false, fnGetDayOfWeek }, // GetDayOfWeek
             { 182, A::Inventory, true, fnGetEquipped }, // GetEquipped
             { 193, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCExpelled> }, // GetPCExpelled
@@ -755,6 +768,8 @@ namespace MWScript
                 return "factions";
             case ConditionAnswerer::Inventory:
                 return "inventory";
+            case ConditionAnswerer::Dialogue:
+                return "dialogue";
             case ConditionAnswerer::Nobody:
                 return "nobody yet";
         }

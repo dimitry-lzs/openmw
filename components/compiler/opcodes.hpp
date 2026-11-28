@@ -621,6 +621,19 @@ namespace Compiler
         const int opcodeLock = 0x22004;
         const int opcodeLockExplicit = 0x22005;
 
+        // Dialogue (segment 5 0x3000500-0x30005ff, segment 3 0x22500-0x225ff)
+        const int opcodeSayTo = 0x22500;
+        const int opcodeSayToExplicit = 0x22501;
+        const int opcodeSay = 0x22502;
+        const int opcodeSayExplicit = 0x22503;
+        const int opcodeStartConversation = 0x22504;
+        const int opcodeStartConversationExplicit = 0x22505;
+        const int opcodeAddTopic = 0x3000500;
+        const int opcodeGetTalkedToPC = 0x3000501;
+        const int opcodeGetTalkedToPCExplicit = 0x3000502;
+        const int opcodeIsTalking = 0x3000503;
+        const int opcodeIsTalkingExplicit = 0x3000504;
+
         // Quests: stages, objectives, running state (0x3000100-0x30001ff).
         const int opcodeSetStage = 0x3000100;
         const int opcodeGetStage = 0x3000101;
@@ -780,6 +793,13 @@ namespace Compiler
         // Inventories (0x3000440-0x300044f)
         const int opcodeInventory = 0x3000440;
         const int opcodeInventoryCall = 0x3000441;
+        // Dialogue (0x3000430-0x300043f)
+        const int opcodeDialogueTalk = 0x3000430;
+        const int opcodeDialogueChoices = 0x3000431;
+        const int opcodeDialogueChoose = 0x3000432;
+        const int opcodeDialogueExplain = 0x3000433;
+        const int opcodeDialogueSayTo = 0x3000434;
+        const int opcodeDialogueBye = 0x3000435;
     }
 
     namespace User

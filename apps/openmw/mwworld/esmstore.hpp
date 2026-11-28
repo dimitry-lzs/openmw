@@ -93,6 +93,10 @@ namespace ESM4
     struct Eyes;
     struct Faction;
     struct DialogInfo;
+    struct Dialogue;
+    struct ActorValueInfo;
+    struct Perk;
+    struct VoiceType;
     struct Flora;
     struct FormIdList;
     struct Furniture;
@@ -173,7 +177,9 @@ namespace MWWorld
             // Fallout messages and notes: ShowMessage, AddNote
             Store<ESM4::Message>, Store<ESM4::Note>,
             // Fallout factions and reputations
-            Store<ESM4::Faction>, Store<ESM4::Reputation>>;
+            Store<ESM4::Faction>, Store<ESM4::Reputation>,
+            // Fallout dialogue: topics, and the names skill and perk checks show
+            Store<ESM4::Dialogue>, Store<ESM4::ActorValueInfo>, Store<ESM4::Perk>, Store<ESM4::VoiceType>>;
 
     private:
         static void logScriptStore(const Store<ESM4::Script>& scripts);

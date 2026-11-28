@@ -38,6 +38,9 @@ namespace MWScript
         Factions,
         /// What actors and containers carry and wear (falloutconditionsinventory.cpp).
         Inventory,
+        /// Topics and INFOs: the dialogue runtime
+        /// (falloutconditionsdialogue.cpp).
+        Dialogue,
         /// The engine has nothing to answer it with yet.
         Nobody,
     };

@@ -29,6 +29,7 @@
 #include "falloutmessageextensions.hpp"
 #include "falloutfactionextensions.hpp"
 #include "falloutinventoryextensions.hpp"
+#include "falloutdialogueextensions.hpp"
 #include <components/esm4/loadqust.hpp>
 
 #include "falloutquests.hpp"
@@ -429,6 +430,7 @@ namespace MWScript
             interpreter.installSegment5<OpQuestList>(Compiler::FalloutDebug::opcodeQuestList);
             installFalloutMessageDebugOpcodes(interpreter);
             installFalloutInventoryDebugOpcodes(interpreter);
+            installFalloutDialogueDebugOpcodes(interpreter);
         }
     }
 }

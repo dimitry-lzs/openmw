@@ -26,6 +26,7 @@ file(GLOB UNITTEST_SRC_FILES
     mwscript/testfalloutruntime.cpp
     mwscript/testfalloutconditions.cpp
     mwscript/testfalloutquests.cpp
+    mwscript/testfalloutdialogue.cpp
 )
 
 if (MSVC)

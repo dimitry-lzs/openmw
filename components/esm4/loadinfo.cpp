@@ -29,65 +29,152 @@
 #include <cstring>
 #include <stdexcept>
 
+#include <components/debug/debuglog.hpp>
 #include <components/esm/refid.hpp>
 
+#include "grouptype.hpp"
 #include "reader.hpp"
 //#include "writer.hpp"
+
+namespace
+{
+    /// A FormId subrecord. A wrong size is skipped rather than read into the
+    /// next subrecord; a zero FormId stays empty, because adjusting it to the
+    /// load order would invent a reference into file 0.
+    bool readFormId(ESM4::Reader& reader, ESM::FormId& out)
+    {
+        if (reader.subRecordHeader().dataSize != sizeof(std::uint32_t))
+        {
+            reader.skipSubRecordData();
+            return false;
+        }
+        std::uint32_t raw = 0;
+        reader.get(raw);
+        out = {};
+        if (raw == 0)
+            return true;
+        out = ESM::FormId::fromUint32(raw);
+        reader.adjustFormId(out);
+        return true;
+    }
+
+    void appendFormId(ESM4::Reader& reader, std::vector<ESM::FormId>& list)
+    {
+        ESM::FormId id;
+        if (readFormId(reader, id) && !id.isZeroOrUnset())
+            list.push_back(id);
+    }
+
+    void readResponseData(ESM4::Reader& reader, ESM4::DialogResponse& response)
+    {
+        // TES4 16 bytes, FO3 20 or 24, FONV 24 (all 29,674 lines of FalloutNV.esm):
+        // emotion, emotion value, 4 unused, the line's number and 3 unused,
+        // then the sound and a flag byte.
+        const std::uint16_t size = reader.subRecordHeader().dataSize;
+        if (size < 16)
+        {
+            reader.skipSubRecordData();
+            return;
+        }
+        std::uint32_t unused = 0;
+        std::uint32_t number = 0;
+        reader.get(response.mEmotion);
+        reader.get(response.mEmotionValue);
+        reader.get(unused);
+        reader.get(number);
+        response.mNumber = static_cast<std::uint8_t>(number & 0xff);
+        std::uint16_t read = 16;
+        if (size >= 20)
+        {
+            std::uint32_t sound = 0;
+            reader.get(sound);
+            read += 4;
+            if (sound != 0)
+            {
+                response.mSound = ESM::FormId::fromUint32(sound);
+                reader.adjustFormId(response.mSound);
+            }
+        }
+        if (size >= 24)
+        {
+            std::uint32_t flags = 0;
+            reader.get(flags);
+            read += 4;
+            response.mUseEmotionAnimation = (flags & 0x1) != 0;
+        }
+        if (size > read)
+            reader.skipSubRecordData(size - read);
+    }
+}
 
 void ESM4::DialogInfo::load(ESM4::Reader& reader)
 {
     mId = reader.getFormIdFromHeader();
     mFlags = reader.hdr().record.flags;
+    mFileOffset = reader.getFileOffset();
 
     mEditorId = ESM::RefId(mId).serializeText(); // FIXME: quick workaround to use existing code
 
-    bool ignore = false;
+    // An INFO sits in the child group of its topic, whose label is the DIAL's
+    // FormId (already adjusted to the load order when the group was entered).
+    if (reader.groupDepth() > 0 && reader.grp().type == ESM4::Grp_TopicChild)
+        mTopic = ESM::FormId::fromUint32(reader.grp().label.value);
+
+    // NEXT ends the begin result script; what follows is the end one.
+    bool afterNext = false;
 
     while (reader.getSubRecordHeader())
     {
         const ESM4::SubRecordHeader& subHdr = reader.subRecordHeader();
-        // Everything after the NEXT marker belongs to a second script this
-        // record does not use. TODO: is it ever needed?
-        if (ignore && isScriptSubRecord(subHdr.typeId))
-        {
-            reader.skipSubRecordData();
-            continue;
-        }
-        if (!ignore && mScript.loadSubRecord(reader, subHdr.typeId))
+        if ((afterNext ? mEndScript : mScript).loadSubRecord(reader, subHdr.typeId))
             continue;
 
         switch (subHdr.typeId)
         {
             case ESM::fourCC("QSTI"):
-                reader.getFormId(mQuest);
-                break; // FormId quest id
-            case ESM::fourCC("SNDD"):
-                reader.getFormId(mSound);
-                break; // FO3 (not used in FONV?)
-            case ESM::fourCC("TRDT"):
-            {
-                if (subHdr.dataSize == 16) // TES4
-                    reader.get(&mResponseData, 16);
-                else if (subHdr.dataSize == 20) // FO3
-                    reader.get(&mResponseData, 20);
-                else // FO3/FONV
-                {
-                    reader.get(mResponseData);
-                    if (mResponseData.sound)
-                        reader.adjustFormId(mResponseData.sound);
-                }
-
+                readFormId(reader, mQuest);
                 break;
-            }
+            case ESM::fourCC("SNDD"):
+                readFormId(reader, mSound);
+                break; // FO3 (not used in FONV?)
+            case ESM::fourCC("PNAM"):
+                readFormId(reader, mPrevious);
+                break;
+            case ESM::fourCC("TRDT"):
+                readResponseData(reader, mResponses.emplace_back());
+                break;
+            // The parts of a line belong to the TRDT read last; the game drops
+            // them when there is none.
             case ESM::fourCC("NAM1"):
-                reader.getLocalizedString(mResponse);
-                break; // response text
+                if (mResponses.empty())
+                    reader.skipSubRecordData();
+                else
+                    reader.getLocalizedString(mResponses.back().mText);
+                break;
             case ESM::fourCC("NAM2"):
-                reader.getZString(mNotes);
-                break; // actor notes
+                if (mResponses.empty())
+                    reader.skipSubRecordData();
+                else
+                    reader.getZString(mResponses.back().mNotes);
+                break;
             case ESM::fourCC("NAM3"):
-                reader.getZString(mEdits);
-                break; // not in TES4
+                if (mResponses.empty())
+                    reader.skipSubRecordData();
+                else
+                    reader.getZString(mResponses.back().mEdits);
+                break;
+            case ESM::fourCC("SNAM"): // FO3/FONV speaker idle; TES5 something else
+                if (mResponses.empty() || subHdr.dataSize != 4)
+                    reader.skipSubRecordData();
+                else
+                    readFormId(reader, mResponses.back().mSpeakerIdle);
+                break;
+            case ESM::fourCC("LNAM"):
+                if (mResponses.empty() || subHdr.dataSize != 4)
+                    reader.skipSubRecordData();
+                else
+                    readFormId(reader, mResponses.back().mListenerIdle);
+                break;
             case ESM::fourCC("CTDA"):
             {
                 if (subHdr.dataSize <= 28) // TES4, FO3, FONV
@@ -112,13 +199,14 @@ void ESM4::DialogInfo::load(ESM4::Reader& reader)
             }
             case ESM::fourCC("NEXT"): // FO3/FONV marker for next script header
             {
-                ignore = true;
-
+                afterNext = true;
+                if (subHdr.dataSize != 0)
+                    reader.skipSubRecordData();
                 break;
             }
             case ESM::fourCC("DATA"): // always 3 for TES4 ?
             {
-                if (subHdr.dataSize == 4) // FO3/FONV
+                if (subHdr.dataSize == 4) // FO3/FONV: type, next speaker, two flag bytes
                 {
                     reader.get(mDialType);
                     reader.get(mNextSpeaker);
@@ -128,18 +216,36 @@ void ESM4::DialogInfo::load(ESM4::Reader& reader)
                     reader.skipSubRecordData(); // FIXME
                 break;
             }
-            case ESM::fourCC("NAME"): // FormId add topic (not always present)
+            case ESM::fourCC("NAME"): // FormId add topic
+                appendFormId(reader, mAddTopics);
+                break;
+            case ESM::fourCC("TCLT"):
+                appendFormId(reader, mChoices);
+                break;
+            case ESM::fourCC("TCLF"):
+                appendFormId(reader, mLinkFrom);
+                break;
+            case ESM::fourCC("TCFU"):
+                appendFormId(reader, mFollowUps);
+                break;
+            case ESM::fourCC("ANAM"): // FO3/FONV speaker
+                readFormId(reader, mSpeaker);
+                break;
+            case ESM::fourCC("KNAM"): // FO3/FONV actor value or perk
+                readFormId(reader, mSkillOrPerk);
+                break;
+            case ESM::fourCC("DNAM"): // FO3/FONV speech challenge
+                if (subHdr.dataSize == 4)
+                    reader.get(mDifficulty);
+                else
+                    reader.skipSubRecordData();
+                break;
+            case ESM::fourCC("RNAM"): // FO3/FONV prompt; TES5 something else
+                reader.getZString(mPrompt);
+                break;
             case ESM::fourCC("CTDT"): // older version of CTDA? 20 bytes
             case ESM::fourCC("SCHD"): // 28 bytes
-            case ESM::fourCC("TCLT"): // FormId choice
-            case ESM::fourCC("TCLF"): // FormId
-            case ESM::fourCC("PNAM"): // TES4 DLC
             case ESM::fourCC("TPIC"): // TES4 DLC
-            case ESM::fourCC("ANAM"): // FO3 speaker formid
-            case ESM::fourCC("DNAM"): // FO3 speech challenge
-            case ESM::fourCC("KNAM"): // FO3 formid
-            case ESM::fourCC("LNAM"): // FONV
-            case ESM::fourCC("TCFU"): // FONV
             case ESM::fourCC("TIFC"): // TES5
             case ESM::fourCC("TWAT"): // TES5
             case ESM::fourCC("CIS1"): // TES5
@@ -149,10 +255,8 @@ void ESM4::DialogInfo::load(ESM4::Reader& reader)
             case ESM::fourCC("EDID"): // TES5
             case ESM::fourCC("VMAD"): // TES5
             case ESM::fourCC("BNAM"): // TES5
-            case ESM::fourCC("SNAM"): // TES5
             case ESM::fourCC("ONAM"): // TES5
             case ESM::fourCC("QNAM"): // TES5 for mScript
-            case ESM::fourCC("RNAM"): // TES5
             case ESM::fourCC("ALFA"): // FO4
             case ESM::fourCC("GNAM"): // FO4
             case ESM::fourCC("GREE"): // FO4

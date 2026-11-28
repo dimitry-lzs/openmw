@@ -186,6 +186,16 @@ namespace MWGui
         bool onControllerButtonEvent(const SDL_ControllerButtonEvent& arg) override;
 
     private:
+        // A Fallout 3/New Vegas actor's conversation (MWScript::FalloutDialogue)
+        // shown in this window: its lines in the history, the player's choices
+        // as the topics list.
+        bool isFalloutConversation() const { return mFallout; }
+        void updateFalloutConversation(bool force);
+        void updateFalloutTopics();
+        bool mFallout = false;
+        std::size_t mFalloutSerial = 0;
+        std::size_t mFalloutLines = 0;
+
         void updateDisposition();
         void restock();
         void deleteLater();

@@ -42,6 +42,7 @@ namespace MWScript
 {
     class FalloutConditions;
     class FalloutMessageRuntime;
+    class FalloutDialogueRuntime;
     class FalloutScripts;
 
     /// What an FNV script sees at compile time. Every bare name in the source
@@ -235,6 +236,15 @@ namespace MWScript
         void runStageResultScript(
             const ESM4::Quest& quest, std::size_t stageIndex, std::size_t entryIndex, const ESM4::QuestLogEntry& entry);
 
+        /// Run a result script that is not a quest stage's (a dialogue
+        /// INFO's) on \a target, with no variables of its own. Compiled on
+        /// first use and cached under \a key. \return did it compile?
+        bool runResultFragment(
+            std::uint64_t key, const std::string& name, const std::string& source, const MWWorld::Ptr& target);
+
+        /// Topics, INFOs and the conversation (FalloutDialogueRuntime).
+        FalloutDialogueRuntime& getDialogue();
+
         const FalloutCompilerContext& getContext() const { return mContext; }
 
         /// The next start of the quests is a new game: seed the engine's
@@ -303,6 +313,10 @@ namespace MWScript
 
         std::unique_ptr<FalloutConditions> mConditions;
         std::unique_ptr<FalloutMessageRuntime> mMessages;
+        std::unique_ptr<FalloutDialogueRuntime> mDialogue;
+        std::unordered_map<std::uint64_t, Fragment> mResultFragments;
+        /// Who is activating the reference whose OnActivate block runs.
+        MWWorld::Ptr mActivator;
 
         float mFrameDuration = 0.f;
         float mQuestSeconds = 0.f;

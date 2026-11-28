@@ -23,6 +23,7 @@
 
 #include "falloutactorvalueextensions.hpp"
 #include "falloutfactionextensions.hpp"
+#include "falloutdialogueextensions.hpp"
 #include "falloutinterpretercontext.hpp"
 #include "falloutmessageextensions.hpp"
 #include "falloutinventoryextensions.hpp"
@@ -672,6 +673,7 @@ namespace MWScript
         installFalloutActorValueOpcodes(interpreter);
         installFalloutFactionOpcodes(interpreter);
         installFalloutInventoryOpcodes(interpreter);
+        installFalloutDialogueOpcodes(interpreter);
         interpreter.installSegment5<OpSetStage>(Codes::opcodeSetStage);
         interpreter.installSegment5<OpGetStage>(Codes::opcodeGetStage);
         interpreter.installSegment5<OpGetStageDone>(Codes::opcodeGetStageDone);

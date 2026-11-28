@@ -27,9 +27,15 @@
 #include "../mwworld/esmstore.hpp"
 #include "../mwworld/player.hpp"
 
+#include "../mwbase/scriptmanager.hpp"
 #include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/creaturestats.hpp"
 #include "../mwmechanics/npcstats.hpp"
+#include "../mwscript/falloutdialogue.hpp"
+#include "../mwscript/falloutdialogueruntime.hpp"
+#include "../mwscript/falloutscripts.hpp"
+#include <components/esm4/loadcrea.hpp>
+#include <components/esm4/loadnpc.hpp>
 
 #include "bookpage.hpp"
 #include "textcolours.hpp"
@@ -312,6 +318,19 @@ namespace MWGui
 
     // --------------------------------------------------------------------------------------------------
 
+    namespace
+    {
+        bool isFalloutActor(const MWWorld::Ptr& actor)
+        {
+            return actor.getType() == ESM4::Npc::sRecordId || actor.getType() == ESM4::Creature::sRecordId;
+        }
+
+        MWScript::FalloutDialogue& falloutDialogue()
+        {
+            return MWBase::Environment::get().getScriptManager()->getFalloutScripts().getDialogue().getDialogue();
+        }
+    }
+
     // Morrowind uses 3 px invisible borders for padding topics
     static constexpr int sVerticalPadding = 3;
 
@@ -365,6 +384,13 @@ namespace MWGui
 
     bool DialogueWindow::exit()
     {
+        if (mFallout)
+        {
+            falloutDialogue().endConversation();
+            resetReference();
+            mTopicsList->scrollToTop();
+            return true;
+        }
         if ((MWBase::Environment::get().getDialogueManager()->isInChoice()))
         {
             return false;
@@ -408,8 +434,14 @@ namespace MWGui
         }
     }
 
-    void DialogueWindow::onSelectListItem(const std::string& topic, int /*id*/)
+    void DialogueWindow::onSelectListItem(const std::string& topic, int id)
     {
+        if (mFallout)
+        {
+            if (id >= 0 && falloutDialogue().choose(static_cast<std::size_t>(id)))
+                updateFalloutConversation(true);
+            return;
+        }
         MWBase::DialogueManager* dialogueManager = MWBase::Environment::get().getDialogueManager();
 
         if (mGoodbye || dialogueManager->isInChoice())
@@ -475,6 +507,29 @@ namespace MWGui
             Log(Debug::Warning) << "Warning: can not talk with non-actor object.";
             return;
         }
+
+        if (isFalloutActor(actor))
+        {
+            // The conversation was started by the dialogue runtime before the
+            // window opened; the window only shows it.
+            mFallout = true;
+            mPtr = actor;
+            mGoodbye = false;
+            mKeywords.clear();
+            mTopicsList->clear();
+            mHistoryContents.clear();
+            for (auto& link : mLinks)
+                mDeleteLater.push_back(std::move(link));
+            mLinks.clear();
+            mFalloutLines = 0;
+            mTopicsList->setEnabled(true);
+            setTitle(mPtr.getClass().getName(mPtr));
+            updateFalloutConversation(true);
+            MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mGoodbyeButton);
+            updateDisposition();
+            return;
+        }
+        mFallout = false;
 
         bool sameActor = (mPtr == actor);
         if (!sameActor)
@@ -549,6 +604,8 @@ namespace MWGui
     {
         if (MWBase::Environment::get().getWindowManager()->containsMode(GM_Dialogue))
             return;
+        if (mFallout && falloutDialogue().isInConversation())
+            falloutDialogue().endConversation();
         // Reset history
         mHistoryContents.clear();
     }
@@ -582,6 +639,14 @@ namespace MWGui
             mDeleteLater.push_back(std::move(linkPair.second));
         mTopicLinks.clear();
         mKeywordSearch.clear();
+
+        if (mFallout)
+        {
+            updateFalloutTopics();
+            redrawTopicsList();
+            updateHistory();
+            return;
+        }
 
         int services = mPtr.getClass().getServices(mPtr);
 
@@ -670,7 +735,8 @@ namespace MWGui
         typesetter->sectionBreak(9);
         // choices
         const TextColours& textColours = MWBase::Environment::get().getWindowManager()->getTextColours();
-        mChoices = MWBase::Environment::get().getDialogueManager()->getChoices();
+        mChoices = mFallout ? std::vector<std::pair<std::string, int>>()
+                            : MWBase::Environment::get().getDialogueManager()->getChoices();
         mChoiceStyles.clear();
         mControllerChoice = -1; // -1 so you must make a choice (and can't accidentally pick the first answer)
         for (std::pair<std::string, int>& choice : mChoices)
@@ -687,7 +753,8 @@ namespace MWGui
             mChoiceStyles.push_back(questionStyle);
         }
 
-        mGoodbye = MWBase::Environment::get().getDialogueManager()->isGoodbye();
+        mGoodbye = mFallout ? !falloutDialogue().isInConversation()
+                            : MWBase::Environment::get().getDialogueManager()->isGoodbye();
         if (mGoodbye)
         {
             auto link = std::make_unique<Goodbye>();
@@ -727,13 +794,13 @@ namespace MWGui
             onScrollbarMoved(mScrollBar, 0);
         }
 
-        bool goodbyeEnabled = !MWBase::Environment::get().getDialogueManager()->isInChoice() || mGoodbye;
+        bool goodbyeEnabled = mFallout || !MWBase::Environment::get().getDialogueManager()->isInChoice() || mGoodbye;
         bool goodbyeWasEnabled = mGoodbyeButton->getEnabled();
         mGoodbyeButton->setEnabled(goodbyeEnabled);
         if (goodbyeEnabled && !goodbyeWasEnabled)
             MWBase::Environment::get().getWindowManager()->setKeyFocusWidget(mGoodbyeButton);
 
-        bool topicsEnabled = !MWBase::Environment::get().getDialogueManager()->isInChoice() && !mGoodbye;
+        bool topicsEnabled = (mFallout || !MWBase::Environment::get().getDialogueManager()->isInChoice()) && !mGoodbye;
         mTopicsList->setEnabled(topicsEnabled);
     }
 
@@ -764,7 +831,10 @@ namespace MWGui
 
     void DialogueWindow::onGoodbyeActivated()
     {
-        MWBase::Environment::get().getDialogueManager()->goodbyeSelected();
+        if (mFallout)
+            falloutDialogue().endConversation();
+        else
+            MWBase::Environment::get().getDialogueManager()->goodbyeSelected();
         MWBase::Environment::get().getWindowManager()->removeGuiMode(MWGui::GM_Dialogue);
         resetReference();
     }
@@ -832,6 +902,12 @@ namespace MWGui
         updateDisposition();
         deleteLater();
 
+        if (mFallout)
+        {
+            updateFalloutConversation(false);
+            return;
+        }
+
         if (mChoices != MWBase::Environment::get().getDialogueManager()->getChoices()
             || mGoodbye != MWBase::Environment::get().getDialogueManager()->isGoodbye())
             updateHistory();
@@ -839,7 +915,7 @@ namespace MWGui
 
     void DialogueWindow::updateTopicFormat()
     {
-        if (!Settings::gui().mColorTopicEnable)
+        if (!Settings::gui().mColorTopicEnable || mFallout)
             return;
 
         for (const std::string& keyword : mKeywords)
@@ -873,8 +949,41 @@ namespace MWGui
         }
     }
 
+    void DialogueWindow::updateFalloutConversation(bool force)
+    {
+        MWScript::FalloutDialogue& dialogue = falloutDialogue();
+        if (!force && dialogue.getSerial() == mFalloutSerial)
+            return;
+        mFalloutSerial = dialogue.getSerial();
+        // New lines go to the history: the player's prompt as the title, the
+        // speaker's line below it.
+        const auto& lines = dialogue.getLines();
+        if (mFalloutLines > lines.size())
+            mFalloutLines = 0;
+        for (; mFalloutLines < lines.size(); ++mFalloutLines)
+            mHistoryContents.push_back(
+                std::make_unique<Response>(lines[mFalloutLines].mText, lines[mFalloutLines].mPrompt));
+        updateTopicsPane();
+    }
+
+    void DialogueWindow::updateFalloutTopics()
+    {
+        mKeywords.clear();
+        for (const MWScript::FalloutDialogue::Choice& choice : falloutDialogue().getChoices())
+        {
+            // The list widget keys items by text; two choices can read the same.
+            std::string text = choice.mText;
+            while (std::find(mKeywords.begin(), mKeywords.end(), text) != mKeywords.end())
+                text += ' ';
+            mKeywords.push_back(text);
+            mTopicsList->addItem(text, sVerticalPadding);
+        }
+    }
+
     void DialogueWindow::updateTopics()
     {
+        if (mFallout)
+            return;
         // Topic formatting needs to be updated regardless of whether the topic list has changed
         if (!setKeywords(MWBase::Environment::get().getDialogueManager()->getAvailableTopics()))
             updateTopicFormat();

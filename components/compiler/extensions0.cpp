@@ -570,6 +570,12 @@ namespace Compiler
             extensions.registerInstruction("fnvfactionrelation", "cc", FalloutDebug::opcodeFactionRelation);
             extensions.registerInstruction("fnvinv", "c", FalloutDebug::opcodeInventory);
             extensions.registerInstruction("fnvinvcall", "cccf", FalloutDebug::opcodeInventoryCall);
+            extensions.registerInstruction("fnvtalk", "cc", FalloutDebug::opcodeDialogueTalk);
+            extensions.registerInstruction("fnvchoices", "", FalloutDebug::opcodeDialogueChoices);
+            extensions.registerInstruction("fnvchoose", "l", FalloutDebug::opcodeDialogueChoose);
+            extensions.registerInstruction("fnvdialogue", "ccc", FalloutDebug::opcodeDialogueExplain);
+            extensions.registerInstruction("fnvsayto", "ccc", FalloutDebug::opcodeDialogueSayTo);
+            extensions.registerInstruction("fnvbye", "", FalloutDebug::opcodeDialogueBye);
         }
     }
 

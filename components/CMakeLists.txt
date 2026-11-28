@@ -229,6 +229,7 @@ add_component_dir (esm4
     loadarma
     loadarmo
     loadaspc
+    loadavif
     loadbook
     loadbptd
     loadcell
@@ -276,6 +277,7 @@ add_component_dir (esm4
     loadnpc
     loadotft
     loadpack
+    loadperk
     loadpgrd
     loadpgre
     loadpwat
@@ -299,6 +301,7 @@ add_component_dir (esm4
     loadtes4
     loadtree
     loadtxst
+    loadvtyp
     loadweap
     loadwrld
     magiceffectid
