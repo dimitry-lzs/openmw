@@ -345,6 +345,8 @@ namespace ESM4
             // DNAM 1 or 3 (836), plus the 19 without a DNAM.
             EXPECT_EQ(boxes, 855u);
             EXPECT_EQ(withButtons, 246u);
+            // ITXT subrecords in the file (census).
+            EXPECT_EQ(buttons, 612u);
             EXPECT_EQ(conditions, 259u);
             EXPECT_EQ(withIcon, 27u);
             // TNAM on 289, of which 94 say 2.

@@ -20,6 +20,10 @@ namespace MWScript::ConditionInventory
     /// GetEquipped (182): does the actor @p subject wear or hold @p item, or with a form list
     /// anything in it? 0 for anything but an actor (Script::GetEquippedConditionFunction).
     std::optional<double> getEquipped(const MWWorld::Ptr& subject, const ESM::RefId& item);
+
+    /// GetWeaponHealthPerc (500): the condition of the actor's weapon in percent, 100 when it
+    /// holds none; 0 for anything but an actor (Script::GetWeaponHealthPercConditionFunction).
+    std::optional<double> getWeaponHealthPerc(const MWWorld::Ptr& subject);
 }
 
 #endif

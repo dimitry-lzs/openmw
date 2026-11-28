@@ -27,6 +27,7 @@
 #include "../mwbase/world.hpp"
 
 #include "../mwmechanics/falloutfactions.hpp"
+#include "../mwmechanics/falloutinventory.hpp"
 
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
@@ -37,6 +38,7 @@
 #include "falloutextensions.hpp"
 #include "falloutinterpretercontext.hpp"
 #include "falloutmessages.hpp"
+#include "falloutnotification.hpp"
 #include "falloutqueries.hpp"
 
 namespace MWScript
@@ -52,6 +54,32 @@ namespace MWScript
         {
             return parameter.empty() || Misc::StringUtils::ciEqual(parameter, "player")
                 || Misc::StringUtils::ciEqual(parameter, "playerref");
+        }
+
+        // The game's menu mode: while a menu is open, scripts run their
+        // MenuMode blocks instead of GameMode -- every MenuMode block with no
+        // menu number, and those naming the open menu. The numbers are the
+        // original's menu ids (include/Interface.h of the reference: 1001 the
+        // message menu, 1009 the dialogue menu); a window of this engine with
+        // no FNV counterpart yet answers 0, which only the blocks without a
+        // number take. The console is the original's overlay rather than a
+        // menu, and scripts keep their GameMode under it.
+        std::optional<int> currentMenu()
+        {
+            const MWBase::WindowManager* windows = MWBase::Environment::get().getWindowManager();
+            if (windows == nullptr)
+                return std::nullopt;
+            if (windows->isInteractiveMessageBoxActive())
+                return 1001;
+            switch (windows->getMode())
+            {
+                case MWGui::GM_None:
+                    return std::nullopt;
+                case MWGui::GM_Dialogue:
+                    return 1009;
+                default:
+                    return 0;
+            }
         }
     }
 
@@ -261,6 +289,8 @@ namespace MWScript
         if (mMessages != nullptr)
             mMessages->clear();
         MWMechanics::FalloutFactions::get().reset();
+        // Inventories are built again from the records as references ask.
+        MWMechanics::FalloutInventory::reset();
         if (mDialogue != nullptr)
             mDialogue->clear();
         mStats.mInstances = 0;
@@ -650,6 +680,12 @@ namespace MWScript
                 if (!block.mParameter.empty() && !Misc::StringUtils::ciEqual(block.mParameter, parameter))
                     continue;
             }
+            else if (type == Compiler::FalloutBlockType::MenuMode)
+            {
+                // `begin MenuMode 1001` only while the message menu is open.
+                if (!mMenu || !FalloutMenuMode::blockRuns(block.mParameter, *mMenu))
+                    continue;
+            }
             else if (!parameter.empty() && !parameterMatchesPlayer(block.mParameter))
                 continue;
             if (block.mProgram.mInstructions.empty())
@@ -724,6 +760,19 @@ namespace MWScript
         if (!mQuestStates.isStarted())
             startQuests();
 
+        // A box answered since the last update records its button before any
+        // script runs, so the scripts of this frame can read it.
+        getMessages().update(duration);
+
+        // On the frame a menu closes, scripts still see it: that is where a
+        // `begin MenuMode 1001` block reads the button that closed the box
+        // (GSChemistrySetScript, the VMS52 radios, ...).
+        const std::optional<int> menu = mMenuMode.update(currentMenu());
+        if (menu != mMenu)
+            Log(Debug::Verbose) << "Fallout scripts: "
+                                << (menu ? "menu mode (menu " + std::to_string(*menu) + ")" : std::string("game mode"));
+        mMenu = menu;
+
         // The game runs the scripts of the running quests first, then those
         // of the references in the loaded cells.
         runQuestScripts(duration);
@@ -737,8 +786,6 @@ namespace MWScript
         const std::size_t count = mActive.size();
         for (std::size_t i = 0; i < count && i < mActive.size(); ++i)
             runInstance(*mActive[i], duration);
-
-        getMessages().update(duration);
 
         ++mStats.mFrames;
         mStats.mMicroseconds += static_cast<std::size_t>(
@@ -782,6 +829,12 @@ namespace MWScript
             runBlock(instance, Compiler::FalloutBlockType::OnLoad);
         }
 
+        if (mMenu)
+        {
+            // The world stands still under a menu: no trigger volume changes.
+            runBlock(instance, Compiler::FalloutBlockType::MenuMode);
+            return;
+        }
         runBlock(instance, Compiler::FalloutBlockType::GameMode);
         updateTrigger(instance, MWBase::Environment::get().getWorld()->getPlayerPtr());
     }
@@ -806,8 +859,7 @@ namespace MWScript
             return getConditions().evaluate(conditions, player, MWWorld::Ptr()).mValue;
         });
         mQuestStates.setNotifier([](QuestNotice notice, const ESM4::Quest& quest, std::string_view text) {
-            // The FNV HUD does not exist yet; Morrowind's message box is the
-            // nearest thing that puts the line on the screen.
+            // The HUD's corner notification, as the original announces them.
             std::string line;
             switch (notice)
             {
@@ -829,9 +881,12 @@ namespace MWScript
                 case QuestNotice::LogEntryAdded:
                     return; // the journal is read, not announced
             }
-            if (MWBase::WindowManager* windows = MWBase::Environment::get().getWindowManager())
-                windows->messageBox(line);
+            showFalloutNotification(line);
         });
+        // A reputation change: the reputation's name over the line, with the
+        // icon the game setting names.
+        MWMechanics::FalloutFactions::get().setNotifier(
+            [](const std::string& text, const std::string& icon) { showFalloutNotification(text, icon); });
         mQuestStates.start(quests);
 
         if (mNewGame)
@@ -882,7 +937,9 @@ namespace MWScript
                 // GetSecondsPassed in the block answers the time since the
                 // script last ran.
                 mQuestSeconds = mQuestStates.getSecondsSinceScriptRan(id);
-                if (runBlock(*instance, Compiler::FalloutBlockType::GameMode))
+                const bool ran = mMenu ? runBlock(*instance, Compiler::FalloutBlockType::MenuMode)
+                                       : runBlock(*instance, Compiler::FalloutBlockType::GameMode);
+                if (ran)
                     ++mStats.mQuestScriptsRun;
                 mQuestSeconds = 0.f;
             }

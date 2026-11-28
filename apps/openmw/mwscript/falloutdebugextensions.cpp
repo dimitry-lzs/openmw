@@ -26,10 +26,10 @@
 
 #include "falloutactorvalueextensions.hpp"
 #include "falloutconditions.hpp"
-#include "falloutmessageextensions.hpp"
+#include "falloutdialogueextensions.hpp"
 #include "falloutfactionextensions.hpp"
 #include "falloutinventoryextensions.hpp"
-#include "falloutdialogueextensions.hpp"
+#include "falloutmessageextensions.hpp"
 #include <components/esm4/loadqust.hpp>
 
 #include "falloutquests.hpp"

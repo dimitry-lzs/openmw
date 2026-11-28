@@ -276,3 +276,20 @@ Fallout dialogue: Doc Mitchell says VCG01Intro to Player: INFO 02104bef "Whoa, e
 - `RepconHQFreeformScript` and 38 INFO result scripts do not compile
   (`.1stFloorAlarm`-style member names): a scripting-milestone compiler gap,
   now visible because more scripts run.
+
+## After integration (2026-11-28)
+
+Merged with inventory, factions and messages; see
+[the joint report](../fnv-gameplay-interaction/fnv-gameplay-interaction.md).
+
+- While the dialogue window is open, scripts now run their MenuMode blocks
+  (menu 1009) instead of GameMode, as in the original; quest scripts' GameMode
+  blocks pause for the conversation. Result scripts are fragments and run as
+  before.
+- The faction, reputation, item and note condition functions the other three
+  answer now reach INFO selection with no further wiring. Over the condition
+  sweeps, unanswered items fell from 4,527 (round 1) to 1,355.
+- Subtitles stay on the engine's message box; quest notices raised by result
+  scripts go to the corner notification.
+- The combined runs (`screenshots/fnv-round2-{saloon-talk,vcg01,doc-talk}/`)
+  show the same conversations as this report's.

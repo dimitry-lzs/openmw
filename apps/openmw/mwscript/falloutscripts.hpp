@@ -23,6 +23,7 @@
 
 #include "../mwworld/ptr.hpp"
 
+#include "falloutmenumode.hpp"
 #include "falloutquests.hpp"
 
 namespace ESM4
@@ -320,6 +321,10 @@ namespace MWScript
 
         float mFrameDuration = 0.f;
         float mQuestSeconds = 0.f;
+        /// The original's id of the open menu, while one is open: scripts then
+        /// run MenuMode blocks instead of GameMode.
+        std::optional<int> mMenu;
+        FalloutMenuMode mMenuMode;
         bool mNewGame = false;
         float mSinceCensus = 0.f;
         Stats mStats;

@@ -169,21 +169,21 @@ namespace FalloutMessages
         TEST(FalloutNotificationQueueTest, aRepeatOfTheLastOneQueuedIsDropped)
         {
             NotificationQueue queue;
-            EXPECT_TRUE(queue.push({ "same" }));
-            EXPECT_FALSE(queue.push({ "same" }));
-            EXPECT_TRUE(queue.push({ "other" }));
-            EXPECT_TRUE(queue.push({ "same" }));
+            EXPECT_TRUE(queue.push({ .mText = "same" }));
+            EXPECT_FALSE(queue.push({ .mText = "same" }));
+            EXPECT_TRUE(queue.push({ .mText = "other" }));
+            EXPECT_TRUE(queue.push({ .mText = "same" }));
             EXPECT_EQ(queue.size(), 3u);
-            EXPECT_FALSE(queue.push({ "" }));
+            EXPECT_FALSE(queue.push({ .mText = "" }));
         }
 
         TEST(FalloutNotificationQueueTest, moveToHeadReplacesTheOneShowing)
         {
             NotificationQueue queue;
-            queue.push({ "old" });
-            queue.push({ "waiting" });
+            queue.push({ .mText = "old" });
+            queue.push({ .mText = "waiting" });
             queue.takeChanged();
-            EXPECT_TRUE(queue.push({ "urgent" }, true));
+            EXPECT_TRUE(queue.push({ .mText = "urgent" }, true));
             EXPECT_TRUE(queue.takeChanged());
             EXPECT_EQ(queue.getCurrent()->mText, "urgent");
             queue.update(2.f);

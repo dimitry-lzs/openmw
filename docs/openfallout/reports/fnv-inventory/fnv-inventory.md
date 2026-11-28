@@ -405,3 +405,22 @@ Behaviour, constants and layouts taken from `/Volumes/Storage/Developer/fnv_deco
   sAddItemtoInventory "added", sRemoveItemfromInventory "removed", sPlural
   "(s)", sEquipItemOnPlayer "was equipped", sUnequipItemOnPlayer
   "was unequipped".
+
+## After integration (2026-11-28)
+
+Merged with dialogue, factions and messages; see
+[the joint report](../fnv-gameplay-interaction/fnv-gameplay-interaction.md).
+
+- The "added", "removed" and "was equipped" lines now go to the corner
+  notification (`announce()` calls `MWScript::showFalloutNotification`).
+- Inventories are reset in `FalloutScripts::clear()`, with the other
+  runtimes, so loading a game resets them too. The `statemanagerimp.cpp`
+  hook was dropped.
+- `GetWeaponHealthPerc` (script function and condition 500) answers the
+  equipped weapon's condition from `getEquippedWeaponHealth`, 100 for an
+  actor holding no weapon and 0 for anything but an actor.
+- A `MenuMode 1001` block can now give items: Doc Mitchell's chemistry set
+  adds 5 Stimpaks (`screenshots/fnv-round2-menumode/`).
+- Against the baseline from before round 2, the saloon settler is
+  pixel-identical in the combined build and Sunny differs by no more than 8
+  levels in any pixel.

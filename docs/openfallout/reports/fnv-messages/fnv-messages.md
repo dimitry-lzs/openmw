@@ -218,3 +218,21 @@ Buttons with conditions. Left: `GSBrokenRadioMsg`. "Repair the radio." needs `Ge
   - a box opened while the console is up (the harness runs the console without opening it).
 - The shots and logs were taken on the build before the final clang-format pass. That pass changes only whitespace, and the rebuilt tree passed the unit tests.
 - `RepconHQFreeformScript` fails to compile (`.1stFloorAlarm`, a member name starting with a digit). This predates this branch: the foundations runs log it too.
+
+## After integration (2026-11-28)
+
+Merged with dialogue, inventory and factions; see
+[the joint report](../fnv-gameplay-interaction/fnv-gameplay-interaction.md).
+
+- Quest notices, inventory lines and reputation changes now use
+  `showFalloutNotification`, so they share the notification queue with
+  auto-display messages.
+- While a box is open, scripts now run their MenuMode blocks (menu 1001)
+  instead of GameMode, and do so once more on the frame the box closes.
+- `FalloutMessageRuntime::update` now runs before the frame's scripts, so a
+  box answered since the last frame records its button before any
+  GetButtonPressed asks. With both, Doc Mitchell's chemistry set
+  (`GSChemistrySetScript`, `MenuMode 1001`) reads button 1 and gives 5
+  Stimpaks (`screenshots/fnv-round2-menumode/`).
+- The new-warning fixes: designated initialisers for notifications, and the
+  corpus test now checks 612 buttons.

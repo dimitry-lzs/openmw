@@ -22,11 +22,11 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutactorvalueextensions.hpp"
-#include "falloutfactionextensions.hpp"
 #include "falloutdialogueextensions.hpp"
+#include "falloutfactionextensions.hpp"
 #include "falloutinterpretercontext.hpp"
-#include "falloutmessageextensions.hpp"
 #include "falloutinventoryextensions.hpp"
+#include "falloutmessageextensions.hpp"
 #include "falloutqueries.hpp"
 #include "falloutquests.hpp"
 #include "falloutscripts.hpp"

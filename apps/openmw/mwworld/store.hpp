@@ -23,8 +23,8 @@
 #include <components/esm4/loadachr.hpp>
 #include <components/esm4/loadavif.hpp>
 #include <components/esm4/loadcell.hpp>
-#include <components/esm4/loadfact.hpp>
 #include <components/esm4/loaddial.hpp>
+#include <components/esm4/loadfact.hpp>
 #include <components/esm4/loadflst.hpp>
 #include <components/esm4/loadglob.hpp>
 #include <components/esm4/loadidle.hpp>

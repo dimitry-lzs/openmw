@@ -44,7 +44,6 @@
 #include "../mwworld/worldmodel.hpp"
 
 #include "../mwmechanics/actorutil.hpp"
-#include "../mwmechanics/falloutinventory.hpp"
 #include "../mwmechanics/npcstats.hpp"
 
 #include "../mwscript/falloutscripts.hpp"
@@ -175,7 +174,6 @@ void MWState::StateManager::newGame(bool bypass)
         Log(Debug::Info) << "Starting a new game";
         MWBase::Environment::get().getScriptManager()->getGlobalScripts().addStartup();
         MWBase::Environment::get().getScriptManager()->getFalloutScripts().newGame();
-        MWMechanics::FalloutInventory::reset();
         MWBase::Environment::get().getWorld()->startNewGame(bypass);
 
         mState = State_Running;

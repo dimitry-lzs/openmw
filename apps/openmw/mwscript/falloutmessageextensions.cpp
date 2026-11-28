@@ -239,7 +239,7 @@ namespace MWScript
             void execute(Interpreter::Runtime& runtime) override
             {
                 const std::string text = popString(runtime);
-                falloutScripts().getMessages().notify({ text });
+                falloutScripts().getMessages().notify({ .mText = text });
                 report(runtime, "fnvnotify: '" + text + "'");
             }
         };

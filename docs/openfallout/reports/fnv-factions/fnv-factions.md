@@ -279,3 +279,15 @@ the interface).
   these functions (they run once dialogue lands); creature faction lists from
   templates (`ESM4::Creature` is read directly, NPC templates are followed).
 - `GetIsPlayableRace` (254) is a race function, left alone.
+
+## After integration (2026-11-28)
+
+Merged with dialogue, inventory and messages; see
+[the joint report](../fnv-gameplay-interaction/fnv-gameplay-interaction.md).
+
+- Reputation changes now go to the corner notification, the reputation's name
+  over the line, with the icon the game setting names
+  (`FalloutFactions::setNotifier`, set from `falloutscripts.cpp`).
+- Reviewed against the reference: `Actor::GetFactionRank` (0x008b8290) answers
+  1 for any member and -1 otherwise, so keeping that answer is right.
+- Dialogue now asks these condition functions through INFO selection.

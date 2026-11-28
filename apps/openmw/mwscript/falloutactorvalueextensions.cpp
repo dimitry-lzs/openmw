@@ -23,7 +23,9 @@
 
 #include "../mwworld/cellref.hpp"
 #include "../mwworld/ptr.hpp"
+
 #include "../mwworld/refdata.hpp"
+#include "falloutconditionsinventory.hpp"
 
 #include "falloutinterpretercontext.hpp"
 #include "falloutscripts.hpp"
@@ -229,9 +231,9 @@ namespace MWScript
                 }
             };
 
-            /// The game answers the equipped weapon's condition, and 100 for an
-            /// actor holding no weapon. Nothing in this engine equips an FNV
-            /// weapon yet, so every actor holds none.
+            /// The game answers the equipped weapon's condition in percent, 100
+            /// for an actor holding no weapon and 0 for anything but an actor:
+            /// the condition function's answer (inventory).
             template <class Target>
             class OpGetWeaponHealthPerc : public Interpreter::Opcode0
             {
@@ -239,7 +241,7 @@ namespace MWScript
                 void execute(Interpreter::Runtime& runtime) override
                 {
                     const MWWorld::Ptr ptr = Target()(runtime);
-                    runtime.push(AV::getSheet(ptr) == nullptr ? 0.f : 100.f);
+                    runtime.push(static_cast<float>(ConditionInventory::getWeaponHealthPerc(ptr).value_or(0.0)));
                 }
             };
 

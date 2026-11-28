@@ -38,6 +38,7 @@
 #include "../mwclass/esm4base.hpp"
 #include "../mwclass/esm4npc.hpp"
 
+#include "../mwscript/falloutnotification.hpp"
 #include "../mwscript/falloutscripts.hpp"
 
 #include "../mwworld/cellref.hpp"
@@ -443,8 +444,7 @@ namespace MWMechanics::FalloutInventory
         void announce(const std::string& line)
         {
             Log(Debug::Info) << "Fallout inventory: \"" << line << "\"";
-            if (MWBase::WindowManager* windows = MWBase::Environment::get().getWindowManager())
-                windows->messageBox(line);
+            MWScript::showFalloutNotification(line);
         }
 
         /// "Stimpak added", "2 Stimpak(s) added": sAddItemtoInventory and sPlural, whose values

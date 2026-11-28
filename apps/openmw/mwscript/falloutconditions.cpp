@@ -33,11 +33,11 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
 
-#include "falloutconditionsfactions.hpp"
 #include "falloutconditionsdialogue.hpp"
+#include "falloutconditionsfactions.hpp"
 #include "falloutconditionsintegration.hpp"
-#include "falloutconditionsmessages.hpp"
 #include "falloutconditionsinventory.hpp"
+#include "falloutconditionsmessages.hpp"
 #include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
 
@@ -533,6 +533,11 @@ namespace MWScript
             return ConditionInventory::getWeaponAnimType(call.mRunOn);
         }
 
+        std::optional<double> fnGetWeaponHealthPerc(const Call& call)
+        {
+            return ConditionInventory::getWeaponHealthPerc(call.mRunOn);
+        }
+
         std::optional<double> fnGetEquipped(const Call& call)
         {
             return ConditionInventory::getEquipped(call.mRunOn, call.form(0));
@@ -719,6 +724,7 @@ namespace MWScript
             { 450, A::Factions, true, fnGetFactionRelation }, // GetFactionRelation
             { 460, A::Factions, true, fnGetActorFactionPlayerEnemy }, // GetActorFactionPlayerEnemy
             { 495, A::ActorValues, true, fnGetPermanentActorValue }, // GetPermanentActorValue
+            { 500, A::Inventory, true, fnGetWeaponHealthPerc }, // GetWeaponHealthPerc
             { 523, A::Engine, false, fnFalse }, // IsPS3
             { 524, A::Engine, false, fnTrue }, // IsWin32
             { 546, A::Quests, false, fnGetQuestCompleted }, // GetQuestCompleted
@@ -762,12 +768,12 @@ namespace MWScript
                 return "quests (integration)";
             case ConditionAnswerer::ActorValues:
                 return "actor values (integration)";
+            case ConditionAnswerer::Inventory:
+                return "inventory";
             case ConditionAnswerer::Messages:
                 return "messages and notes";
             case ConditionAnswerer::Factions:
                 return "factions";
-            case ConditionAnswerer::Inventory:
-                return "inventory";
             case ConditionAnswerer::Dialogue:
                 return "dialogue";
             case ConditionAnswerer::Nobody:
