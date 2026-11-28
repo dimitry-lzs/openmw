@@ -45,7 +45,10 @@ namespace MWGui
         GM_LoadingWallpaper,
         GM_Jail,
 
-        GM_QuickKeysMenu
+        GM_QuickKeysMenu,
+
+        // FNV character creation and level-up menus (falloutchargenwindow.hpp)
+        GM_FalloutMenu
     };
 
     // Windows shown in inventory mode

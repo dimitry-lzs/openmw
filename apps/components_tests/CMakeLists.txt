@@ -101,6 +101,7 @@ file(GLOB UNITTEST_SRC_FILES
     falloutav/testactorvalues.cpp
     falloutav/testactorvaluescorpus.cpp
     falloutmessages/testmessagetext.cpp
+    falloutchargen/testchargenmenus.cpp
 
     falloutfaction/testfactions.cpp
     falloutfaction/testfactionscorpus.cpp

@@ -43,6 +43,7 @@ namespace MWScript
 {
     class FalloutConditions;
     class FalloutMessageRuntime;
+    class FalloutChargenRuntime;
     class FalloutDialogueRuntime;
     class FalloutScripts;
 
@@ -162,6 +163,10 @@ namespace MWScript
 
         /// Messages, message boxes, notifications and notes.
         FalloutMessageRuntime& getMessages();
+
+        /// The character creation and level-up menus, and the player's FNV
+        /// race and sex.
+        FalloutChargenRuntime& getChargen();
 
         void clear();
 
@@ -314,6 +319,7 @@ namespace MWScript
 
         std::unique_ptr<FalloutConditions> mConditions;
         std::unique_ptr<FalloutMessageRuntime> mMessages;
+        std::unique_ptr<FalloutChargenRuntime> mChargen;
         std::unique_ptr<FalloutDialogueRuntime> mDialogue;
         std::unordered_map<std::uint64_t, Fragment> mResultFragments;
         /// Who is activating the reference whose OnActivate block runs.

@@ -35,6 +35,7 @@
 #include "../mwworld/scene.hpp"
 #include "../mwworld/worldmodel.hpp"
 
+#include "falloutchargen.hpp"
 #include "falloutextensions.hpp"
 #include "falloutinterpretercontext.hpp"
 #include "falloutmessages.hpp"
@@ -64,13 +65,16 @@ namespace MWScript
         // no FNV counterpart yet answers 0, which only the blocks without a
         // number take. The console is the original's overlay rather than a
         // menu, and scripts keep their GameMode under it.
-        std::optional<int> currentMenu()
+        std::optional<int> currentMenu(std::optional<int> chargenMenu)
         {
             const MWBase::WindowManager* windows = MWBase::Environment::get().getWindowManager();
             if (windows == nullptr)
                 return std::nullopt;
             if (windows->isInteractiveMessageBoxActive())
                 return 1001;
+            // A character creation or level-up menu (falloutchargen.hpp).
+            if (chargenMenu)
+                return chargenMenu;
             switch (windows->getMode())
             {
                 case MWGui::GM_None:
@@ -268,6 +272,13 @@ namespace MWScript
         return *mConditions;
     }
 
+    FalloutChargenRuntime& FalloutScripts::getChargen()
+    {
+        if (mChargen == nullptr)
+            mChargen = std::make_unique<FalloutChargenRuntime>(*this);
+        return *mChargen;
+    }
+
     FalloutMessageRuntime& FalloutScripts::getMessages()
     {
         if (mMessages == nullptr)
@@ -288,6 +299,8 @@ namespace MWScript
         mQuestStates.clear();
         if (mMessages != nullptr)
             mMessages->clear();
+        if (mChargen != nullptr)
+            mChargen->clear();
         MWMechanics::FalloutFactions::get().reset();
         // Inventories are built again from the records as references ask.
         MWMechanics::FalloutInventory::reset();
@@ -763,11 +776,13 @@ namespace MWScript
         // A box answered since the last update records its button before any
         // script runs, so the scripts of this frame can read it.
         getMessages().update(duration);
+        // The player's input to an open chargen menu, or the next menu.
+        getChargen().update();
 
         // On the frame a menu closes, scripts still see it: that is where a
         // `begin MenuMode 1001` block reads the button that closed the box
         // (GSChemistrySetScript, the VMS52 radios, ...).
-        const std::optional<int> menu = mMenuMode.update(currentMenu());
+        const std::optional<int> menu = mMenuMode.update(currentMenu(getChargen().getOpenMenuId()));
         if (menu != mMenu)
             Log(Debug::Verbose) << "Fallout scripts: "
                                 << (menu ? "menu mode (menu " + std::to_string(*menu) + ")" : std::string("game mode"));
