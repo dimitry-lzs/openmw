@@ -36,8 +36,8 @@
 #include "../mwworld/scene.hpp"
 #include "../mwworld/worldmodel.hpp"
 
-#include "falloutcommands.hpp"
 #include "falloutchargen.hpp"
+#include "falloutcommands.hpp"
 #include "falloutextensions.hpp"
 #include "falloutinterpretercontext.hpp"
 #include "falloutmessages.hpp"
@@ -816,7 +816,16 @@ namespace MWScript
         }
 
         if (!mQuestStates.isStarted())
+        {
             startQuests();
+            for (const QueuedSetStage& queued : mQueuedSetStages)
+            {
+                const bool found = mQuestStates.setStage(queued.mQuest, queued.mStage);
+                Log(Debug::Info) << "fnvsetstage (queued at launch): " << queued.mLabel << " " << queued.mStage
+                                 << (found ? "" : " (no such stage)") << " -> " << mQuestStates.describe(queued.mQuest);
+            }
+            mQueuedSetStages.clear();
+        }
 
         // A box answered since the last update records its button before any
         // script runs, so the scripts of this frame can read it.
@@ -902,6 +911,11 @@ namespace MWScript
         }
         runBlock(instance, Compiler::FalloutBlockType::GameMode);
         updateTrigger(instance, MWBase::Environment::get().getWorld()->getPlayerPtr());
+    }
+
+    void FalloutScripts::queueConsoleSetStage(const ESM::RefId& quest, int stage, std::string label)
+    {
+        mQueuedSetStages.push_back({ quest, stage, std::move(label) });
     }
 
     void FalloutScripts::startQuests()

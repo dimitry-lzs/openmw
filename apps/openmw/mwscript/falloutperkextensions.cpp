@@ -213,24 +213,6 @@ namespace MWScript
                 }
             };
 
-            /// AddSPECIALPoints and AddTagSkills open the character menu with
-            /// points to add; the menu belongs to the character menus, which
-            /// read the request from the perks runtime.
-            template <class Target, FalloutPerks::CharGenRequest::Kind kind>
-            class OpCharGenRequest : public Interpreter::Opcode0
-            {
-            public:
-                void execute(Interpreter::Runtime& runtime) override
-                {
-                    Target()(runtime);
-                    FalloutPerks::CharGenRequest request;
-                    request.mKind = kind;
-                    request.mPoints = popInteger(runtime);
-                    request.mAdd = true;
-                    perks().requestCharGenMenu(request);
-                }
-            };
-
             // ---- console
 
             FalloutScripts& scripts()
@@ -435,7 +417,6 @@ namespace MWScript
         namespace Codes = Compiler::Fallout;
         using I = ImplicitTarget;
         using E = ExplicitTarget;
-        using Kind = FalloutPerks::CharGenRequest::Kind;
 
         interpreter.installSegment3<OpAddPerk<I>>(Codes::opcodeAddPerk);
         interpreter.installSegment3<OpAddPerk<E>>(Codes::opcodeAddPerkExplicit);
@@ -447,10 +428,6 @@ namespace MWScript
         interpreter.installSegment5<OpSetPlayerTagSkill<E>>(Codes::opcodeSetPlayerTagSkillExplicit);
         interpreter.installSegment5<OpIsPlayerTagSkill<I>>(Codes::opcodeIsPlayerTagSkill);
         interpreter.installSegment5<OpIsPlayerTagSkill<E>>(Codes::opcodeIsPlayerTagSkillExplicit);
-        interpreter.installSegment5<OpCharGenRequest<I, Kind::Special>>(Codes::opcodeAddSpecialPoints);
-        interpreter.installSegment5<OpCharGenRequest<E, Kind::Special>>(Codes::opcodeAddSpecialPointsExplicit);
-        interpreter.installSegment5<OpCharGenRequest<I, Kind::TagSkills>>(Codes::opcodeAddTagSkills);
-        interpreter.installSegment5<OpCharGenRequest<E, Kind::TagSkills>>(Codes::opcodeAddTagSkillsExplicit);
     }
 
     void installFalloutPerkDebugOpcodes(Interpreter::Interpreter& interpreter)

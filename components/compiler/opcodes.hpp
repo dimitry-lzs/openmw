@@ -754,10 +754,6 @@ namespace Compiler
         const int opcodeSetPlayerTagSkillExplicit = 0x3000a01;
         const int opcodeIsPlayerTagSkill = 0x3000a02;
         const int opcodeIsPlayerTagSkillExplicit = 0x3000a03;
-        const int opcodeAddSpecialPoints = 0x3000a04;
-        const int opcodeAddSpecialPointsExplicit = 0x3000a05;
-        const int opcodeAddTagSkills = 0x3000a06;
-        const int opcodeAddTagSkillsExplicit = 0x3000a07;
         // ... and those with optional arguments (segment 3, 0x22700-0x227ff)
         const int opcodeSetEnemy = 0x22700;
         const int opcodeSetAlly = 0x22701;

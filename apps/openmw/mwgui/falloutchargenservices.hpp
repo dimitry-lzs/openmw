@@ -14,9 +14,10 @@ namespace MWGui
     /// rest of the game, in one place: the integration contract with the perks
     /// target (workspace docs/plans/2026-11-28-round3-targets.md).
     ///
-    /// SPECIAL and skills go through MWMechanics::FalloutActorValues. Traits,
-    /// perks, tag skills and the pending level-up have provisional bodies here
-    /// (marked "provisional"), to be re-pointed at the perks runtime.
+    /// SPECIAL and skills go through MWMechanics::FalloutActorValues; traits,
+    /// perks, tag skills and the pending level-up through
+    /// MWMechanics::FalloutPerks (re-pointed there at the round-3
+    /// integration; the menus' first bodies were provisional).
     namespace FalloutChargenServices
     {
         /// The player's values, by actor value code (FalloutAV::Code).
@@ -71,7 +72,8 @@ namespace MWGui
         };
         void completeLevelUp(const LevelUpChoices& choices);
 
-        /// A new game or a load: the provisional state starts again.
+        /// A new game or a load. Nothing to do: the perks runtime is reset by
+        /// FalloutScripts::clear.
         void reset();
     }
 }

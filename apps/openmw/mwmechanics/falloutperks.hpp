@@ -144,24 +144,6 @@ namespace MWMechanics
         /// \return false (and \a error says why) when the choices do not fit.
         bool completeLevelUp(const LevelUpChoices& choices, std::string& error);
 
-        /// What AddSPECIALPoints and AddTagSkills ask of the character menus,
-        /// which belong to the menus' feature: kept here until a menu takes it.
-        struct CharGenRequest
-        {
-            enum class Kind
-            {
-                Special,
-                TagSkills,
-            };
-            Kind mKind = Kind::Special;
-            int mPoints = 0;
-            /// Points added to what the player has, rather than a new total.
-            bool mAdd = true;
-        };
-        void requestCharGenMenu(const CharGenRequest& request);
-        const std::deque<CharGenRequest>& getCharGenRequests() const { return mRequests; }
-        std::optional<CharGenRequest> takeCharGenRequest();
-
         // ---- console and log
 
         std::string describe(const MWWorld::Ptr& actor);
@@ -194,7 +176,6 @@ namespace MWMechanics
         bool mTagsRead = false;
         std::vector<ESM::FormId> mAbilities;
         std::deque<int> mPendingLevels;
-        std::deque<CharGenRequest> mRequests;
         std::mt19937 mRandom{ 5489u };
         Stats mStats;
     };

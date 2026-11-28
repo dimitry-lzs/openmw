@@ -78,6 +78,14 @@ namespace MWGui
         private:
             using Input = MWScript::FalloutChargenInput;
 
+            static Input makeInput(Input::Kind kind, std::size_t row = 0)
+            {
+                Input input;
+                input.mKind = kind;
+                input.mRow = row;
+                return input;
+            }
+
             void destroy()
             {
                 if (mWindow != nullptr)
@@ -151,7 +159,7 @@ namespace MWGui
                     if (row.mSelectable)
                     {
                         const std::size_t index = mHandlers.size();
-                        mHandlers.push_back({ Input::Kind::Select, i });
+                        mHandlers.push_back(makeInput(Input::Kind::Select, i));
                         name->setUserString("Input", std::to_string(index));
                         name->eventMouseButtonClick += MyGUI::newDelegate(this, &Window::onClick);
                     }
@@ -165,9 +173,9 @@ namespace MWGui
                     if (row.mAdjustable)
                     {
                         addButton(list, MyGUI::IntCoord(400, top, 36, rowHeight - 4), "-", row.mCanDecrease,
-                            { Input::Kind::Decrease, i });
+                            makeInput(Input::Kind::Decrease, i));
                         addButton(list, MyGUI::IntCoord(440, top, 36, rowHeight - 4), "+", row.mCanIncrease,
-                            { Input::Kind::Increase, i });
+                            makeInput(Input::Kind::Increase, i));
                     }
                 }
                 y += rowsHeight + padding;
@@ -188,7 +196,7 @@ namespace MWGui
                 {
                     const int buttonWidth = 110;
                     x -= buttonWidth;
-                    Input input{ Input::Kind::Button };
+                    Input input = makeInput(Input::Kind::Button);
                     input.mButton = it->mAction;
                     addButton(client, MyGUI::IntCoord(x, y, buttonWidth, 28), it->mLabel, it->mEnabled, input);
                     x -= 8;
@@ -204,7 +212,7 @@ namespace MWGui
 
             void onTextChanged(MyGUI::EditBox* sender)
             {
-                Input input{ Input::Kind::Text };
+                Input input = makeInput(Input::Kind::Text);
                 input.mText = sender->getOnlyText();
                 mInput.push_back(std::move(input));
             }

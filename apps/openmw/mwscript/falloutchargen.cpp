@@ -554,13 +554,20 @@ namespace MWScript
             {
                 const std::vector<int> tags = static_cast<const FC::TagSkillMenu&>(*menu).getTags();
                 std::string list;
+                const auto chosen
+                    = [&tags](int code) { return std::find(tags.begin(), tags.end(), code) != tags.end(); };
+                // Untag first: the tags sit in the class's fixed slots, so a new
+                // tag needs the slot of the one it replaces to be free.
+                for (int code = FalloutAV::sFirstSkill; code < FalloutAV::sFirstSkill + FalloutAV::sSkillCount; ++code)
+                    if (!chosen(code) && Services::isTagSkill(code))
+                        Services::setTagSkill(code, false);
                 for (int code = FalloutAV::sFirstSkill; code < FalloutAV::sFirstSkill + FalloutAV::sSkillCount; ++code)
                 {
-                    const bool tagged = std::find(tags.begin(), tags.end(), code) != tags.end();
-                    if (tagged != Services::isTagSkill(code))
-                        Services::setTagSkill(code, tagged);
-                    if (tagged)
-                        list += std::string(list.empty() ? "" : " ") + std::string(FalloutAV::getName(code));
+                    if (!chosen(code))
+                        continue;
+                    if (!Services::isTagSkill(code))
+                        Services::setTagSkill(code, true);
+                    list += std::string(list.empty() ? "" : " ") + std::string(FalloutAV::getName(code));
                 }
                 Log(Debug::Info) << "Fallout chargen: menu " << id << " done: tag skills " << list;
                 break;

@@ -25,15 +25,15 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutactorvalueextensions.hpp"
+#include "falloutchargenextensions.hpp"
 #include "falloutcommandextensions.hpp"
 #include "falloutconditions.hpp"
 #include "falloutdialogueextensions.hpp"
 #include "falloutfactionextensions.hpp"
 #include "falloutinventoryextensions.hpp"
-#include "falloutchargenextensions.hpp"
 #include "falloutmessageextensions.hpp"
-#include "falloutperkextensions.hpp"
 #include "falloutpackageextensions.hpp"
+#include "falloutperkextensions.hpp"
 #include <components/esm4/loadqust.hpp>
 
 #include "falloutquests.hpp"
@@ -391,6 +391,17 @@ namespace MWScript
                     runtime.pop();
                     FalloutQuests& quests = scripts().getQuests();
                     const ESM::RefId quest = resolve(record);
+                    if (!quests.isStarted())
+                    {
+                        // A scenario's console file runs before the quests
+                        // exist: do it once they start.
+                        scripts().queueConsoleSetStage(quest, stage, record);
+                        const std::string message
+                            = "fnvsetstage: " + record + " " + std::to_string(stage) + " queued until the quests start";
+                        runtime.getContext().report(message);
+                        Log(Debug::Info) << message;
+                        return;
+                    }
                     const bool found = quests.setStage(quest, stage);
                     const std::string message = "fnvsetstage: " + record + " " + std::to_string(stage)
                         + (found ? "" : " (no such stage)") + " -> " + quests.describe(quest);

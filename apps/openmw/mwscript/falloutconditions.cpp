@@ -33,15 +33,15 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
 
-#include "falloutconditionscommands.hpp"
 #include "falloutconditionschargen.hpp"
+#include "falloutconditionscommands.hpp"
 #include "falloutconditionsdialogue.hpp"
 #include "falloutconditionsfactions.hpp"
 #include "falloutconditionsintegration.hpp"
 #include "falloutconditionsinventory.hpp"
 #include "falloutconditionsmessages.hpp"
-#include "falloutconditionsperks.hpp"
 #include "falloutconditionspackages.hpp"
+#include "falloutconditionsperks.hpp"
 #include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
 

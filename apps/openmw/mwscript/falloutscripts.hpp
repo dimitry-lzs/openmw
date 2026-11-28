@@ -240,6 +240,10 @@ namespace MWScript
         /// Every quest's state: stages, objectives, running. The query
         /// interface for the rest of the engine is FalloutQuests'.
         FalloutQuests& getQuests() { return mQuestStates; }
+        /// The console's fnvsetstage before the quests have started (a
+        /// scenario's console file runs at launch): carried out right after
+        /// they start, in order.
+        void queueConsoleSetStage(const ESM::RefId& quest, int stage, std::string label);
         const FalloutQuests& getQuests() const { return mQuestStates; }
 
         /// Run a quest stage's log entry result script now, as the game does:
@@ -285,6 +289,13 @@ namespace MWScript
 
         void addReference(const MWWorld::Ptr& ptr);
         void startQuests();
+        struct QueuedSetStage
+        {
+            ESM::RefId mQuest;
+            int mStage = 0;
+            std::string mLabel;
+        };
+        std::vector<QueuedSetStage> mQueuedSetStages;
         void runQuestScripts(float duration);
         void readPlayerRecords();
         void refreshTarget(FalloutInstance& instance) const;

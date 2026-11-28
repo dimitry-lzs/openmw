@@ -133,7 +133,6 @@ namespace MWMechanics
         mTagsRead = false;
         mAbilities.clear();
         mPendingLevels.clear();
-        mRequests.clear();
         mStats = Stats();
     }
 
@@ -596,24 +595,6 @@ namespace MWMechanics
         return true;
     }
 
-    void FalloutPerks::requestCharGenMenu(const CharGenRequest& request)
-    {
-        mRequests.push_back(request);
-        Log(Debug::Info) << "Fallout perks: "
-                         << (request.mKind == CharGenRequest::Kind::Special ? "AddSPECIALPoints " : "AddTagSkills ")
-                         << request.mPoints << ": the character menu is asked for (" << mRequests.size()
-                         << " waiting for the menus)";
-    }
-
-    std::optional<FalloutPerks::CharGenRequest> FalloutPerks::takeCharGenRequest()
-    {
-        if (mRequests.empty())
-            return std::nullopt;
-        CharGenRequest request = mRequests.front();
-        mRequests.pop_front();
-        return request;
-    }
-
     std::string FalloutPerks::describe(const MWWorld::Ptr& actor)
     {
         build();
@@ -648,7 +629,6 @@ namespace MWMechanics
                 << pending->mQueued << " waiting)";
         else
             out << "\nno level-up pending";
-        out << "\ncharacter menu requests: " << mRequests.size();
         out << "\nmax carry weight " << formatNumber(getMaxCarryWeight(actor));
         return out.str();
     }

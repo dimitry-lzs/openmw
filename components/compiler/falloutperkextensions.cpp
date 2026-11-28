@@ -23,10 +23,5 @@ namespace Compiler
             Fallout::opcodeSetPlayerTagSkillExplicit); // 23
         extensions.registerFunction("isplayertagskill", 'l', "c", Fallout::opcodeIsPlayerTagSkill,
             Fallout::opcodeIsPlayerTagSkillExplicit); // 23
-        // The character menus with points to add (quest stage results).
-        extensions.registerInstruction("addspecialpoints", "l", Fallout::opcodeAddSpecialPoints,
-            Fallout::opcodeAddSpecialPointsExplicit); // 10
-        extensions.registerInstruction(
-            "addtagskills", "l", Fallout::opcodeAddTagSkills, Fallout::opcodeAddTagSkillsExplicit); // 1
     }
 }
