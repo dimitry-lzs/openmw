@@ -382,6 +382,10 @@ add_component_dir (falloutav
     actorvalue formulas profile sheet
     )
 
+add_component_dir (falloutinv
+    equipment inventory levelledlist
+    )
+
 add_component_dir (testharness
     script
     )

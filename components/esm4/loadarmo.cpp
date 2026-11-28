@@ -118,6 +118,24 @@ void ESM4::Armor::load(ESM4::Reader& reader)
             case ESM::fourCC("MIC2"):
                 reader.getZString(mMiniIconFemale);
                 break;
+            case ESM::fourCC("DNAM"):
+                // FO3: int16 rating, uint16 flags; FNV adds a float threshold and four more bytes.
+                // (TES5's 4-byte rating lands in mArmorRating's low half; nothing reads it there.)
+                if (subHdr.dataSize == 4 || subHdr.dataSize == 12)
+                {
+                    std::uint16_t flags = 0;
+                    reader.get(mArmorRating);
+                    reader.get(flags);
+                    if (subHdr.dataSize == 12)
+                    {
+                        std::uint32_t unknown = 0;
+                        reader.get(mDamageThreshold);
+                        reader.get(unknown);
+                    }
+                }
+                else
+                    reader.skipSubRecordData();
+                break;
             case ESM::fourCC("BMDT"):
                 if (subHdr.dataSize == 8) // FO3
                 {
@@ -198,7 +216,6 @@ void ESM4::Armor::load(ESM4::Reader& reader)
             case ESM::fourCC("KSIZ"):
             case ESM::fourCC("KWDA"):
             case ESM::fourCC("TNAM"):
-            case ESM::fourCC("DNAM"):
             case ESM::fourCC("BAMT"):
             case ESM::fourCC("BIDS"):
             case ESM::fourCC("ETYP"):

@@ -74,12 +74,20 @@ void ESM4::LevelledItem::load(ESM4::Reader& reader)
 
                 reader.adjustFormId(lvlo.item);
                 mLvlObject.push_back(lvlo);
+                mLvlObjectData.emplace_back();
                 break;
             }
+            case ESM::fourCC("COED"): // FO3/FONV: belongs to the LVLO before it
+                if (mLvlObjectData.empty())
+                    reader.skipSubRecordData();
+                else
+                    readItemStackData(reader, mLvlObjectData.back());
+                break;
+            case ESM::fourCC("LVLG"): // FO3/FONV
+                reader.getFormId(mChanceNoneGlobal);
+                break;
             case ESM::fourCC("LLCT"):
             case ESM::fourCC("OBND"): // FO3/FONV
-            case ESM::fourCC("COED"): // FO3/FONV
-            case ESM::fourCC("LVLG"): // FO3/FONV
             case ESM::fourCC("LLKC"): // FO4
             case ESM::fourCC("LVLM"): // FO4
             case ESM::fourCC("LVSG"): // FO4

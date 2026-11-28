@@ -50,6 +50,28 @@ namespace ESM4
         std::uint32_t count;
     };
 #pragma pack(pop)
+
+    class Reader;
+
+    /// COED (FO3/FNV): who owns an item stack and the condition it is in. It follows the CNTO
+    /// (NPC_, CREA, CONT) or the LVLO (LVLI) it belongs to.
+    struct ItemStackData
+    {
+        /// An NPC_ or a FACT; zero for no owner.
+        ESM::FormId mOwner;
+        /// The FormId of a GLOB when the owner is an NPC_, a faction rank otherwise, as the file
+        /// stores it (not adjusted to the load order: what it is depends on the owner's type).
+        std::uint32_t mGlobalOrRank = 0;
+        /// The item's health as a fraction of its full health.
+        float mCondition = 1.f;
+
+        /// Nothing the default stack does not already say.
+        bool isDefault() const { return mOwner.isZeroOrUnset() && mCondition == 1.f; }
+    };
+
+    /// Reads the current COED subrecord into @p data. A COED of any size but 12 bytes is skipped and
+    /// leaves @p data as it was. @return was it read?
+    bool readItemStackData(Reader& reader, ItemStackData& data);
 }
 
 #endif // ESM4_INVENTORY_H

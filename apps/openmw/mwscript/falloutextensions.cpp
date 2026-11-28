@@ -23,6 +23,7 @@
 
 #include "falloutactorvalueextensions.hpp"
 #include "falloutinterpretercontext.hpp"
+#include "falloutinventoryextensions.hpp"
 #include "falloutqueries.hpp"
 #include "falloutquests.hpp"
 #include "falloutscripts.hpp"
@@ -676,6 +677,7 @@ namespace MWScript
         interpreter.installSegment5<OpGetRandomPercent>(Codes::opcodeGetRandomPercent);
 
         installFalloutActorValueOpcodes(interpreter);
+        installFalloutInventoryOpcodes(interpreter);
         interpreter.installSegment5<OpSetStage>(Codes::opcodeSetStage);
         interpreter.installSegment5<OpGetStage>(Codes::opcodeGetStage);
         interpreter.installSegment5<OpGetStageDone>(Codes::opcodeGetStageDone);
