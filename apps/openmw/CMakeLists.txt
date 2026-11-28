@@ -61,6 +61,7 @@ add_openmw_dir (mwscript
     falloutscripts falloutinterpretercontext falloutextensions falloutdebugextensions falloutquests falloutqueries
     falloutconditions falloutconditionsintegration
     falloutactorvalueextensions
+    falloutdialogue falloutdialogueruntime falloutdialogueextensions falloutconditionsdialogue
     )
 
 add_openmw_dir (mwlua

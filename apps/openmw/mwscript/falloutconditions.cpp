@@ -32,6 +32,7 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
 
+#include "falloutconditionsdialogue.hpp"
 #include "falloutconditionsintegration.hpp"
 #include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
@@ -625,6 +626,16 @@ namespace MWScript
             return call.unanswered("awaits the actor values runtime");
         }
 
+        std::optional<double> fnGetTalkedToPC(const Call& call)
+        {
+            return DialogueConditions::getTalkedToPC(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnIsTalking(const Call& call)
+        {
+            return DialogueConditions::isTalking(call.scripts(), call.mRunOn);
+        }
+
         using A = ConditionAnswerer;
 
         // Sorted by index. Indices and names: ESM4::getConditionFunctions().
@@ -639,6 +650,7 @@ namespace MWScript
             { 35, A::Engine, true, fnGetDisabled }, // GetDisabled
             { 46, A::Engine, true, fnGetDead }, // GetDead
             { 47, A::Engine, true, fnGetItemCount }, // GetItemCount
+            { 50, A::Dialogue, true, fnGetTalkedToPC }, // GetTalkedToPC
             { 53, A::Engine, false, fnGetScriptVariable }, // GetScriptVariable
             { 56, A::Quests, false, fnGetQuestRunning }, // GetQuestRunning
             { 58, A::Quests, false, fnGetStage }, // GetStage
@@ -659,6 +671,7 @@ namespace MWScript
             { 84, A::Engine, false, fnGetDeadCount }, // GetDeadCount
             { 131, A::Engine, false, fnGetPCIsSex }, // GetPCIsSex
             { 136, A::Engine, true, fnGetIsReference }, // GetIsReference
+            { 141, A::Dialogue, true, fnIsTalking }, // IsTalking
             { 170, A::Engine, false, fnGetDayOfWeek }, // GetDayOfWeek
             { 277, A::ActorValues, true, fnGetBaseActorValue }, // GetBaseActorValue
             { 286, A::Engine, true, fnIsSneaking }, // IsSneaking
@@ -717,6 +730,8 @@ namespace MWScript
                 return "quests (integration)";
             case ConditionAnswerer::ActorValues:
                 return "actor values (integration)";
+            case ConditionAnswerer::Dialogue:
+                return "dialogue";
             case ConditionAnswerer::Nobody:
                 return "nobody yet";
         }

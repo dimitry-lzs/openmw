@@ -15,6 +15,7 @@
 #include <components/compiler/scanner.hpp>
 #include <components/esm/refid.hpp>
 #include <components/esm4/loadglob.hpp>
+#include <components/esm4/loadinfo.hpp>
 #include <components/esm4/loadqust.hpp>
 #include <components/esm4/loadscpt.hpp>
 #include <components/esm4/reader.hpp>
@@ -142,15 +143,21 @@ namespace
 
     /// Reads the scripts and, from the same pass, the editor ids and globals the
     /// context has to answer for.
-    std::vector<ESM4::Script> readScripts(
-        const std::filesystem::path& path, CorpusContext& context, std::vector<ESM4::Quest>* quests = nullptr)
+    std::vector<ESM4::Script> readScripts(const std::filesystem::path& path, CorpusContext& context,
+        std::vector<ESM4::Quest>* quests = nullptr, std::vector<ESM4::DialogInfo>* infos = nullptr)
     {
         std::vector<ESM4::Script> scripts;
         ESM4::Reader reader(Files::openBinaryInputFileStream(path), path, nullptr, nullptr);
         ESM4::ReaderUtils::readAll(
             reader,
-            [&scripts, &context, quests](ESM4::Reader& r) {
+            [&scripts, &context, quests, infos](ESM4::Reader& r) {
                 const std::uint32_t type = r.hdr().record.typeId;
+                if (type == ESM4::REC_INFO && infos != nullptr)
+                {
+                    r.getRecordData();
+                    infos->emplace_back().load(r);
+                    return true;
+                }
                 if (type == ESM4::REC_QUST && quests != nullptr)
                 {
                     r.getRecordData();
@@ -425,6 +432,101 @@ namespace
         EXPECT_EQ(entries, 969u);
         EXPECT_EQ(withCompiled, 694u);
         EXPECT_LE(failures.size(), 5u);
+    }
+
+    TEST(FalloutCorpusTest, shouldCompileEveryDialogueResultScript)
+    {
+        const auto path = findEsm("FalloutNV.esm");
+        if (!path)
+            GTEST_SKIP() << "OPENFALLOUT_DATA_DIR is not set to a directory holding FalloutNV.esm";
+
+        CorpusContext context;
+        std::vector<ESM4::DialogInfo> infos;
+        const std::vector<ESM4::Script> scripts = readScripts(*path, context, nullptr, &infos);
+        for (const ESM4::Script& script : scripts)
+            for (const ESM4::ScriptLocalVariableData& local : script.mScript.localVarData)
+                context.addDeclaredLocal(local.variableName,
+                    script.mScript.getVariableType(local) == ESM4::ScriptVariableType::Float ? 'f' : 'l');
+
+        Compiler::Extensions extensions;
+        Compiler::registerFalloutExtensions(extensions);
+        context.setExtensions(&extensions);
+        CountingErrorHandler errorHandler;
+
+        const std::map<std::string, int> missingFromScripts = context.getMissingFunctions();
+        auto missingCalls = [&context] {
+            std::size_t count = 0;
+            for (const auto& [name, calls] : context.getMissingFunctions())
+                count += calls;
+            return count;
+        };
+        // Only what the GECK compiled runs, so that is what counts.
+        std::size_t total = 0, compiled = 0, degraded = 0, empty = 0;
+        std::map<std::string, std::size_t> failures;
+        std::vector<std::string> examples;
+        for (const ESM4::DialogInfo& info : infos)
+        {
+            for (const ESM4::ScriptDefinition* script : { &info.mScript, &info.mEndScript })
+            {
+                if (script->compiledScript.empty() || script->scriptSource.empty())
+                    continue;
+                ++total;
+                const std::size_t missingBefore = missingCalls();
+                errorHandler.reset();
+                Compiler::FalloutFragment fragment;
+                bool read = false;
+                try
+                {
+                    read = Compiler::compileFalloutFragment(script->scriptSource, errorHandler, context, fragment);
+                }
+                catch (const std::exception&)
+                {
+                    read = false;
+                }
+                if (!read || !errorHandler.isGood())
+                {
+                    const std::string error
+                        = errorHandler.getErrors().empty() ? "threw" : errorHandler.getErrors().front();
+                    if (++failures[error] == 1 && examples.size() < 20)
+                        examples.push_back(info.mEditorId + (script == &info.mScript ? " begin: " : " end: ") + error);
+                    continue;
+                }
+                if (fragment.mProgram.mInstructions.empty())
+                    ++empty;
+                else if (missingCalls() != missingBefore)
+                    ++degraded;
+                else
+                    ++compiled;
+            }
+        }
+        std::size_t failed = 0;
+        for (const auto& [error, count] : failures)
+            failed += count;
+        std::cout << "\nDialogue result scripts (FalloutNV.esm): " << infos.size() << " INFOs, " << total
+                  << " result scripts compiled by the GECK\n"
+                  << "  " << compiled << " compiled with every call implemented\n"
+                  << "  " << degraded << " compiled with at least one call unimplemented\n"
+                  << "  " << empty << " compiled to nothing\n"
+                  << "  " << failed << " could not be read\n";
+        for (const std::string& example : examples)
+            std::cout << "    " << example << "\n";
+        std::vector<std::pair<std::string, int>> missing;
+        for (const auto& [name, calls] : context.getMissingFunctions())
+        {
+            const auto before = missingFromScripts.find(name);
+            const int fromFragments = calls - (before == missingFromScripts.end() ? 0 : before->second);
+            if (fromFragments > 0)
+                missing.emplace_back(name, fromFragments);
+        }
+        std::sort(missing.begin(), missing.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+        std::cout << "  unimplemented calls in them, most used first:";
+        for (std::size_t i = 0; i < std::min<std::size_t>(20, missing.size()); ++i)
+            std::cout << " " << missing[i].first << " " << missing[i].second;
+        std::cout << "\n" << std::endl;
+
+        EXPECT_EQ(infos.size(), 23247u);
+        EXPECT_GT(total, 7000u);
+        EXPECT_LE(failed, total / 100);
     }
 
     TEST(FalloutCorpusTest, shouldCompileTheAddOnScriptsToo)

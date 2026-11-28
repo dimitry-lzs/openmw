@@ -21,16 +21,20 @@
 #include <components/esm3/loadpgrd.hpp>
 #include <components/esm3/loadskil.hpp>
 #include <components/esm4/loadachr.hpp>
+#include <components/esm4/loadavif.hpp>
 #include <components/esm4/loadcell.hpp>
+#include <components/esm4/loaddial.hpp>
 #include <components/esm4/loadflst.hpp>
 #include <components/esm4/loadglob.hpp>
 #include <components/esm4/loadidle.hpp>
 #include <components/esm4/loadinfo.hpp>
 #include <components/esm4/loadland.hpp>
 #include <components/esm4/loadnavm.hpp>
+#include <components/esm4/loadperk.hpp>
 #include <components/esm4/loadqust.hpp>
 #include <components/esm4/loadrefr.hpp>
 #include <components/esm4/loadscpt.hpp>
+#include <components/esm4/loadvtyp.hpp>
 #include <components/misc/rng.hpp>
 #include <components/misc/strings/algorithm.hpp>
 

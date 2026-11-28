@@ -556,6 +556,12 @@ namespace Compiler
             extensions.registerInstruction("fnvquest", "c", FalloutDebug::opcodeQuestState);
             extensions.registerInstruction("fnvsetstage", "cl", FalloutDebug::opcodeQuestSetStage);
             extensions.registerInstruction("fnvquests", "", FalloutDebug::opcodeQuestList);
+            extensions.registerInstruction("fnvtalk", "cc", FalloutDebug::opcodeDialogueTalk);
+            extensions.registerInstruction("fnvchoices", "", FalloutDebug::opcodeDialogueChoices);
+            extensions.registerInstruction("fnvchoose", "l", FalloutDebug::opcodeDialogueChoose);
+            extensions.registerInstruction("fnvdialogue", "ccc", FalloutDebug::opcodeDialogueExplain);
+            extensions.registerInstruction("fnvsayto", "ccc", FalloutDebug::opcodeDialogueSayTo);
+            extensions.registerInstruction("fnvbye", "", FalloutDebug::opcodeDialogueBye);
         }
     }
 

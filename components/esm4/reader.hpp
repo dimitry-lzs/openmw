@@ -268,6 +268,9 @@ namespace ESM4
 
         const GroupTypeHeader& grp(std::size_t pos = 0) const;
 
+        /// How many groups the reader is inside; grp() needs at least one.
+        std::size_t groupDepth() const { return mCtx.groupStack.size(); }
+
         // The object setting up this reader needs to supply the file's load order index
         // so that the formId's in this file can be adjusted with the file (i.e. mod) index.
         void setModIndex(std::uint32_t index) { mCtx.modIndex = index; }

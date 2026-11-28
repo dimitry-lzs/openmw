@@ -31,6 +31,9 @@ namespace MWScript
         /// Actor values and level: wired to the actor values runtime at
         /// integration (falloutconditionsintegration.cpp).
         ActorValues,
+        /// Topics and INFOs: the dialogue runtime
+        /// (falloutconditionsdialogue.cpp).
+        Dialogue,
         /// The engine has nothing to answer it with yet.
         Nobody,
     };

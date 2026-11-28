@@ -39,23 +39,51 @@ namespace ESM4
     class Reader;
     class Writer;
 
+    /// INFC/INFX: an INFO of another topic that this topic also says, for one
+    /// of its quests, and where it goes among that quest's own INFOs.
+    struct DialogueInfoLink
+    {
+        ESM::FormId mInfo;
+        /// -1, or past the end: after the quest's own INFOs.
+        std::int32_t mIndex = -1;
+    };
+
+    /// One QSTI: a quest this topic has INFOs for, and the INFOs of other
+    /// topics linked in for it.
+    struct DialogueQuest
+    {
+        ESM::FormId mQuest;
+        std::vector<DialogueInfoLink> mLinks;
+    };
+
     struct Dialogue
     {
+        enum Flags
+        {
+            Flag_Rumors = 0x01,
+            /// FO3/FONV: the player knows the topic from the start.
+            Flag_TopLevel = 0x02,
+        };
+
         ESM::FormId mId; // from the header
         std::uint32_t mFlags; // from the header, see enum type RecordFlag for details
 
         std::string mEditorId;
         std::vector<ESM::FormId> mQuests;
         std::vector<ESM::FormId> mQuestsRemoved; // FONV only?
+        /// Every QSTI in record order, with the links that follow it.
+        std::vector<DialogueQuest> mQuestInfos;
         std::string mTopicName;
 
-        std::string mTextDumb; // FIXME: temp name
+        /// TDUM: what a player of low intelligence says instead of the name.
+        std::string mTextDumb;
 
-        bool mDoAllBeforeRepeat; // TES5 only
-        std::uint8_t mDialType; // DialType
-        std::uint8_t mDialFlags; // FO3/FONV: 0x1 rumours, 0x2 top-level
+        bool mDoAllBeforeRepeat = false; // TES5 only
+        std::uint8_t mDialType = 0; // DialType
+        std::uint8_t mDialFlags = 0; // FO3/FONV: 0x1 rumours, 0x2 top-level
 
-        float mPriority;
+        /// The game's default when PNAM is missing is 50.
+        float mPriority = 50.f;
 
         void load(ESM4::Reader& reader);
         // void save(ESM4::Writer& writer) const;

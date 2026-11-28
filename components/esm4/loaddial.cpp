@@ -37,6 +37,9 @@ void ESM4::Dialogue::load(ESM4::Reader& reader)
     mId = reader.getFormIdFromHeader();
     mFlags = reader.hdr().record.flags;
 
+    // The quest INFC/INFX links belong to: the one the last QSTI named.
+    DialogueQuest* lastQuest = nullptr;
+
     while (reader.getSubRecordHeader())
     {
         const ESM4::SubRecordHeader& subHdr = reader.subRecordHeader();
@@ -49,11 +52,67 @@ void ESM4::Dialogue::load(ESM4::Reader& reader)
                 reader.getLocalizedString(mTopicName);
                 break;
             case ESM::fourCC("QSTI"):
-                reader.getFormId(mQuests.emplace_back());
+            {
+                if (subHdr.dataSize != 4)
+                {
+                    reader.skipSubRecordData();
+                    break;
+                }
+                ESM::FormId quest;
+                reader.getFormId(quest);
+                mQuests.push_back(quest);
+                // A quest named twice is the same entry, as the game keeps one
+                // list of INFOs per quest.
+                lastQuest = nullptr;
+                for (DialogueQuest& entry : mQuestInfos)
+                    if (entry.mQuest == quest)
+                        lastQuest = &entry;
+                if (lastQuest == nullptr)
+                {
+                    lastQuest = &mQuestInfos.emplace_back();
+                    lastQuest->mQuest = quest;
+                }
                 break;
+            }
             case ESM::fourCC("QSTR"): // Seems never used in TES4
                 reader.getFormId(mQuestsRemoved.emplace_back());
                 break;
+            case ESM::fourCC("INFC"): // FONV info connection
+            {
+                if (subHdr.dataSize != 4 || lastQuest == nullptr)
+                {
+                    reader.skipSubRecordData();
+                    break;
+                }
+                DialogueInfoLink link;
+                reader.getFormId(link.mInfo);
+                lastQuest->mLinks.push_back(link);
+                break;
+            }
+            case ESM::fourCC("INFX"): // FONV info index, for the INFC before it
+            {
+                if (subHdr.dataSize != 4 || lastQuest == nullptr || lastQuest->mLinks.empty())
+                {
+                    reader.skipSubRecordData();
+                    break;
+                }
+                std::int32_t index = -1;
+                reader.get(index);
+                std::vector<DialogueInfoLink>& links = lastQuest->mLinks;
+                links.back().mIndex = index;
+                // The same INFO linked again moves the first link rather than
+                // adding a second.
+                for (std::size_t i = 0; i + 1 < links.size(); ++i)
+                {
+                    if (links[i].mInfo == links.back().mInfo)
+                    {
+                        links[i].mIndex = index;
+                        links.pop_back();
+                        break;
+                    }
+                }
+                break;
+            }
             case ESM::fourCC("DATA"):
             {
                 if (subHdr.dataSize == 4) // TES5
@@ -75,14 +134,15 @@ void ESM4::Dialogue::load(ESM4::Reader& reader)
                 break;
             }
             case ESM::fourCC("PNAM"):
-                reader.get(mPriority);
+                if (subHdr.dataSize == 4)
+                    reader.get(mPriority);
+                else
+                    reader.skipSubRecordData();
                 break; // FO3/FONV
             case ESM::fourCC("TDUM"):
                 reader.getZString(mTextDumb);
                 break; // FONV
             case ESM::fourCC("SCRI"):
-            case ESM::fourCC("INFC"): // FONV info connection
-            case ESM::fourCC("INFX"): // FONV info index
             case ESM::fourCC("QNAM"): // TES5
             case ESM::fourCC("BNAM"): // TES5
             case ESM::fourCC("SNAM"): // TES5

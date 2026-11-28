@@ -11,6 +11,7 @@
 #include <components/esm4/loadarma.hpp>
 #include <components/esm4/loadarmo.hpp>
 #include <components/esm4/loadaspc.hpp>
+#include <components/esm4/loadavif.hpp>
 #include <components/esm4/loadbook.hpp>
 #include <components/esm4/loadbptd.hpp>
 #include <components/esm4/loadcell.hpp>
@@ -56,6 +57,7 @@
 #include <components/esm4/loadnpc.hpp>
 #include <components/esm4/loadotft.hpp>
 #include <components/esm4/loadpack.hpp>
+#include <components/esm4/loadperk.hpp>
 #include <components/esm4/loadpgrd.hpp>
 #include <components/esm4/loadpgre.hpp>
 #include <components/esm4/loadpwat.hpp>
@@ -78,6 +80,7 @@
 #include <components/esm4/loadtes4.hpp>
 #include <components/esm4/loadtree.hpp>
 #include <components/esm4/loadtxst.hpp>
+#include <components/esm4/loadvtyp.hpp>
 #include <components/esm4/loadweap.hpp>
 #include <components/esm4/loadwrld.hpp>
 

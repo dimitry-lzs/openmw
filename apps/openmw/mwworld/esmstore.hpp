@@ -92,6 +92,10 @@ namespace ESM4
     struct Door;
     struct Eyes;
     struct DialogInfo;
+    struct Dialogue;
+    struct ActorValueInfo;
+    struct Perk;
+    struct VoiceType;
     struct Flora;
     struct FormIdList;
     struct Furniture;
@@ -166,7 +170,9 @@ namespace MWWorld
             Store<ESM4::StaticCollection>, Store<ESM4::Terminal>, Store<ESM4::TextureSet>, Store<ESM4::Tree>,
             Store<ESM4::Weapon>, Store<ESM4::World>,
             // Fallout actor values: class tag skills and attribute weights, and the formulas' settings
-            Store<ESM4::Class>, Store<ESM4::GameSetting>>;
+            Store<ESM4::Class>, Store<ESM4::GameSetting>,
+            // Fallout dialogue: topics, and the names skill and perk checks show
+            Store<ESM4::Dialogue>, Store<ESM4::ActorValueInfo>, Store<ESM4::Perk>, Store<ESM4::VoiceType>>;
 
     private:
         static void logScriptStore(const Store<ESM4::Script>& scripts);

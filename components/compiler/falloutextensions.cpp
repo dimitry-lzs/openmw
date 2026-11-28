@@ -123,5 +123,20 @@ namespace Compiler
         extensions.registerFunction(
             "isincombat", 'l', "", Fallout::opcodeIsInCombat, Fallout::opcodeIsInCombatExplicit); // 13
         extensions.registerFunction("getbuttonpressed", 'l', "", Fallout::opcodeGetButtonPressed); // 2
+
+        // Dialogue. Counts are call sites in FalloutNV.esm's SCPT sources,
+        // stage and INFO result scripts (tools/fnv-dialogue-census.py --calls).
+        // SayTo <target> <topic> [force subtitle] [no head tracking]
+        extensions.registerInstruction("sayto", "cc/ll", Fallout::opcodeSayTo, Fallout::opcodeSayToExplicit); // 693
+        // Say <topic> [force subtitle] [actor] [no head tracking]
+        extensions.registerInstruction("say", "c/lcl", Fallout::opcodeSay, Fallout::opcodeSayExplicit); // 155
+        // StartConversation <target> [topic] [speaker location] [target location] [head track] [move]
+        extensions.registerInstruction("startconversation", "c/cccll", Fallout::opcodeStartConversation,
+            Fallout::opcodeStartConversationExplicit); // 93
+        extensions.registerInstruction("addtopic", "c", Fallout::opcodeAddTopic); // 9
+        extensions.registerFunction(
+            "gettalkedtopc", 'l', "", Fallout::opcodeGetTalkedToPC, Fallout::opcodeGetTalkedToPCExplicit); // 12
+        extensions.registerFunction(
+            "istalking", 'l', "", Fallout::opcodeIsTalking, Fallout::opcodeIsTalkingExplicit); // 23
     }
 }
