@@ -38,6 +38,7 @@
 #include "falloutconditionsintegration.hpp"
 #include "falloutconditionsinventory.hpp"
 #include "falloutconditionsmessages.hpp"
+#include "falloutconditionsperks.hpp"
 #include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
 
@@ -654,6 +655,16 @@ namespace MWScript
             return DialogueConditions::isTalking(call.scripts(), call.mRunOn);
         }
 
+        std::optional<double> fnHasPerk(const Call& call)
+        {
+            return ConditionPerks::hasPerk(call.mRunOn, call.form(0), call.intParam(1));
+        }
+
+        std::optional<double> fnIsPlayerTagSkill(const Call& call)
+        {
+            return ConditionPerks::isPlayerTagSkill(call.mRunOn, call.intParam(0));
+        }
+
         using A = ConditionAnswerer;
 
         // Sorted by index. Indices and names: ESM4::getConditionFunctions().
@@ -721,8 +732,10 @@ namespace MWScript
             { 421, A::Quests, false, fnGetObjectiveDisplayed }, // GetObjectiveDisplayed
             { 427, A::Engine, true, fnGetIsVoiceType }, // GetIsVoiceType
             { 431, A::ActorValues, true, fnGetHealthPercentage }, // GetHealthPercentage
+            { 449, A::Perks, true, fnHasPerk }, // HasPerk
             { 450, A::Factions, true, fnGetFactionRelation }, // GetFactionRelation
             { 460, A::Factions, true, fnGetActorFactionPlayerEnemy }, // GetActorFactionPlayerEnemy
+            { 462, A::Perks, true, fnIsPlayerTagSkill }, // IsPlayerTagSkill
             { 495, A::ActorValues, true, fnGetPermanentActorValue }, // GetPermanentActorValue
             { 500, A::Inventory, true, fnGetWeaponHealthPerc }, // GetWeaponHealthPerc
             { 523, A::Engine, false, fnFalse }, // IsPS3
@@ -776,6 +789,8 @@ namespace MWScript
                 return "factions";
             case ConditionAnswerer::Dialogue:
                 return "dialogue";
+            case ConditionAnswerer::Perks:
+                return "perks";
             case ConditionAnswerer::Nobody:
                 return "nobody yet";
         }

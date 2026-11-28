@@ -48,9 +48,10 @@ namespace MWMechanics::FalloutActorValues
 
     FalloutAV::Sheet& getPlayerSheet();
     int getPlayerLevel();
-    /// RewardXP: experience for the player. Reaching the next threshold levels
-    /// the player up (the level-up menu, with its skill points and perk, is not
-    /// there yet: that is logged).
+    /// RewardXP: experience for the player, through the perks' Adjust
+    /// Experience Points. Reaching the next threshold levels the player up and
+    /// leaves a level-up pending in MWMechanics::FalloutPerks (skill points, a
+    /// perk) for the level-up menu.
     void rewardExperience(int amount);
     /// RewardKarma: karma for the player, which scripts may not set directly.
     void rewardKarma(float amount);

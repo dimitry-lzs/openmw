@@ -576,6 +576,12 @@ namespace Compiler
             extensions.registerInstruction("fnvdialogue", "ccc", FalloutDebug::opcodeDialogueExplain);
             extensions.registerInstruction("fnvsayto", "ccc", FalloutDebug::opcodeDialogueSayTo);
             extensions.registerInstruction("fnvbye", "", FalloutDebug::opcodeDialogueBye);
+            extensions.registerInstruction("fnvperks", "c", FalloutDebug::opcodePerks);
+            extensions.registerInstruction("fnvperkchoices", "c", FalloutDebug::opcodePerkChoices);
+            extensions.registerInstruction("fnvperkcall", "cccl", FalloutDebug::opcodePerkCall);
+            extensions.registerInstruction("fnvperkentry", "clf", FalloutDebug::opcodePerkEntryPoint);
+            extensions.registerInstruction("fnvlevelup", "ccl", FalloutDebug::opcodeLevelUp);
+            extensions.registerInstruction("fnvtagskill", "cl", FalloutDebug::opcodeTagSkill);
         }
     }
 

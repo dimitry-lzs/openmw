@@ -76,6 +76,11 @@ namespace FalloutAV
         /// The player's level (and any actor's, for SetLevel-like changes).
         void setLevel(int level);
 
+        /// Tag or untag a skill (the player's tag skills, which scripts and
+        /// the character menus change): a tagged skill derives with the tag
+        /// bonus. Nothing for a code that is not a skill.
+        void setTagSkill(int code, bool tagged);
+
         float getBase(int code) const;
         float getPermanent(int code) const;
         float getCurrent(int code) const;

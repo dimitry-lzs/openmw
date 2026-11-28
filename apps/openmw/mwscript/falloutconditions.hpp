@@ -41,6 +41,9 @@ namespace MWScript
         /// Topics and INFOs: the dialogue runtime
         /// (falloutconditionsdialogue.cpp).
         Dialogue,
+        /// Perks and tag skills: MWMechanics::FalloutPerks
+        /// (falloutconditionsperks.cpp).
+        Perks,
         /// The engine has nothing to answer it with yet.
         Nobody,
     };

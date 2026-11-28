@@ -730,6 +730,22 @@ namespace Compiler
         const int opcodeGetReputation = 0x3000733;
         const int opcodeGetReputationPct = 0x3000734;
         const int opcodeGetReputationThreshold = 0x3000735;
+        // Perks, tag skills and levelling (segment 5, 0x3000a00-0x3000aff;
+        // with optional arguments segment 3, 0x22a00-0x22aff)
+        const int opcodeAddPerk = 0x22a00;
+        const int opcodeAddPerkExplicit = 0x22a01;
+        const int opcodeRemovePerk = 0x22a02;
+        const int opcodeRemovePerkExplicit = 0x22a03;
+        const int opcodeHasPerk = 0x22a04;
+        const int opcodeHasPerkExplicit = 0x22a05;
+        const int opcodeSetPlayerTagSkill = 0x3000a00;
+        const int opcodeSetPlayerTagSkillExplicit = 0x3000a01;
+        const int opcodeIsPlayerTagSkill = 0x3000a02;
+        const int opcodeIsPlayerTagSkillExplicit = 0x3000a03;
+        const int opcodeAddSpecialPoints = 0x3000a04;
+        const int opcodeAddSpecialPointsExplicit = 0x3000a05;
+        const int opcodeAddTagSkills = 0x3000a06;
+        const int opcodeAddTagSkillsExplicit = 0x3000a07;
         // ... and those with optional arguments (segment 3, 0x22700-0x227ff)
         const int opcodeSetEnemy = 0x22700;
         const int opcodeSetAlly = 0x22701;
@@ -793,6 +809,13 @@ namespace Compiler
         // Inventories (0x3000440-0x300044f)
         const int opcodeInventory = 0x3000440;
         const int opcodeInventoryCall = 0x3000441;
+        // Perks (0x3000480-0x300048f)
+        const int opcodePerks = 0x3000480;
+        const int opcodePerkChoices = 0x3000481;
+        const int opcodePerkCall = 0x3000482;
+        const int opcodePerkEntryPoint = 0x3000483;
+        const int opcodeLevelUp = 0x3000484;
+        const int opcodeTagSkill = 0x3000485;
         // Dialogue (0x3000430-0x300043f)
         const int opcodeDialogueTalk = 0x3000430;
         const int opcodeDialogueChoices = 0x3000431;

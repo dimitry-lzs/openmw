@@ -66,6 +66,7 @@ add_openmw_dir (mwscript
     falloutfactionextensions falloutconditionsfactions
     falloutinventoryextensions falloutconditionsinventory
     falloutdialogue falloutdialogueruntime falloutdialogueextensions falloutconditionsdialogue
+    falloutperkextensions falloutconditionsperks
     )
 
 add_openmw_dir (mwlua
@@ -119,6 +120,7 @@ add_openmw_dir (mwmechanics
     falloutactorvalues
     falloutfactions
     falloutinventory
+    falloutperks
     )
 
 add_openmw_dir (mwstate

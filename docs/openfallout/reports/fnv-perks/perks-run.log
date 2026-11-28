@@ -1,0 +1,530 @@
+[13:04:15.606 I]   ALC Version: 1.1
+[13:04:15.606 I]   ALC Extensions: ALC_ENUMERATE_ALL_EXT ALC_ENUMERATION_EXT ALC_EXT_CAPTURE ALC_EXT_debug ALC_EXT_DEDICATED ALC_EXT_direct_context ALC_EXT_disconnect ALC_EXT_EFX ALC_EXT_thread_local_context ALC_SOFT_device_clock ALC_SOFT_HRTF ALC_SOFT_loopback ALC_SOFT_loopback_bformat ALC_SOFT_output_limiter ALC_SOFT_output_mode ALC_SOFT_pause_device ALC_SOFT_reopen_device ALC_SOFT_system_events
+[13:04:15.627 I]   Vendor: OpenAL Community
+[13:04:15.627 I]   Renderer: OpenAL Soft
+[13:04:15.627 I]   Version: 1.1 ALSOFT 
+[13:04:15.627 I]   Extensions: AL_EXT_ALAW AL_EXT_BFORMAT AL_EXT_debug AL_EXT_direct_context AL_EXT_DOUBLE AL_EXT_EXPONENT_DISTANCE AL_EXT_FLOAT32 AL_EXT_IMA4 AL_EXT_LINEAR_DISTANCE AL_EXT_MCFORMATS AL_EXT_MULAW AL_EXT_MULAW_BFORMAT AL_EXT_MULAW_MCFORMATS AL_EXT_OFFSET AL_EXT_source_distance_model AL_EXT_SOURCE_RADIUS AL_EXT_STATIC_BUFFER AL_EXT_STEREO_ANGLES AL_LOKI_quadriphonic AL_SOFT_bformat_ex AL_SOFT_bformat_hoa AL_SOFT_block_alignment AL_SOFT_buffer_length_query AL_SOFT_callback_buffer AL_SOFTX_convolution_effect AL_SOFT_deferred_updates AL_SOFT_direct_channels AL_SOFT_direct_channels_remix AL_SOFT_effect_target AL_SOFT_events AL_SOFT_gain_clamp_ex AL_SOFTX_hold_on_disconnect AL_SOFT_loop_points AL_SOFTX_map_buffer AL_SOFT_MSADPCM AL_SOFT_source_latency AL_SOFT_source_length AL_SOFTX_source_panning AL_SOFT_source_resampler AL_SOFT_source_spatialize AL_SOFT_source_start_delay AL_SOFT_UHJ AL_SOFT_UHJ_ex
+[13:04:15.628 I]   Dimitry’s AirPods Pro  MacBook Air Speakers
+[13:04:15.629 I]   Built-In HRTF
+[13:04:34.288 I] Fallout actor values: the player's from Player (FormId:0x2000007), level 1, health 200
+[13:04:34.759 I] Test harness: frame 2, console: tm
+[13:04:36.540 I] Test harness: frame 20, console: fnvperks player
+[13:04:36.541 I] Fallout perks: 176 perks; 1 of the settings from the game files: iLevelsPerPerk 2, iTraitMenuMaxNumTraits 2, bHideUnavailablePerks 0
+[13:04:36.541 I] fnvperks player: perks (0):
+[13:04:36.541 I] entry points in effect:
+[13:04:36.541 I] abilities recorded (0):
+[13:04:36.541 I] tag skills: - - - - (0)
+[13:04:36.541 I] no level-up pending
+[13:04:36.570 I] Test harness: frame 22, console: fnvconditions "0x2175766" "DocMitchellREF" "player"
+[13:04:36.571 I] fnvconditions: INFO 0x2175766, 11 conditions, subject docmitchellref, target player
+[13:04:36.572 I]   [10] HasPerk(FormId:0x20ed568, 0) on target == 1.00  [perks] -> 0.00 vs 1.00: false
+[13:04:36.572 I] fnvconditions: 0x2175766 is FALSE, 11 items evaluated
+[13:04:36.583 I] Test harness: frame 23, console: fnvdialogue GREETING DocMitchellREF player
+[13:04:36.609 I]   vDialogueTestaclesDebug -: quest not running or its conditions false
+[13:04:36.609 I]   VMS37 02137b83 "{Angry}Die, NCR filth!": conditions
+[13:04:36.609 I]   VMS37 02137b84 "{Peaceful, accepting}Thank you for your advice. You've helped me see m": conditions
+[13:04:36.609 I]   VMS37 02137b85 "{Battle cry}Flails of God!": conditions
+[13:04:36.609 I]   VMS37 02137b86 "{Suspicious}Who are you? How did you find this place?": conditions
+[13:04:36.609 I]   VMS37 02137b87 "{Resigned}Back again. What now?": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020a471e "Welcome to Novac. It's not very exciting here, but the people are frie": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd887 "I'm going to make my way to that little town we talked about.": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 02155dac "Welcome to Novac. It's not very exciting here, but the people are frie": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd87d "Hey! Over here! Are you listening?": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd87e "All right, Smoothskin, I'm letting you in. You better watch yourself. ": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd888 "What's the problem, smoothskin? Lost your way?": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020ce9f0 "Hello? Who's down there?": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cecfa "Stop messing around with the intercom, smoothskin.": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd87f "God, but are you ugly! Get upstairs and talk to Jason before I throw u": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 02080837 "Go bother Jason, smoothskin. I don't like having you around.": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 02080838 "Have you found the components we discussed?": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020ce9ef "Have you found the components we discussed?": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 0208083a "Have you found the components we discussed? The sooner we get this ove": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd880 "Jason says that I am to cooperate with you on the final tasks necessar": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd881 "Are you ready to get started? Those rockets aren't going to launch the": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cede7 "It is almost time for the great Journey!": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cedeb "Not now! It is almost time for the Great Journey!": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 0214e370 "It is almost time for the great Journey!": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd883 "Nice enough speech, I guess.": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd884 "Did you hear him? As though some fancy speech can make what they did t": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd885 "Did you hear him? My god, you were right all along. I'm no ghoul! They": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cede8 "Go launch the rockets. Don't worry about me.": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd886 "Leave me alone.": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 020cd882 "Did you bring the items we discussed? The sooner I send them on their ": conditions
+[13:04:36.609 I]   VDialogueChrisHaversam 0216657b "{Placeholder for Top Level Topics}": conditions
+[13:04:36.609 I]   VMS38 02134946 "I'd remember if I had seen you here before, I'm sure of it... {pauses ": conditions
+[13:04:36.609 I]   VMS38 02134947 "Welcome back, stranger.": conditions
+[13:04:36.609 I]   VMS38 02134948 "<Placeholder Greeting for Successful Quest Returns>": conditions
+[13:04:36.609 I]   VMS38 021595fb "{Welcoming, to one of her own}Greetings, Hunter of The Thorn.": conditions
+[13:04:36.609 I]   VMS38 02134fd1 "The crowds are waiting for you, stranger. Show us your best.": conditions
+[13:04:36.609 I]   VMS38 02134fd2 "{Slight irritation}It's time for blood, not talk. Find me after the fi": conditions
+[13:04:36.609 I]   VMS38 02134fd3 "{Congratulatory tone, if just a hint}Well done, stranger. Here's your ": conditions
+[13:04:36.609 I]   VMS38 02134949 "{Strong emotion veiled by stoic expression}The Thorn does not welcome ": conditions
+[13:04:36.609 I]   VMS38 021595fc "Even the strongest creatures need their rest, {slight pause}and their ": conditions
+[13:04:36.609 I]   VMS38 021595fd "{Ambivalent tone, generic}You know where we meet, and that's not here.": conditions
+[13:04:36.609 I]   VMS38 0213496b "<Placeholder Node for Questions Root>": conditions
+[13:04:36.609 I]   VMS38 021595fe "{About to attack[13:04:36.610 *] player}You've broken the rules of The Thorn. You've d": conditions
+[13:04:36.610 *]   VMS38 021595ff "{About to attack player}I admire your bravery, but coming down here af": conditions
+[13:04:36.610 *]   VMS38 021599b0 "{Serious, Seething Anger}We're watching you{two seconds pause}... {Sli": conditions
+[13:04:36.610 *]   VMS38 021599b1 "{Serious, Seething Anger}Don't fuck with the caged beasts.": conditions
+[13:04:36.610 *]   VMS38 021599b2 "{Dumfounded, Overflowing Anger}I can't believe this shit. Time to die,": conditions
+[13:04:36.610 *]   VMS38 021599b5 "{Surprised, Proving a Point}What did I tell you about breaking the rul": conditions
+[13:04:36.610 *]   VMS38 021599b6 "{Proud}Nowhere else will you find something like The Thorn.": conditions
+[13:04:36.610 *]   VMS38 021599b7 "{Proud. As if the last sentence is a conclusion of obeying the first t": conditions
+[13:04:36.610 *]   VMS38 021599b8 "{Deeply Offended}You dared go against The Thorn, and now you'll pay fo": conditions
+[13:04:36.610 *]   VMS38 021599b9 "{Amiable, Joking Tone}Come see the fights, or Red Lucy?": conditions
+[13:04:36.610 *]   VMS38 021599ba "{Amiable, Joking Tone}Enjoy the show, and don't give us a reason to sh": conditions
+[13:04:36.610 *]   VMS38 021599bb "{Surprised, still with a joking tone but about to start combat}You've ": conditions
+[13:04:36.610 *]   VMS38 021632ea "Lay down with me, my hunter.": conditions
+[13:04:36.610 *]   VMS38 021632eb "Our time was sweet, my hunter. But our passion will have to wait - The": conditions
+[13:04:36.610 *]   VMS38 021632ec "No more fights today. The Thorn needs time to soak its tribute of bloo": conditions
+[13:04:36.610 *]   REPCONHQFreeform 020eb6f3 "Welcome to REPCONN Headquarters, Rocketeer! Come all this way to see o": conditions
+[13:04:36.610 *]   REPCONHQFreeform 020e85e8 "Welcome back! Interested in a tour of the REPCONN museum? Or did you h": conditions
+[13:04:36.610 *]   REPCONHQFreeform 020e8806 "Yes? Did you have a question?": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 021132ee "Well howdy, pardner! Good to see ya again. Boss is waiting for ya upst": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 021650ff "Howdy, pardner! Doesn't look like you've brought back the Platinum Chi": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165100 "Sorry, pardner, but the boss ain't available to take a meeting!": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165101 "Howdy, pardner! Good to see you again!": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165102 "Congratulations, pardner! The boss has instructed me to comp you to th": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165103 "What floor, pardner?": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165104 "Where to, pardner?": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165105 "Which floor, now?": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165106 "{announcing elevator stops}Penthouse floor!": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165107 "{announcing elevator stops}Cocktail lounge!": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165108 "{announcing elevator stops}High-roller suite!": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 02165109 "{announcing elevator stops}Casino floor!": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 0216510a "{announcing elevator stops}B2! Physical Plant!": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 0216510b "{announcing elevator stops}B2! Facilities Management!": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 0216510c "{player trying to go to penthouse with companions}Sorry, pardner, if y": conditions
+[13:04:36.610 *]   VDialogueLucky38Entrance 0216510d "{attacking player who has betrayed House}You low-down snake! I wish {I": conditions
+[13:04:36.610 *]   VDialogueTops 02128583 "Hey hey, fella, welcome to the Tops Hotel and Casino! I'm going to hav": conditions
+[13:04:36.610 *]   VDialogueTops 02128584 "Hey hey, baby doll, welcome to the Tops Hotel and Casino! I'm going to": conditions
+[13:04:36.610 *]   VDialogueTops 021298b0 "Welcome back to the Tops. Anything I can do for you?": conditions
+[13:04:36.610 *]   VDialogueTops 02128f1f "Enjoying your stay?": conditions
+[13:04:36.610 *]   VDialogueTops 0212954a "Get you a drink?": conditions
+[13:04:36.610 *]   VMS36 02142aa8 "You're back. Any progress on saving our skins?": conditions
+[13:04:36.610 *]   VMS36 02143a45 "{Awed}You're some kind of hero, huh? I heard about how you saved the P": conditions
+[13:04:36.610 *]   VMS36 0214[13:04:36.611 *] a46 "You've heard the news about President Kimball? {Relieved}Thank God he ": conditions
+[13:04:36.611 *]   VMS36 02143a47 "{Shocked, numb}I just can't believe it... the President's dead. It doe": conditions
+[13:04:36.611 *]   VMS36 02143a48 "{Furious}You've heard the news about President Kimball? If I got my ha": conditions
+[13:04:36.611 *]   VMS36 02143a49 "{Frightened}So now it's come to open assassination attempts against th": conditions
+[13:04:36.611 *]   VMS36 02139a2f "{Hugely relieved}Thank God. Please tell me you're here to relieve me.": conditions
+[13:04:36.611 *]   VMS36 02139a30 "{Impressed, relieved}Never expected someone as famous as you to turn u": conditions
+[13:04:36.611 *]   VMS36 02139a31 "{Mildly impressed}I've been sending requests for relief for months now": conditions
+[13:04:36.611 *]   VMS36 02139a32 "{Less than thrilled} I really hope you're not here to cause trouble.": conditions
+[13:04:36.611 *]   VMS36 02139a33 "{Uncertain}Oh. I've heard of you. What do you want?": conditions
+[13:04:36.611 *]   VMS36 02139a34 "{Cold}I'll give you this, you've got a lot of guts just walking in her": conditions
+[13:04:36.611 *]   VMS36 02139a35 "{Stiff, really doesn't like the player}What do you want?": conditions
+[13:04:36.611 *]   VMS36 02139a36 "{Frustrated, busy}If this isn't a crisis situation, you'd better have ": conditions
+[13:04:36.611 *]   VMS36 02139a37 "Anything else I can do for you?": conditions
+[13:04:36.611 *]   VMS36 02139a38 "{Cautious}What now?": conditions
+[13:04:36.611 *]   VMS36 02139a39 "{Cold}What?": conditions
+[13:04:36.611 *]   VMS36 02139a3a "You've been a huge help here. Thanks to you, I think we can hold this ": conditions
+[13:04:36.611 *]   VMS36 02139a3b "Was there something else?": conditions
+[13:04:36.611 *]   VMS36 02143a4e "{Impressed}It was you that rescued President Kimball, wasn't it? You'r": conditions
+[13:04:36.611 *]   VMS36 02143a4f "{Relieved}I heard it was a close call for the President. Good thing he": conditions
+[13:04:36.611 *]   VMS36 02143a50 "{Melancholy}I hear they're already assembling a team to investigate th": conditions
+[13:04:36.611 *]   VMS36 02143a51 "{Angry}I'm a little ashamed to admit it, but a part of me would {empha": conditions
+[13:04:36.611 *]   VMS36 02143a52 "{Angry}I'm a little ashamed to admit it, but a part of me would {empha": conditions
+[13:04:36.611 *]   VMS36 02139a3c "So, the NCR finally sent some relief? It's about damn time.": conditions
+[13:04:36.611 *]   VMS36 02139a3d "{Starstruck}Wow. Hey, it's you. What are you doing in Bitter Springs?": conditions
+[13:04:36.611 *]   VMS36 02139a3e "{Cautious}I don't suppose you're feeling helpful today?": conditions
+[13:04:36.611 *]   VMS36 02139a3f "{Bitter, resigned}I don't know what you're doing here, but you can jus": conditions
+[13:04:36.611 *]   VMS36 02139a40 "Those medical supplies have already been a phenomenal help. Thank you.": conditions
+[13:04:36.611 *]   VMS36 02139a41 "I really appreciate those books. They've already been a huge help.": conditions
+[13:04:36.611 *]   VMS36 02139a42 "Yeah? What is it?": conditions
+[13:04:36.611 *]   VCG03 -: quest not running or its conditions false
+[13:04:36.611 *]   vCasinoCompsGomorrah 021607fd "{Small Fry}Hey, hey! Look who has the hot hands?{Friendly} Here, have ": conditions
+[13:04:36.611 *]   vCasinoCompsGomorrah 0216083f "{Big Winner}Looks like someone is on a roll. {Sing-song}Luck be a lady": conditions
+[13:04:36.611 *]   vCasinoCompsGomorrah 02160840 "{Whale}You keep on spending money in here.{Mock Jocking} You gotta giv": conditions
+[13:04:36.611 *]   vCasinoCompsGomorrah 02160841 "{Banned}Ok, that's that. No more games for you. Go rob the Tops. You'r": conditions
+[13:04:36.611 *]   VCG01 02107222 "We can chat later. The sooner you finish these tests the sooner you ca": picked
+[13:04:36.611 *]   => 02107222 "We can chat later. The sooner you finish these tests the sooner you ca"
+[13:04:36.620 I] Test harness: frame 24, console: fnvperkcall player add WildWasteland 0
+[13:04:36.621 I] Fallout perks: the player takes WildWasteland "Wild Wasteland" at rank 1 of 1
+[13:04:36.621 I] fnvperkcall player add wildwasteland: rank 1, HasPerk 1, companion rank 0
+[13:04:36.639 I] Test harness: frame 26, console: fnvconditions "0x2175766" "DocMitchellREF" "player"
+[13:04:36.640 I] fnvconditions: INFO 0x2175766, 11 conditions, subject docmitchellref, target player
+[13:04:36.646 I]   [10] HasPerk(FormId:0x20ed568, 0) on target == 1.00  [perks] -> 1.00 vs 1.00: true
+[13:04:36.646 I] fnvconditions: 0x2175766 is TRUE, 11 items evaluated
+[13:04:36.650 I] Test harness: frame 27, console: fnvdialogue GREETING DocMitchellREF player
+[13:04:36.652 I]   vDialogueTestaclesDebug -: quest not running or its conditions false
+[13:04:36.652 I]   VMS37 02137b83 "{Angry}Die, NCR filth!": conditions
+[13:04:36.652 I]   VMS37 02137b84 "{Peaceful, accepting}Thank you for your advice. You've helped me see m": conditions
+[13:04:36.652 I]   VMS37 02137b85 "{Battle cry}Flails of God!": conditions
+[13:04:36.652 I]   VMS37 02137b86 "{Suspicious}Who are you? How did you find this place?": conditions
+[13:04:36.652 I]   VMS37 02137b87 "{Resigned}Back again. What now?": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020a471e "Welcome to Novac. It's not very exciting here, but the people are frie": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd887 "I'm going to make my way to that little town we talked about.": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 02155dac "Welcome to Novac. It's not very exciting here, but the people are frie": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd87d "Hey! Over here! Are you listening?": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd87e "All right, Smoothskin, I'm letting you in. You better watch yourself. ": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd888 "What's the problem, smoothskin? Lost your way?": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020ce9f0 "Hello? Who's down there?": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cecfa "Stop messing around with the intercom, smoothskin.": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd87f "God, but are you ugly! Get upstairs and talk to Jason before I throw u": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 02080837 "Go bother Jason, smoothskin. I don't like having you around.": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 02080838 "Have you found the components we discussed?": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020ce9ef "Have you found the components we discussed?": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 0208083a "Have you found the components we discussed? The sooner we get this ove": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd880 "Jason says that I am to cooperate with you on the final tasks necessar": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd881 "Are you ready to get started? Those rockets aren't going to launch the": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cede7 "It is almost time for the great Journey!": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cedeb "Not now! It is almost time for the Great Journey!": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 0214e370 "It is almost time for the great Journey!": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd883 "Nice enough speech, I guess.": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd884 "Did you hear him? As though some fancy speech can make what they did t": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd885 "Did you hear him? My god, you were right all along. I'm no ghoul! They": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cede8 "Go launch the rockets. Don't worry about me.": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd886 "Leave me alone.": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 020cd882 "Did you bring the items we discussed? The sooner I send them on their ": conditions
+[13:04:36.652 I]   VDialogueChrisHaversam 0216657b "{Placeholder for Top Level Topics}": conditions
+[13:04:36.652 I]   VMS38 02134946 "I'd remember if I had seen you here before, I'm sure of it... {pauses ": conditions
+[13:04:36.652 I]   VMS38 02134947 "Welcome back, stranger.": conditions
+[13:04:36.652 I]   VMS38 02134948 "<Placeholder Greeting for Successful Quest Returns>": conditions
+[13:04:36.652 I]   VMS38 021595fb "{Welcoming, to one of her own}Greetings, Hunter of The Thorn.": conditions
+[13:04:36.652 I]   VMS38 02134fd1 "The crowds are waiting for you, stranger. Show us your best.": conditions
+[13:04:36.652 I]   VMS38 02134fd2 "{Slight irritation}It's time for blood, not talk. Find me after the fi": conditions
+[13:04:36.652 I]   VMS38 02134fd3 "{Congratulatory tone, if just a hint}Well done, stranger. Here's your ": conditions
+[13:04:36.652 I]   VMS38 02134949 "{Strong emotion veiled by stoic expression}The Thorn does not welcome ": conditions
+[13:04:36.652 I]   VMS38 021595fc "Even the strongest creatures need their rest, {slight pause}and their ": conditions
+[13:04:36.652 I]   VMS38 021595fd "{Ambivalent tone, generic}You know where we meet, and that's not here.": conditions
+[13:04:36.652 I]   VMS38 0213496b "<Placeholder Node for Questions Root>": conditions
+[13:04:36.652 I]   VMS38 021595fe "{About to attack[13:04:36.653 *] player}You've broken the rules of The Thorn. You've d": conditions
+[13:04:36.653 *]   VMS38 021595ff "{About to attack player}I admire your bravery, but coming down here af": conditions
+[13:04:36.653 *]   VMS38 021599b0 "{Serious, Seething Anger}We're watching you{two seconds pause}... {Sli": conditions
+[13:04:36.653 *]   VMS38 021599b1 "{Serious, Seething Anger}Don't fuck with the caged beasts.": conditions
+[13:04:36.653 *]   VMS38 021599b2 "{Dumfounded, Overflowing Anger}I can't believe this shit. Time to die,": conditions
+[13:04:36.653 *]   VMS38 021599b5 "{Surprised, Proving a Point}What did I tell you about breaking the rul": conditions
+[13:04:36.653 *]   VMS38 021599b6 "{Proud}Nowhere else will you find something like The Thorn.": conditions
+[13:04:36.653 *]   VMS38 021599b7 "{Proud. As if the last sentence is a conclusion of obeying the first t": conditions
+[13:04:36.653 *]   VMS38 021599b8 "{Deeply Offended}You dared go against The Thorn, and now you'll pay fo": conditions
+[13:04:36.653 *]   VMS38 021599b9 "{Amiable, Joking Tone}Come see the fights, or Red Lucy?": conditions
+[13:04:36.653 *]   VMS38 021599ba "{Amiable, Joking Tone}Enjoy the show, and don't give us a reason to sh": conditions
+[13:04:36.653 *]   VMS38 021599bb "{Surprised, still with a joking tone but about to start combat}You've ": conditions
+[13:04:36.653 *]   VMS38 021632ea "Lay down with me, my hunter.": conditions
+[13:04:36.653 *]   VMS38 021632eb "Our time was sweet, my hunter. But our passion will have to wait - The": conditions
+[13:04:36.653 *]   VMS38 021632ec "No more fights today. The Thorn needs time to soak its tribute of bloo": conditions
+[13:04:36.653 *]   REPCONHQFreeform 020eb6f3 "Welcome to REPCONN Headquarters, Rocketeer! Come all this way to see o": conditions
+[13:04:36.653 *]   REPCONHQFreeform 020e85e8 "Welcome back! Interested in a tour of the REPCONN museum? Or did you h": conditions
+[13:04:36.653 *]   REPCONHQFreeform 020e8806 "Yes? Did you have a question?": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 021132ee "Well howdy, pardner! Good to see ya again. Boss is waiting for ya upst": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 021650ff "Howdy, pardner! Doesn't look like you've brought back the Platinum Chi": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165100 "Sorry, pardner, but the boss ain't available to take a meeting!": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165101 "Howdy, pardner! Good to see you again!": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165102 "Congratulations, pardner! The boss has instructed me to comp you to th": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165103 "What floor, pardner?": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165104 "Where to, pardner?": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165105 "Which floor, now?": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165106 "{announcing elevator stops}Penthouse floor!": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165107 "{announcing elevator stops}Cocktail lounge!": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165108 "{announcing elevator stops}High-roller suite!": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 02165109 "{announcing elevator stops}Casino floor!": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 0216510a "{announcing elevator stops}B2! Physical Plant!": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 0216510b "{announcing elevator stops}B2! Facilities Management!": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 0216510c "{player trying to go to penthouse with companions}Sorry, pardner, if y": conditions
+[13:04:36.653 *]   VDialogueLucky38Entrance 0216510d "{attacking player who has betrayed House}You low-down snake! I wish {I": conditions
+[13:04:36.653 *]   VDialogueTops 02128583 "Hey hey, fella, welcome to the Tops Hotel and Casino! I'm going to hav": conditions
+[13:04:36.653 *]   VDialogueTops 02128584 "Hey hey, baby doll, welcome to the Tops Hotel and Casino! I'm going to": conditions
+[13:04:36.653 *]   VDialogueTops 021298b0 "Welcome back to the Tops. Anything I can do for you?": conditions
+[13:04:36.653 *]   VDialogueTops 02128f1f "Enjoying your stay?": conditions
+[13:04:36.653 *]   VDialogueTops 0212954a "Get you a drink?": conditions
+[13:04:36.653 *]   VMS36 02142aa8 "You're back. Any progress on saving our skins?": conditions
+[13:04:36.653 *]   VMS36 02143a45 "{Awed}You're some kind of hero, huh? I heard about how you saved the P": conditions
+[13:04:36.653 *]   VMS36 0214[13:04:36.654 *] a46 "You've heard the news about President Kimball? {Relieved}Thank God he ": conditions
+[13:04:36.654 *]   VMS36 02143a47 "{Shocked, numb}I just can't believe it... the President's dead. It doe": conditions
+[13:04:36.654 *]   VMS36 02143a48 "{Furious}You've heard the news about President Kimball? If I got my ha": conditions
+[13:04:36.654 *]   VMS36 02143a49 "{Frightened}So now it's come to open assassination attempts against th": conditions
+[13:04:36.654 *]   VMS36 02139a2f "{Hugely relieved}Thank God. Please tell me you're here to relieve me.": conditions
+[13:04:36.654 *]   VMS36 02139a30 "{Impressed, relieved}Never expected someone as famous as you to turn u": conditions
+[13:04:36.654 *]   VMS36 02139a31 "{Mildly impressed}I've been sending requests for relief for months now": conditions
+[13:04:36.654 *]   VMS36 02139a32 "{Less than thrilled} I really hope you're not here to cause trouble.": conditions
+[13:04:36.654 *]   VMS36 02139a33 "{Uncertain}Oh. I've heard of you. What do you want?": conditions
+[13:04:36.654 *]   VMS36 02139a34 "{Cold}I'll give you this, you've got a lot of guts just walking in her": conditions
+[13:04:36.654 *]   VMS36 02139a35 "{Stiff, really doesn't like the player}What do you want?": conditions
+[13:04:36.654 *]   VMS36 02139a36 "{Frustrated, busy}If this isn't a crisis situation, you'd better have ": conditions
+[13:04:36.654 *]   VMS36 02139a37 "Anything else I can do for you?": conditions
+[13:04:36.654 *]   VMS36 02139a38 "{Cautious}What now?": conditions
+[13:04:36.654 *]   VMS36 02139a39 "{Cold}What?": conditions
+[13:04:36.654 *]   VMS36 02139a3a "You've been a huge help here. Thanks to you, I think we can hold this ": conditions
+[13:04:36.654 *]   VMS36 02139a3b "Was there something else?": conditions
+[13:04:36.654 *]   VMS36 02143a4e "{Impressed}It was you that rescued President Kimball, wasn't it? You'r": conditions
+[13:04:36.654 *]   VMS36 02143a4f "{Relieved}I heard it was a close call for the President. Good thing he": conditions
+[13:04:36.654 *]   VMS36 02143a50 "{Melancholy}I hear they're already assembling a team to investigate th": conditions
+[13:04:36.654 *]   VMS36 02143a51 "{Angry}I'm a little ashamed to admit it, but a part of me would {empha": conditions
+[13:04:36.654 *]   VMS36 02143a52 "{Angry}I'm a little ashamed to admit it, but a part of me would {empha": conditions
+[13:04:36.654 *]   VMS36 02139a3c "So, the NCR finally sent some relief? It's about damn time.": conditions
+[13:04:36.654 *]   VMS36 02139a3d "{Starstruck}Wow. Hey, it's you. What are you doing in Bitter Springs?": conditions
+[13:04:36.654 *]   VMS36 02139a3e "{Cautious}I don't suppose you're feeling helpful today?": conditions
+[13:04:36.654 *]   VMS36 02139a3f "{Bitter, resigned}I don't know what you're doing here, but you can jus": conditions
+[13:04:36.654 *]   VMS36 02139a40 "Those medical supplies have already been a phenomenal help. Thank you.": conditions
+[13:04:36.654 *]   VMS36 02139a41 "I really appreciate those books. They've already been a huge help.": conditions
+[13:04:36.654 *]   VMS36 02139a42 "Yeah? What is it?": conditions
+[13:04:36.654 *]   VCG03 -: quest not running or its conditions false
+[13:04:36.654 *]   vCasinoCompsGomorrah 021607fd "{Small Fry}Hey, hey! Look who has the hot hands?{Friendly} Here, have ": conditions
+[13:04:36.654 *]   vCasinoCompsGomorrah 0216083f "{Big Winner}Looks like someone is on a roll. {Sing-song}Luck be a lady": conditions
+[13:04:36.654 *]   vCasinoCompsGomorrah 02160840 "{Whale}You keep on spending money in here.{Mock Jocking} You gotta giv": conditions
+[13:04:36.654 *]   vCasinoCompsGomorrah 02160841 "{Banned}Ok, that's that. No more games for you. Go rob the Tops. You'r": conditions
+[13:04:36.654 *]   VCG01 02107222 "We can chat later. The sooner you finish these tests the sooner you ca": picked
+[13:04:36.654 *]   => 02107222 "We can chat later. The sooner you finish these tests the sooner you ca"
+[13:04:36.663 I] Test harness: frame 28, console: fnvtalk DocMitchellREF -
+[13:04:36.667 V] Fallout dialogue: GREETING 02160840 "{Whale}You keep on spending money in here.{Mock Jocking} You...": conditions
+[13:04:36.939 I] Test harness: frame 48, game time 0.450 s, to doc-greeting-wild-wasteland.png
+[13:04:37.889 I] Test harness: frame 50, console: fnvbye
+[13:04:38.036 I] Test harness: frame 60, console: fnvperkcall player add Toughness 0
+[13:04:38.037 I] Fallout perks: the player takes Toughness "Toughness" at rank 1 of 2
+[13:04:38.037 I] fnvperkcall player add toughness: rank 1, HasPerk 1, companion rank 0
+[13:04:38.064 I] Test harness: frame 62, console: fnvperkentry player 56 0
+[13:04:38.066 I] fnvperkentry player: 56 Modify Damage Threshold (defender) (tabs Perk Owner Attacker Attacker Weapon): 0 -> 0 (only the perk owner's tab can be filled from the console: entries with more tabs are left out)
+[13:04:38.096 I] Test harness: frame 64, console: fnvperkcall player add Toughness 0
+[13:04:38.097 I] Fallout perks: the player takes Toughness "Toughness" at rank 2 of 2
+[13:04:38.098 I] fnvperkcall player add toughness: rank 2, HasPerk 1, companion rank 0
+[13:04:38.131 I] Test harness: frame 66, console: fnvperkcall player add Toughness 0
+[13:04:38.133 I] fnvperkcall player add toughness: rank 2, HasPerk 1, companion rank 0
+[13:04:38.159 I] Test harness: frame 68, console: fnvperks player
+[13:04:38.160 I] fnvperks player: perks (2):
+[13:04:38.160 I]   Toughness "Toughness" rank 2 of 2
+[13:04:38.160 I]   WildWasteland "Wild Wasteland" rank 1 of 1 (trait)
+[13:04:38.160 I] entry points in effect:
+[13:04:38.160 I]   56 Modify Damage Threshold (defender): Toughness "Toughness" Add Value 6
+[13:04:38.160 I] abilities recorded (0):
+[13:04:38.160 I] tag skills: - - - - (0)
+[13:04:38.160 I] no level-up pending
+[13:04:38.191 I] Test harness: frame 70, console: fnvav player
+[13:04:38.250 I] Test harness: frame 74, console: fnvsetvar VCG01Test bDoFinalCalculation 1
+[13:04:38.383 I] Test harness: frame 80, console: fnvav player
+[13:04:38.438 I] Test harness: frame 82, console: fnvperks player
+[13:04:38.439 I] fnvperks player: perks (2):
+[13:04:38.439 I]   Toughness "Toughness" rank 2 of 2
+[13:04:38.439 I]   WildWasteland "Wild Wasteland" rank 1 of 1 (trait)
+[13:04:38.439 I] entry points in effect:
+[13:04:38.439 I]   56 Modify Damage Threshold (defender): Toughness "Toughness" Add Value 6
+[13:04:38.439 I] abilities recorded (0):
+[13:04:38.439 I] tag skills: - - - - (0)
+[13:04:38.439 I] no level-up pending
+[13:04:38.489 I] Test harness: frame 84, console: fnvtagskill Medicine 1
+[13:04:38.490 I] Fallout perks: Medicine tagged, now 30
+[13:04:38.491 I] fnvtagskill medicine 1: tag skills 1, medicine base 30.000000 current 30.000000
+[13:04:38.516 I] Test harness: frame 86, console: fnvtagskill Survival 0
+[13:04:38.517 I] Fallout perks: Survival untagged, now 15
+[13:04:38.517 I] fnvtagskill survival 0: tag skills 1, survival base 15.000000 current 15.000000
+[13:04:38.568 I] Test harness: frame 88, console: fnvtagskill Medicine 1
+[13:04:38.570 I] Fallout perks: Medicine tagged, now 30
+[13:04:38.570 I] fnvtagskill medicine 1: tag skills 1, medicine base 30.000000 current 30.000000
+[13:04:38.589 I] Test harness: frame 90, console: fnvavcall "player" "rewardxp" "XP" 100
+[13:04:38.590 I] Fallout actor values: the player gains 100 XP, now 100 at level 1
+[13:04:38.598 I] Fallout perks: tag slot 0 is now MeleeWeapons; MeleeWeapons is 30
+[13:04:38.598 I] Fallout perks: tag slot 1 is now Speech; Speech is 30
+[13:04:38.598 I] Fallout perks: tag slot 2 is now Unarmed; Unarmed is 30
+[13:04:38.608 I] Test harness: frame 92, console: fnvperkcall player add SwiftLearner 0
+[13:04:38.609 I] Fallout perks: the player takes SwiftLearner "Swift Learner" at rank 1 of 3
+[13:04:38.610 I] fnvperkcall player add swiftlearner: rank 1, HasPerk 1, companion rank 0
+[13:04:38.629 I] Test harness: frame 94, console: fnvperkentry player 9 100
+[13:04:38.631 I] fnvperkentry player: 9 Adjust Experience Points (tabs Perk Owner): 100 -> 110
+[13:04:38.631 I]   SwiftLearner "Swift Learner" Multiply Value 1.1: applied, 100 -> 110
+[13:04:38.649 I] Test harness: frame 96, console: fnvavcall "player" "rewardxp" "XP" 100
+[13:04:38.650 I] Fallout actor values: the player gains 110 XP, now 210 at level 1
+[13:04:38.650 I] Fallout actor values: the player reaches level 2 (200 XP), health 205.000
+[13:04:38.650 I] Fallout perks: level 2 pending (1 waiting); the oldest, level 2, gives 13 skill points and a perk
+[13:04:38.689 I] Test harness: frame 100, console: fnvsetstage VMS46 60
+[13:04:38.690 I] Fallout actor values: the player gains 330 XP, now 540 at level 2
+[13:04:38.691 I] Fallout perks: the player takes KhanTrick "Khan Trick" at rank 1 of 1
+[13:04:38.741 I] Test harness: frame 104, console: fnvperks player
+[13:04:38.743 I] fnvperks player: perks (4):
+[13:04:38.743 I]   KhanTrick "Khan Trick" rank 1 of 1
+[13:04:38.743 I]   SwiftLearner "Swift Learner" rank 1 of 3
+[13:04:38.743 I]   Toughness "Toughness" rank 2 of 2
+[13:04:38.743 I]   WildWasteland "Wild Wasteland" rank 1 of 1 (trait)
+[13:04:38.743 I] entry points in effect:
+[13:04:38.743 I]   9 Adjust Experience Points: SwiftLearner "Swift Learner" Multiply Value 1.1
+[13:04:38.743 I]   56 Modify Damage Threshold (defender): Toughness "Toughness" Add Value 6
+[13:04:38.743 I]   65 Has Unarmed Left Power Attack: KhanTrick "Khan Trick" Set Value 1
+[13:04:38.743 I]   66 Has Unarmed Right Power Attack: KhanTrick "Khan Trick" Set Value 1
+[13:04:38.743 I] abilities recorded (0):
+[13:04:38.743 I] tag skills: MeleeWeapons Speech Unarmed - (3)
+[13:04:38.743 I] pending level-up: level 2, 13 skill points, a perk due (1 waiting)
+[13:04:38.763 I] Test harness: frame 106, console: fnvlevelup show - 0
+[13:04:38.765 I] fnvlevelup: level 2, 13 skill points, a perk due, 1 waiting
+[13:04:38.783 I] Test harness: frame 108, console: fnvav player
+[13:04:38.786 I] Test harness: frame 108, console: fnvperkchoices levelup
+[13:04:38.788 I] fnvperkchoices levelup: level-up perks at level 2: 85 listed, 5 available
+[13:04:38.788 I]   x CompanionSuite "Companion Suite" level 1 rank 0/1: not playable
+[13:04:38.788 I]   x DeathclawOmelet "Deathclaw Omelet" level 1 rank 0/1: not playable
+[13:04:38.788 I]   x SpicyCasserole "Spicy Casserole" level 1 rank 0/1: not playable
+[13:04:38.788 I]   x BlackWidow "Black Widow" level 2 rank 0/1: for the other sex
+[13:04:38.788 I]   x CherchezLaFemme "Cherchez La Femme" level 2 rank 0/1: for the other sex
+[13:04:38.788 I]   + ConfirmedBachelor "Confirmed Bachelor" level 2 rank 0/1
+[13:04:38.788 I]   - FriendOfTheNight "Friend of the Night" level 2 rank 0/1: requirements: GetPermanentActorValue Perception >= 6 (is 5)
+[13:04:38.788 I]   - HeaveHo "Heave, Ho!" level 2 rank 0/1: requirements: GetPermanentActorValue Explosives >= 30 (is 15)
+[13:04:38.788 I]   - Hunter "Hunter" level 2 rank 0/1: requirements: GetPermanentActorValue Survival >= 30 (is 15)
+[13:04:38.788 I]   + IntenseTraining "Intense Training" level 2 rank 0/10
+[13:04:38.788 I]   + LadyKiller "Lady Killer" level 2 rank 0/1
+[13:04:38.788 I]   - RapidReload "Rapid Reload" level 2 rank 0/1: requirements: GetPermanentActorValue Guns >= 30 (is 15)
+[13:04:38.788 I]   + Retention "Retention" level 2 rank 0/1
+[13:04:38.788 I]   + SwiftLearner "Swift Learner" level 2 rank 1/3
+[13:04:38.788 I]   - Cannibal "Cannibal" level 4 rank 0/1: needs level 4
+[13:04:38.788 I]   x ChildAtHeart "Child at Heart" level 4 rank 0/1: not playable
+[13:04:38.788 I]   - Comprehension "Comprehension" level 4 rank 0/1: needs level 4
+[13:04:38.788 I]   - Educated "Educated" level 4 rank 0/1: needs level 4
+[13:04:38.788 I]   - Entomologist "Entomologist" level 4 rank 0/1: needs level 4; requirements: GetPermanentActorValue Survival >= 45 (is 15)
+[13:04:38.788 I]   - RadChild "Rad Child" level 4 rank 0/1: needs level 4; requirements: GetPermanentActorValue Survival >= 70 (is 15)
+[13:04:38.788 I]   - RunNGun "Run 'n Gun" level 4 rank 0/1: needs level 4; requirements: GetPermanentActorValue Guns >= 45 (is 15)
+[13:04:38.788 I]   - TravelLight "Travel Light" level 4 rank 0/1: needs level 4; requirements: GetPermanentActorValue Survival >= 45 (is 15)
+[13:04:38.788 I]   - BloodyMess "Bloody Mess" level 6 rank 0/1: needs level 6
+[13:04:38.788 I]   - DemolitionExpert "Demolition Expert" level 6 rank 0/3: needs level 6; requirements: GetPermanentActorValue Explosives >= 50 (is 15)
+[13:04:38.788 I]   - FerociousLoyalty "Ferocious Loyalty" level 6 rank 0/1: needs level 6; requirements: GetPermanentActorValue Charisma >= 6 (is 5)
+[13:04:38.788 I]   - FortuneFinder "Fortune Finder" level 6 rank 0/1: needs level 6
+[13:04:38.788 I]   - Gunslinger "Gunslinger" level 6 rank 0/1: needs level 6
+[13:04:38.788 I]   - HandLoader "Hand Loader" level 6 rank 0/1: needs level 6; requirements: GetPermanentActorValue Repair >= 70 (is 15)
+[13:04:38.788 I]   - LeadBelly "Lead Belly" level 6 rank 0/1: needs level 6
+[13:04:38.788 I]   - ShotgunSurgeon "Shotgun Surgeon" level 6 rank 0/1: needs level 6; requirements: GetPermanentActorValue Guns >= 45 (is 15)
+[13:04:38.788 I]   - TheProfessional "The Professional" level 6 rank 0/1: needs level 6; requirements: GetPermanentActorValue Sneak >= 70 (is 15)
+[13:04:38.788 I]   x Toughness "Toughness" level 6 rank 2/2: rank 2 of 2 held
+[13:04:38.788 I]   - VigilantRecycler "Vigilant Recycler" level 6 rank 0/1: needs level 6; requirements: GetPermanentActorValue Science >= 70 (is 15)
+[13:04:38.788 I]   - Commando "Commando" level 8 rank 0/1: needs level 8
+[13:04:38.788 I]   - Cowboy "Cowboy" level 8 rank 0/1: needs level 8; requirements: GetPermanentActorValue Guns >= 45 (is 15)
+[13:04:38.788 I]   - LivingAnatomy "Living Anatomy" level 8 rank 0/1: needs level 8; requirements: GetPermanentActorValue Medicine >= 70 (is 15)
+[13:04:38.788 I]   - PackRat "Pack Rat" level 8 rank 0/1: needs level 8; requirements: GetPermanentActorValue Barter >= 70 (is 15)
+[13:04:38.788 I]   - QuickDraw "Quick Draw" level 8 rank 0/1: needs level 8
+[13:04:38.788 I]   - RadResistance "Rad Resistance" level 8 rank 0/1: needs level 8; requirements: GetPermanentActorValue Survival >= 40 (is 15)
+[13:04:38.788 I]   - Scrounger "Scrounger" level 8 rank 0/1: needs level 8
+[13:04:38.788 I]   - Stonewall "Stonewall" level 8 rank 0/1: needs level 8; requirements: GetPermanentActorValue Endurance >= 6 (is 5)
+[13:04:38.788 I]   - StrongBack "Strong Back" level 8 rank 0/1: needs level 8
+[13:04:38.788 I]   - SuperSlam "Super Slam" level 8 rank 0/1: needs level 8; requirements: GetPermanentActorValue Strength >= 6 (is 5)
+[13:04:38.788 I]   - NVTerrifyingPresence "Terrifying Presence" level 8 rank 0/1: needs level 8; requirements: GetPermanentActorValue Speech >= 70 (is 30)
+[13:04:38.788 I]   - AnimalFriend "Animal Friend" level 10 rank 0/2: needs level 10; requirements: GetPermanent[13:04:38.789 *] ctorValue Charisma >= 6 (is 5)
+[13:04:38.789 *]   - Finesse "Finesse" level 10 rank 0/1: needs level 10
+[13:04:38.789 *]   - HereandNow "Here and Now" level 10 rank 0/1: needs level 10
+[13:04:38.789 *]   - MathWrath "Math Wrath" level 10 rank 0/1: needs level 10; requirements: GetPermanentActorValue Science >= 70 (is 15)
+[13:04:38.789 *]   - MissFortunePerk "Miss Fortune" level 10 rank 0/1: needs level 10; requirements: GetPermanentActorValue Luck >= 6 (is 5)
+[13:04:38.789 *]   - MisterSandman "Mister Sandman" level 10 rank 0/1: needs level 10; requirements: GetPermanentActorValue Sneak >= 60 (is 15)
+[13:04:38.789 *]   - MysteriousStranger "Mysterious Stranger" level 10 rank 0/1: needs level 10; requirements: GetPermanentActorValue Luck >= 6 (is 5)
+[13:04:38.789 *]   - NerdRage "Nerd Rage!" level 10 rank 0/1: needs level 10; requirements: GetPermanentActorValue Science >= 50 (is 15)
+[13:04:38.789 *]   - NightPerson "Night Person" level 10 rank 0/1: needs level 10
+[13:04:38.789 *]   - PlasmaSpaz "Plasma Spaz" level 10 rank 0/1: needs level 10; requirements: GetPermanentActorValue EnergyWeapons >= 70 (is 15)
+[13:04:38.789 *]   x CannibalChallengePerk "Dine and Dash" level 12 rank 0/1: not playable
+[13:04:38.789 *]   - FastMetabolism "Fast Metabolism" level 12 rank 0/1: needs level 12
+[13:04:38.789 *]   - GhastlyScavenger "Ghastly Scavenger" level 12 rank 0/1: needs level 12; requirements: HasPerk FormId:0x2094ebc == 1 (is 0)
+[13:04:38.789 *]   - HitTheDeck "Hit the Deck" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Explosives >= 70 (is 15)
+[13:04:38.789 *]   - LifeGiver "Life Giver" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Endurance >= 6 (is 5)
+[13:04:38.789 *]   - LongHaul "Long Haul" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Barter >= 70 (is 15)
+[13:04:38.789 *]   - PiercingStrike "Piercing Strike" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Unarmed >= 70 (is 30)
+[13:04:38.789 *]   - Pyromaniac "Pyromaniac" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Explosives >= 60 (is 15)
+[13:04:38.789 *]   - RoboticsExpert "Robotics Expert" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Science >= 50 (is 15)
+[13:04:38.789 *]   - SilentRunning "Silent Running" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Agility >= 6 (is 5)
+[13:04:38.789 *]   - Sniper "Sniper" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Agility >= 6 (is 5)
+[13:04:38.789 *]   - SplashDamage "Splash Damage" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Explosives >= 70 (is 15)
+[13:04:38.789 *]   - UnstoppableForce "Unstoppable Force" level 12 rank 0/1: needs level 12; requirements: GetPermanentActorValue Strength >= 7 (is 5)
+[13:04:38.789 *]   - AdamantiumSkeleton "Adamantium Skeleton" level 14 rank 0/1: needs level 14
+[13:04:38.789 *]   - CenterOfMass "Center of Mass" level 14 rank 0/1: needs level 14; requirements: GetPermanentActorValue Guns >= 70 (is 15)
+[13:04:38.789 *]   - Chemist "Chemist" level 14 rank 0/1: needs level 14; requirements: GetPermanentActorValue Medicine >= 60 (is 15)
+[13:04:38.789 *]   - JuryRigging "Jury Rigging" level 14 rank 0/1: needs level 14; requirements: GetPermanentActorValue Repair >= 90 (is 15)
+[13:04:38.789 *]   - LightStep "Light Step" level 14 rank 0/1: needs level 14; requirements: GetPermanentActorValue Perception >= 6 (is 5)
+[13:04:38.789 *]   - Purifier "Purifier" level 14 rank 0/1: needs level 14
+[13:04:38.789 *]   - ActionBoy "Action Boy" level 16 rank 0/2: needs level 16; requirements: GetPermanentActorValue Agility >= 6 (is 5)
+[13:04:38.789 *]   x ActionGirl "Action Girl" level 16 rank 0/2: for the other sex
+[13:04:38.789 *]   - BetterCriticals "Better Criticals" level 16 rank 0/1: needs level 16; requirements: GetPermanentActorValue Perception >= 6 (is 5)
+[13:04:38.789 *]   - ChemResistant "Chem Resistant" level 16 rank 0/1: needs level 16; requirements: GetPermanentActorValue Medicine >= 60 (is 15)
+[13:04:38.789 *]   - Meltdown "Meltdown" level 16 rank 0/1: needs level 16; requirements: GetPermanentActorValue EnergyWeapons >= 90 (is 15)
+[13:04:38.789 *]   - Tag "Tag!" level 16 rank 0/1: needs level 16
+[13:04:38.789 *]   - WeaponHandling "Weapon Handling" level 16 rank 0/1: needs level 16
+[13:04:38.789 *]   - ComputerWhiz "Computer Whiz" level 18 rank 0/1: needs level 18; requirements: GetPermanentActorValue Science >= 70 (is 15)
+[13:04:38.789 *]   - ConcentratedFire "Concentrated Fire" level 18 rank 0/1: needs level 18; requirements: GetPermanentActorValue EnergyWeapons >= 60 (is 15)
+[13:04:38.789 *]   - Infilt[13:04:38.790 *] ator "Infiltrator" level 18 rank 0/1: needs level 18; requirements: GetPermanentActorValue Lockpick >= 70 (is 15)
+[13:04:38.790 *]   - ParalyzingPalm "Paralyzing Palm" level 18 rank 0/1: needs level 18; requirements: GetPermanentActorValue Unarmed >= 70 (is 30)
+[13:04:38.790 *]   - Explorer "Explorer" level 20 rank 0/1: needs level 20
+[13:04:38.790 *]   - GrimReaperSprint "Grim Reaper's Sprint" level 20 rank 0/1: needs level 20
+[13:04:38.790 *]   - Ninja "Ninja" level 20 rank 0/1: needs level 20; requirements: GetPermanentActorValue MeleeWeapons >= 80 (is 30)
+[13:04:38.790 *]   - SolarPowered "Solar Powered" level 20 rank 0/1: needs level 20; requirements: GetPermanentActorValue Endurance >= 7 (is 5)
+[13:04:38.790 *]   - LaserCommander "Laser Commander" level 22 rank 0/1: needs level 22; requirements: GetPermanentActorValue EnergyWeapons >= 90 (is 15)
+[13:04:38.790 *]   - NukaChemist "Nuka Chemist" level 22 rank 0/1: needs level 22; requirements: GetPermanentActorValue Science >= 90 (is 15)
+[13:04:38.790 *]   - SprayAndPray "Spray and Pray" level 22 rank 0/1: needs level 22
+[13:04:38.790 *]   - Slayer "Slayer" level 24 rank 0/1: needs level 24; requirements: GetPermanentActorValue Unarmed >= 90 (is 30)
+[13:04:38.790 *]   - DLC03NervesOfSteel "Nerves of Steel" level 26 rank 0/1: needs level 26; requirements: GetPermanentActorValue Agility >= 7 (is 5)
+[13:04:38.790 *]   - DLC03RadAbsorption "Rad Absorption" level 28 rank 0/1: needs level 28; requirements: GetPermanentActorValue Endurance >= 7 (is 5)
+[13:04:38.807 I] Test harness: frame 110, console: fnvperkchoices trait
+[13:04:38.809 I] fnvperkchoices trait: traits at level 2: 9 listed, 9 available, up to 2 traits
+[13:04:38.809 I]   + BuiltToDestroy "Built to Destroy" level 1 rank 0/1
+[13:04:38.809 I]   + FastShot "Fast Shot" level 1 rank 0/1
+[13:04:38.809 I]   + FourEyes "Four Eyes" level 1 rank 0/1
+[13:04:38.809 I]   + GoodNatured "Good Natured" level 1 rank 0/1
+[13:04:38.809 I]   + HeavyHanded "Heavy Handed" level 1 rank 0/1
+[13:04:38.809 I]   + Kamikaze "Kamikaze" level 1 rank 0/1
+[13:04:38.809 I]   + LooseCannon "Loose Cannon" level 1 rank 0/1
+[13:04:38.809 I]   + SmallFrame "Small Frame" level 1 rank 0/1
+[13:04:38.809 I]   + TriggerDiscipline "Trigger Discipline" level 1 rank 0/1
+[13:04:38.809 I]   x WildWasteland "Wild Wasteland" level 1 rank 1/1: rank 1 of 1 held
+[13:04:38.852 I] Test harness: frame 114, console: fnvlevelup Toughness Lockpick 50
+[13:04:38.854 I] fnvlevelup: 50 skill points spent of 13
+[13:04:38.874 I] Test harness: frame 116, console: fnvlevelup BlackWidow Lockpick 5
+[13:04:38.876 I] fnvlevelup: BlackWidow "Black Widow" cannot be taken now (not listed)
+[13:04:38.897 I] Test harness: frame 118, console: fnvlevelup - Lockpick 5
+[13:04:38.898 I] Fallout perks: level 2 completed, 5 of 13 skill points spent
+[13:04:38.898 I] fnvlevelup: done; perks (4):
+[13:04:38.898 I]   KhanTrick "Khan Trick" rank 1 of 1
+[13:04:38.898 I]   SwiftLearner "Swift Learner" rank 1 of 3
+[13:04:38.898 I]   Toughness "Toughness" rank 2 of 2
+[13:04:38.898 I]   WildWasteland "Wild Wasteland" rank 1 of 1 (trait)
+[13:04:38.898 I] entry points in effect:
+[13:04:38.898 I]   9 Adjust Experience Points: SwiftLearner "Swift Learner" Multiply Value 1.1
+[13:04:38.898 I]   56 Modify Damage Threshold (defender): Toughness "Toughness" Add Value 6
+[13:04:38.898 I]   65 Has Unarmed Left Power Attack: KhanTrick "Khan Trick" Set Value 1
+[13:04:38.898 I]   66 Has Unarmed Right Power Attack: KhanTrick "Khan Trick" Set Value 1
+[13:04:38.898 I] abilities recorded (0):
+[13:04:38.898 I] tag skills: MeleeWeapons Speech Unarmed - (3)
+[13:04:38.898 I] no level-up pending
+[13:04:38.918 I] Test harness: frame 120, console: fnvlevelup show - 0
+[13:04:38.920 I] fnvlevelup: no level-up pending
+[13:04:38.963 I] Test harness: frame 124, console: fnvperkcall player add IntenseTraining 0
+[13:04:38.964 I] Fallout perks: the player takes IntenseTraining "Intense Training" at rank 1 of 10
+[13:04:38.964 I] Fallout perks: AddSPECIALPoints 1: the character menu is asked for (1 waiting for the menus)
+[13:04:38.964 I] Fallout perks: IntenseTraining "Intense Training" sets FormId:0x20038b2 stage 101
+[13:04:38.964 I] fnvperkcall player add intensetraining: rank 1, HasPerk 1, companion rank 0
+[13:04:38.982 I] Test harness: frame 126, console: fnvquest Generic
+[13:04:39.007 I] Test harness: frame 128, console: fnvperks player
+[13:04:39.008 I] fnvperks player: perks (5):
+[13:04:39.008 I]   IntenseTraining "Intense Training" rank 1 of 10
+[13:04:39.008 I]   KhanTrick "Khan Trick" rank 1 of 1
+[13:04:39.008 I]   SwiftLearner "Swift Learner" rank 1 of 3
+[13:04:39.008 I]   Toughness "Toughness" rank 2 of 2
+[13:04:39.008 I]   WildWasteland "Wild Wasteland" rank 1 of 1 (trait)
+[13:04:39.008 I] entry points in effect:
+[13:04:39.008 I]   9 Adjust Experience Points: SwiftLearner "Swift Learner" Multiply Value 1.1
+[13:04:39.008 I]   56 Modify Damage Threshold (defender): Toughness "Toughness" Add Value 6
+[13:04:39.008 I]   65 Has Unarmed Left Power Attack: KhanTrick "Khan Trick" Set Value 1
+[13:04:39.008 I]   66 Has Unarmed Right Power Attack: KhanTrick "Khan Trick" Set Value 1
+[13:04:39.008 I] abilities recorded (0):
+[13:04:39.008 I] tag skills: MeleeWeapons Speech Unarmed - (3)
+[13:04:39.008 I] no level-up pending
+[13:04:39.029 I] Test harness: frame 130, console: fnvperkcall player remove WildWasteland 0
+[13:04:39.030 I] Fallout perks: the player loses WildWasteland "Wild Wasteland" (rank 1)
+[13:04:39.031 I] fnvperkcall player remove wildwasteland: rank 0, HasPerk 0, companion rank 0
+[13:04:39.053 I] Test harness: frame 132, console: fnvconditions "0x2175766" "DocMitchellREF" "player"
+[13:04:39.055 I] fnvconditions: INFO 0x2175766, 11 conditions, subject docmitchellref, target player
+[13:04:39.063 I]   [10] HasPerk(FormId:0x20ed568, 0) on target == 1.00  [perks] -> 0.00 vs 1.00: false
+[13:04:39.063 I] fnvconditions: 0x2175766 is FALSE, 11 items evaluated
+[13:04:39.079 I] Test harness: frame 134, console: fnvperkcall DocMitchellREF add Toughness 0
+[13:04:39.081 I] fnvperkcall docmitchellref add toughness: rank 0, HasPerk 0, companion rank 0
+[13:04:39.102 I] Test harness: frame 136, console: fnvperkcall player add LifeGiver 0
+[13:04:39.103 I] Fallout perks: the player takes LifeGiver "Life Giver" at rank 1 of 1
+[13:04:39.104 I] Fallout perks: LifeGiver "Life Giver" gives the ability FormId:0x2031d88 (recorded; the magic system that would cast it is not there yet)
+[13:04:39.104 I] fnvperkcall player add lifegiver: rank 1, HasPerk 1, companion rank 0
+[13:04:39.129 I] Test harness: frame 138, console: fnvperks player
+[13:04:39.131 I] fnvperks player: perks (5):
+[13:04:39.131 I]   LifeGiver "Life Giver" rank 1 of 1
+[13:04:39.131 I]   IntenseTraining "Intense Training" rank 1 of 10
+[13:04:39.131 I]   KhanTrick "Khan Trick" rank 1 of 1
+[13:04:39.131 I]   SwiftLearner "Swift Learner" rank 1 of 3
+[13:04:39.131 I]   Toughness "Toughness" rank 2 of 2
+[13:04:39.131 I] entry points in effect:
+[13:04:39.131 I]   9 Adjust Experience Points: SwiftLearner "Swift Learner" Multiply Value 1.1
+[13:04:39.131 I]   56 Modify Damage Threshold (defender): Toughness "Toughness" Add Value 6
+[13:04:39.131 I]   65 Has Unarmed Left Power Attack: KhanTrick "Khan Trick" Set Value 1
+[13:04:39.131 I]   66 Has Unarmed Right Power Attack: KhanTrick "Khan Trick" Set Value 1
+[13:04:39.131 I] abilities recorded (1): FormId:0x2031d88
+[13:04:39.131 I] tag skills: MeleeWeapons Speech Unarmed - (3)
+[13:04:39.131 I] no level-up pending
+[13:04:39.139 I] Test harness: frame 139, console: fnvav player
+[13:04:39.151 I] Test harness: frame 140, console: fnvconditionstats
+[13:04:39.153 I]   unanswered GetIsCurrentPackage (161): 3
+[13:04:39.286 I] Test harness: frame 150, game time 1.283 s, to doc-house-perks.png
+[13:04:40.590 I] Test harness: frame 160, game time 1.283 s: the script ends the run

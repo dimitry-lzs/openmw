@@ -57,6 +57,12 @@ namespace FalloutAV
         mProfile.mPcLevelMult = false;
     }
 
+    void Sheet::setTagSkill(int code, bool tagged)
+    {
+        if (isSkill(code))
+            mProfile.mTagSkills[code - sFirstSkill] = tagged;
+    }
+
     float Sheet::getRecordValue(int code) const
     {
         if (mProfile.mKind == ActorKind::Creature)

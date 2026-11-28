@@ -28,6 +28,7 @@
 
 #include "../mwmechanics/falloutfactions.hpp"
 #include "../mwmechanics/falloutinventory.hpp"
+#include "../mwmechanics/falloutperks.hpp"
 
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
@@ -291,6 +292,8 @@ namespace MWScript
         MWMechanics::FalloutFactions::get().reset();
         // Inventories are built again from the records as references ask.
         MWMechanics::FalloutInventory::reset();
+        // Perks, tag skills and pending level-ups start again from the files.
+        MWMechanics::FalloutPerks::get().reset();
         if (mDialogue != nullptr)
             mDialogue->clear();
         mStats.mInstances = 0;
