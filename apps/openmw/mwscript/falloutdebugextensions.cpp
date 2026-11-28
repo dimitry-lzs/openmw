@@ -15,6 +15,9 @@
 #include "../mwbase/scriptmanager.hpp"
 #include "../mwbase/world.hpp"
 
+#include <components/esm4/loadqust.hpp>
+
+#include "falloutquests.hpp"
 #include "falloutscripts.hpp"
 
 namespace MWScript
@@ -149,6 +152,58 @@ namespace MWScript
                     scripts().logCensus();
                 }
             };
+
+            /// fnvquest <quest>: the quest's state in one line.
+            class OpQuestState : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const std::string record(runtime.getStringLiteral(runtime[0].mInteger));
+                    runtime.pop();
+                    const std::string message = "fnvquest: " + scripts().getQuests().describe(resolve(record));
+                    runtime.getContext().report(message);
+                    Log(Debug::Info) << message;
+                }
+            };
+
+            /// fnvsetstage <quest> <stage>: what `SetStage` does in a script.
+            class OpQuestSetStage : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const std::string record(runtime.getStringLiteral(runtime[0].mInteger));
+                    runtime.pop();
+                    const int stage = runtime[0].mInteger;
+                    runtime.pop();
+                    FalloutQuests& quests = scripts().getQuests();
+                    const ESM::RefId quest = resolve(record);
+                    const bool found = quests.setStage(quest, stage);
+                    const std::string message = "fnvsetstage: " + record + " " + std::to_string(stage)
+                        + (found ? "" : " (no such stage)") + " -> " + quests.describe(quest);
+                    runtime.getContext().report(message);
+                    Log(Debug::Info) << message;
+                }
+            };
+
+            /// fnvquests: every running quest.
+            class OpQuestList : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const FalloutQuests& quests = scripts().getQuests();
+                    const std::vector<const ESM4::Quest*> running = quests.getRunningQuests();
+                    std::string names;
+                    for (const ESM4::Quest* quest : running)
+                        names += (names.empty() ? "" : " ") + quest->mEditorId;
+                    const std::string message = "fnvquests: " + std::to_string(running.size()) + " of "
+                        + std::to_string(quests.getStats().mQuests) + " running: " + names;
+                    runtime.getContext().report(message);
+                    Log(Debug::Info) << message;
+                }
+            };
         }
 
         void installOpcodes(Interpreter::Interpreter& interpreter)
@@ -157,6 +212,9 @@ namespace MWScript
             interpreter.installSegment5<OpGetVar>(Compiler::FalloutDebug::opcodeGetVar);
             interpreter.installSegment5<OpScriptStats>(Compiler::FalloutDebug::opcodeScriptStats);
             interpreter.installSegment5<OpActivate>(Compiler::FalloutDebug::opcodeActivate);
+            interpreter.installSegment5<OpQuestState>(Compiler::FalloutDebug::opcodeQuestState);
+            interpreter.installSegment5<OpQuestSetStage>(Compiler::FalloutDebug::opcodeQuestSetStage);
+            interpreter.installSegment5<OpQuestList>(Compiler::FalloutDebug::opcodeQuestList);
         }
     }
 }

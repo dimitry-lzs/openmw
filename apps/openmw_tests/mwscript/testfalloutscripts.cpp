@@ -8,6 +8,7 @@
 #include <components/compiler/extensions0.hpp>
 #include <components/compiler/falloutextensions.hpp>
 #include <components/compiler/falloutfileparser.hpp>
+#include <components/compiler/falloutfragment.hpp>
 #include <components/compiler/fileparser.hpp>
 #include <components/compiler/opcodes.hpp>
 
@@ -723,5 +724,138 @@ namespace
             true);
 
         EXPECT_FALSE(script.has_value());
+    }
+
+    // SetStage as the engine installs it, recording what the script asked for.
+    struct StageLog
+    {
+        std::vector<std::pair<std::string, int>> mStages;
+        int mStageAnswer = 0;
+    };
+
+    class SetStageOpcode : public Interpreter::Opcode0
+    {
+        StageLog& mLog;
+
+    public:
+        explicit SetStageOpcode(StageLog& log)
+            : mLog(log)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime) override
+        {
+            const std::string quest(runtime.getStringLiteral(runtime[0].mInteger));
+            runtime.pop();
+            const int stage = runtime[0].mInteger;
+            runtime.pop();
+            mLog.mStages.emplace_back(quest, stage);
+        }
+    };
+
+    class GetStageOpcode : public Interpreter::Opcode0
+    {
+        StageLog& mLog;
+
+    public:
+        explicit GetStageOpcode(StageLog& log)
+            : mLog(log)
+        {
+        }
+
+        void execute(Interpreter::Runtime& runtime) override
+        {
+            runtime.pop();
+            runtime.push(mLog.mStageAnswer);
+        }
+    };
+
+    struct FalloutFragmentTest : public FalloutScriptTest
+    {
+        std::optional<Compiler::FalloutFragment> compileFragment(const std::string& source)
+        {
+            mErrorHandler.reset();
+            Compiler::FalloutFragment fragment;
+            if (!Compiler::compileFalloutFragment(source, mErrorHandler, mContext, fragment) || !mErrorHandler.isGood())
+            {
+                logErrors();
+                return {};
+            }
+            return fragment;
+        }
+    };
+
+    TEST_F(FalloutFragmentTest, shouldCompileAStageResultScriptWithNoHeaderOrBlock)
+    {
+        // VMS57 stage 10 and the like: statements, comments, no scn, no begin.
+        const auto fragment = compileFragment(
+            "; Show objective to stop Tabitha\r\n"
+            "SetStage VFreeformGoodsprings 10\r\n"
+            "TrudyRef.Enable\r\n");
+
+        ASSERT_TRUE(fragment.has_value());
+        StageLog stages;
+        CallLog log;
+        installOpcode<SetStageOpcode>(Compiler::Fallout::opcodeSetStage, stages);
+        installOpcode<ReferenceValueOpcode>(Compiler::Fallout::opcodeReferenceValue, log);
+        installOpcode<EnableExplicitOpcode>(Compiler::Fallout::opcodeEnableExplicit, log);
+        TestInterpreterContext context;
+        run(fragment->mProgram, context);
+
+        ASSERT_EQ(stages.mStages.size(), 1u);
+        // The literal reaches the opcode in lower case; the store's name index ignores case.
+        EXPECT_EQ(stages.mStages[0], std::make_pair(std::string("vfreeformgoodsprings"), 10));
+        ASSERT_EQ(log.mEnabled.size(), 1u);
+        EXPECT_EQ(log.mEnabled[0], "trudyref");
+    }
+
+    TEST_F(FalloutFragmentTest, shouldBranchOnAQuestFunction)
+    {
+        const auto fragment = compileFragment(
+            "if GetStage VFreeformGoodsprings < 20\n"
+            "  SetStage VFreeformGoodsprings 20\n"
+            "endif");
+
+        ASSERT_TRUE(fragment.has_value());
+        StageLog stages;
+        installOpcode<SetStageOpcode>(Compiler::Fallout::opcodeSetStage, stages);
+        installOpcode<GetStageOpcode>(Compiler::Fallout::opcodeGetStage, stages);
+        TestInterpreterContext context;
+
+        stages.mStageAnswer = 10;
+        run(fragment->mProgram, context);
+        EXPECT_EQ(stages.mStages.size(), 1u);
+
+        stages.mStageAnswer = 20;
+        run(fragment->mProgram, context);
+        EXPECT_EQ(stages.mStages.size(), 1u);
+    }
+
+    TEST_F(FalloutFragmentTest, shouldSetAQuestVariableThroughTheQuest)
+    {
+        const auto fragment = compileFragment("set VFreeformGoodsprings.bAllowEnableTrudy to 1\n");
+        ASSERT_TRUE(fragment.has_value());
+        EXPECT_FALSE(fragment->mProgram.mInstructions.empty());
+    }
+
+    TEST_F(FalloutFragmentTest, shouldCompileCommentsOnlyToNothing)
+    {
+        // 41 log entries in FalloutNV.esm hold only comments.
+        const auto fragment = compileFragment("; Player has made it out of the Lucky 38\r\n");
+        ASSERT_TRUE(fragment.has_value());
+        EXPECT_TRUE(fragment->mProgram.mInstructions.empty());
+
+        const auto emptyFragment = compileFragment("");
+        ASSERT_TRUE(emptyFragment.has_value());
+        EXPECT_TRUE(emptyFragment->mProgram.mInstructions.empty());
+    }
+
+    TEST_F(FalloutFragmentTest, shouldReportAnErrorInAFragment)
+    {
+        mErrorHandler.reset();
+        Compiler::FalloutFragment fragment;
+        const bool read
+            = Compiler::compileFalloutFragment("set nosuchlocal to 1\nif\n", mErrorHandler, mContext, fragment);
+        EXPECT_FALSE(read && mErrorHandler.isGood());
     }
 }

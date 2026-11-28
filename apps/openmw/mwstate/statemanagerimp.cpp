@@ -46,6 +46,7 @@
 #include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/npcstats.hpp"
 
+#include "../mwscript/falloutscripts.hpp"
 #include "../mwscript/globalscripts.hpp"
 
 #include "quicksavemanager.hpp"
@@ -172,6 +173,7 @@ void MWState::StateManager::newGame(bool bypass)
     {
         Log(Debug::Info) << "Starting a new game";
         MWBase::Environment::get().getScriptManager()->getGlobalScripts().addStartup();
+        MWBase::Environment::get().getScriptManager()->getFalloutScripts().newGame();
         MWBase::Environment::get().getWorld()->startNewGame(bypass);
 
         mState = State_Running;

@@ -8,12 +8,14 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
 #include <components/compiler/context.hpp>
 #include <components/compiler/extensions.hpp>
 #include <components/compiler/falloutfileparser.hpp>
+#include <components/compiler/falloutfragment.hpp>
 #include <components/compiler/streamerrorhandler.hpp>
 #include <components/esm/refid.hpp>
 #include <components/interpreter/interpreter.hpp>
@@ -21,8 +23,12 @@
 
 #include "../mwworld/ptr.hpp"
 
+#include "falloutquests.hpp"
+
 namespace ESM4
 {
+    struct Quest;
+    struct QuestLogEntry;
     struct ScriptDefinition;
 }
 
@@ -99,6 +105,9 @@ namespace MWScript
         bool mDeleted = false;
         /// A block of this instance is on the stack right now.
         bool mRunning = false;
+        /// What ran, for the log, when it is not a script record: a stage
+        /// result script.
+        std::string mOrigin;
     };
 
     /// Compiles, instantiates and dispatches Fallout 3/New Vegas scripts.
@@ -130,6 +139,12 @@ namespace MWScript
             /// this subsystem: reported rather than estimated.
             std::size_t mFrames = 0;
             std::size_t mMicroseconds = 0;
+            /// The part of mMicroseconds spent deciding which quest scripts
+            /// are due and running them.
+            std::size_t mQuestMicroseconds = 0;
+            std::size_t mQuestScriptsRun = 0;
+            std::size_t mFragmentsCompiled = 0;
+            std::size_t mFragmentsFailed = 0;
         };
 
         explicit FalloutScripts(const MWWorld::ESMStore& store, int warningsMode);
@@ -195,8 +210,28 @@ namespace MWScript
 
         /// Seconds since this instance's last block ran, for GetSecondsPassed.
         float getFrameDuration() const { return mFrameDuration; }
+        /// GetSecondsPassed in a quest script: the time since that script last
+        /// ran, 0 outside one or when not known.
+        float getQuestScriptSeconds() const { return mQuestSeconds; }
+
+        /// Every quest's state: stages, objectives, running. The query
+        /// interface for the rest of the engine is FalloutQuests'.
+        FalloutQuests& getQuests() { return mQuestStates; }
+        const FalloutQuests& getQuests() const { return mQuestStates; }
+
+        /// Run a quest stage's log entry result script now, as the game does:
+        /// on the player, with no variables of its own.
+        void runStageResultScript(
+            const ESM4::Quest& quest, std::size_t stageIndex, std::size_t entryIndex, const ESM4::QuestLogEntry& entry);
 
         const FalloutCompilerContext& getContext() const { return mContext; }
+
+        /// The next start of the quests is a new game: seed the engine's
+        /// clock from the game's calendar globals.
+        void newGame() { mNewGame = true; }
+
+        /// The script and reference (or stage) behind \a instance, for the log.
+        std::string describe(const FalloutInstance& instance) const;
         const Stats& getStats() const { return mStats; }
         /// Written to the log at shutdown, and the report's follow-up list.
         void logCensus() const;
@@ -207,7 +242,15 @@ namespace MWScript
             std::string_view parameter = {});
 
     private:
+        struct Fragment
+        {
+            Compiler::FalloutFragment mFragment;
+            bool mUsable = false;
+        };
+
         void addReference(const MWWorld::Ptr& ptr);
+        void startQuests();
+        void runQuestScripts(float duration);
         void readPlayerRecords();
         void refreshTarget(FalloutInstance& instance) const;
         void runInstance(FalloutInstance& instance, float duration);
@@ -220,6 +263,11 @@ namespace MWScript
         Interpreter::Interpreter mInterpreter;
 
         std::unordered_map<ESM::RefId, Program> mPrograms;
+        /// Stage result scripts, compiled on first run: quest FormId, stage
+        /// position, log entry position.
+        std::map<std::tuple<std::uint32_t, std::size_t, std::size_t>, Fragment> mFragments;
+        FalloutQuests mQuestStates;
+        std::vector<const ESM4::Quest*> mDueQuests;
         /// Instances live in a list so a pointer to one survives the
         /// insertions a running block can cause (Enable on a reference in a
         /// cell that has not been visited yet).
@@ -243,6 +291,8 @@ namespace MWScript
         bool mPlayerRecordsRead = false;
 
         float mFrameDuration = 0.f;
+        float mQuestSeconds = 0.f;
+        bool mNewGame = false;
         float mSinceCensus = 0.f;
         Stats mStats;
     };

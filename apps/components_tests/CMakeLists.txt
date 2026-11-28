@@ -85,6 +85,7 @@ file(GLOB UNITTEST_SRC_FILES
     esm4/testloadlvlc.cpp
     esm4/testloadnavm.cpp
     esm4/testloadpack.cpp
+    esm4/testloadqust.cpp
     esm4/testloadrefr.cpp
     esm4/testprimitive.cpp
     esm4/testloadscpt.cpp

@@ -342,7 +342,7 @@ add_component_dir (compiler
     lineparser literals locals output parser scanner scriptparser skipparser streamerrorhandler
     stringparser tokenloc nullerrorhandler opcodes extensions0 declarationparser
     quickfileparser discardparser junkparser
-    falloutextensions falloutfileparser
+    falloutextensions falloutfileparser falloutfragment
     )
 
 add_component_dir (interpreter

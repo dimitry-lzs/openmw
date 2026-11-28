@@ -1,5 +1,6 @@
 #include "falloutextensions.hpp"
 
+#include <components/compiler/locals.hpp>
 #include <components/compiler/opcodes.hpp>
 #include <components/debug/debuglog.hpp>
 #include <components/esm/formid.hpp>
@@ -21,6 +22,8 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutinterpretercontext.hpp"
+#include "falloutqueries.hpp"
+#include "falloutquests.hpp"
 #include "falloutscripts.hpp"
 
 namespace MWScript
@@ -91,7 +94,9 @@ namespace MWScript
                     if (ptr.isEmpty())
                         return;
                     MWBase::Environment::get().getWorld()->enable(ptr);
-                    Log(Debug::Verbose) << "Fallout script enabled " << ptr.getCellRef().getRefNum();
+                    Log(Debug::Verbose) << "Fallout script enabled " << ptr.getCellRef().getRefNum() << " ("
+                                        << context(runtime).getScripts().describe(context(runtime).getInstance())
+                                        << ")";
                 }
             };
 
@@ -105,6 +110,9 @@ namespace MWScript
                     if (ptr.isEmpty() || ptr == MWBase::Environment::get().getWorld()->getPlayerPtr())
                         return;
                     MWBase::Environment::get().getWorld()->disable(ptr);
+                    Log(Debug::Verbose) << "Fallout script disabled " << ptr.getCellRef().getRefNum() << " ("
+                                        << context(runtime).getScripts().describe(context(runtime).getInstance())
+                                        << ")";
                 }
             };
 
@@ -304,7 +312,15 @@ namespace MWScript
             public:
                 void execute(Interpreter::Runtime& runtime) override
                 {
-                    runtime.push(context(runtime).getScripts().getFrameDuration());
+                    // In a quest script: the time since that script last ran,
+                    // which is what a quest timer counting down in steps of
+                    // its delay needs. The frame time when that is not known.
+                    FalloutScripts& scripts = context(runtime).getScripts();
+                    const float questSeconds = scripts.getQuestScriptSeconds();
+                    if (!context(runtime).getInstance().mQuest.empty() && questSeconds > 0.f)
+                        runtime.push(questSeconds);
+                    else
+                        runtime.push(scripts.getFrameDuration());
                 }
             };
 
@@ -371,6 +387,253 @@ namespace MWScript
         }
     }
 
+    namespace Fallout
+    {
+        namespace
+        {
+            FalloutQuests& quests(Interpreter::Runtime& runtime)
+            {
+                return context(runtime).getScripts().getQuests();
+            }
+
+            int popInteger(Interpreter::Runtime& runtime)
+            {
+                const int value = runtime[0].mInteger;
+                runtime.pop();
+                return value;
+            }
+
+            class OpSetStage : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const ESM::RefId quest = popNamedRecord(runtime);
+                    const int stage = popInteger(runtime);
+                    Log(Debug::Verbose) << "Fallout script SetStage " << quest << " " << stage << " ("
+                                        << context(runtime).getScripts().describe(context(runtime).getInstance())
+                                        << ")";
+                    quests(runtime).setStage(quest, stage);
+                }
+            };
+
+            class OpGetStage : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const ESM::RefId quest = popNamedRecord(runtime);
+                    runtime.push(quests(runtime).getCurrentStage(quest));
+                }
+            };
+
+            class OpGetStageDone : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const ESM::RefId quest = popNamedRecord(runtime);
+                    const int stage = popInteger(runtime);
+                    runtime.push(quests(runtime).isStageDone(quest, stage) ? 1 : 0);
+                }
+            };
+
+            template <bool displayed>
+            class OpSetObjective : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const ESM::RefId quest = popNamedRecord(runtime);
+                    const int objective = popInteger(runtime);
+                    const bool flag = popInteger(runtime) != 0;
+                    if constexpr (displayed)
+                        quests(runtime).setObjectiveDisplayed(quest, objective, flag);
+                    else
+                        quests(runtime).setObjectiveCompleted(quest, objective, flag);
+                }
+            };
+
+            template <bool displayed>
+            class OpGetObjective : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const ESM::RefId quest = popNamedRecord(runtime);
+                    const int objective = popInteger(runtime);
+                    const bool value = displayed ? quests(runtime).isObjectiveDisplayed(quest, objective)
+                                                 : quests(runtime).isObjectiveCompleted(quest, objective);
+                    runtime.push(value ? 1 : 0);
+                }
+            };
+
+            enum class QuestCall
+            {
+                Start,
+                Stop,
+                Complete,
+                CompleteAllObjectives,
+                Reset,
+                ForceActive,
+            };
+
+            template <QuestCall call>
+            class OpQuest : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const ESM::RefId quest = popNamedRecord(runtime);
+                    FalloutQuests& state = quests(runtime);
+                    switch (call)
+                    {
+                        case QuestCall::Start:
+                            state.startQuest(quest);
+                            break;
+                        case QuestCall::Stop:
+                            state.stopQuest(quest);
+                            break;
+                        case QuestCall::Complete:
+                            state.completeQuest(quest);
+                            break;
+                        case QuestCall::CompleteAllObjectives:
+                            state.completeAllObjectives(quest);
+                            break;
+                        case QuestCall::Reset:
+                            if (state.resetQuest(quest))
+                            {
+                                // and the quest script's variables with it
+                                FalloutScripts& scripts = context(runtime).getScripts();
+                                if (FalloutInstance* instance = scripts.getQuestInstance(quest))
+                                    if (const Compiler::Locals* declarations
+                                        = scripts.getDeclarations(instance->mScript))
+                                        instance->mLocals.configure(*declarations);
+                            }
+                            break;
+                        case QuestCall::ForceActive:
+                            state.forceActiveQuest(quest);
+                            break;
+                    }
+                }
+            };
+
+            template <bool completed>
+            class OpGetQuestState : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const ESM::RefId quest = popNamedRecord(runtime);
+                    const bool value
+                        = completed ? quests(runtime).isCompleted(quest) : quests(runtime).isRunning(quest);
+                    runtime.push(value ? 1 : 0);
+                }
+            };
+
+            class OpSetQuestDelay : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const ESM::RefId quest = popNamedRecord(runtime);
+                    const float delay = runtime[0].mFloat;
+                    runtime.pop();
+                    quests(runtime).setScriptDelay(quest, delay);
+                }
+            };
+        }
+    }
+
+    namespace Fallout
+    {
+        namespace
+        {
+            class OpGetCurrentTime : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override { runtime.push(FalloutQueries::getCurrentTime()); }
+            };
+
+            class OpGetDayOfWeek : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override { runtime.push(FalloutQueries::getDayOfWeek()); }
+            };
+
+            template <class Target>
+            class OpIsInInterior : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const MWWorld::Ptr ptr = Target()(runtime);
+                    runtime.push(FalloutQueries::isInInterior(ptr) ? 1 : 0);
+                }
+            };
+
+            template <class Target>
+            class OpGetInWorldspace : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const MWWorld::Ptr ptr = Target()(runtime);
+                    const ESM::RefId worldspace = popNamedRecord(runtime);
+                    runtime.push(FalloutQueries::isInWorldspace(ptr, worldspace) ? 1 : 0);
+                }
+            };
+
+            template <class Target>
+            class OpGetInSameCell : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const MWWorld::Ptr ptr = Target()(runtime);
+                    const MWWorld::Ptr other = popNamedReference(runtime);
+                    runtime.push(FalloutQueries::isInSameCell(ptr, other) ? 1 : 0);
+                }
+            };
+
+            class OpGetGlobalValue : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const std::string_view name = runtime.getStringLiteral(runtime[0].mInteger);
+                    runtime.pop();
+                    // The game answers -1 for something that is not a global.
+                    FalloutScripts& scripts = context(runtime).getScripts();
+                    if (scripts.getGlobalType(name) == ' ')
+                        runtime.push(-1.f);
+                    else
+                        runtime.push(scripts.getGlobal(name));
+                }
+            };
+
+            template <class Target>
+            class OpIsInCombat : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override
+                {
+                    const MWWorld::Ptr ptr = Target()(runtime);
+                    runtime.push(FalloutQueries::isInCombat(ptr) ? 1 : 0);
+                }
+            };
+
+            /// No Fallout message box takes a button yet (ShowMessage is not
+            /// implemented), so no button was ever pressed: the game's answer
+            /// for that is -1, and 0 would read as "the first button".
+            class OpGetButtonPressed : public Interpreter::Opcode0
+            {
+            public:
+                void execute(Interpreter::Runtime& runtime) override { runtime.push(-1); }
+            };
+        }
+    }
+
     void installFalloutOpcodes(Interpreter::Interpreter& interpreter)
     {
         using namespace Fallout;
@@ -410,5 +673,35 @@ namespace MWScript
         interpreter.installSegment5<OpGetInCell<ImplicitTarget>>(Codes::opcodeGetInCell);
         interpreter.installSegment5<OpGetInCell<ExplicitTarget>>(Codes::opcodeGetInCellExplicit);
         interpreter.installSegment5<OpGetRandomPercent>(Codes::opcodeGetRandomPercent);
+
+        interpreter.installSegment5<OpSetStage>(Codes::opcodeSetStage);
+        interpreter.installSegment5<OpGetStage>(Codes::opcodeGetStage);
+        interpreter.installSegment5<OpGetStageDone>(Codes::opcodeGetStageDone);
+        interpreter.installSegment5<OpSetObjective<true>>(Codes::opcodeSetObjectiveDisplayed);
+        interpreter.installSegment5<OpGetObjective<true>>(Codes::opcodeGetObjectiveDisplayed);
+        interpreter.installSegment5<OpSetObjective<false>>(Codes::opcodeSetObjectiveCompleted);
+        interpreter.installSegment5<OpGetObjective<false>>(Codes::opcodeGetObjectiveCompleted);
+        interpreter.installSegment5<OpQuest<QuestCall::Start>>(Codes::opcodeStartQuest);
+        interpreter.installSegment5<OpQuest<QuestCall::Stop>>(Codes::opcodeStopQuest);
+        interpreter.installSegment5<OpQuest<QuestCall::Complete>>(Codes::opcodeCompleteQuest);
+        interpreter.installSegment5<OpGetQuestState<false>>(Codes::opcodeGetQuestRunning);
+        interpreter.installSegment5<OpGetQuestState<true>>(Codes::opcodeGetQuestCompleted);
+        interpreter.installSegment5<OpSetQuestDelay>(Codes::opcodeSetQuestDelay);
+        interpreter.installSegment5<OpQuest<QuestCall::CompleteAllObjectives>>(Codes::opcodeCompleteAllObjectives);
+        interpreter.installSegment5<OpQuest<QuestCall::Reset>>(Codes::opcodeResetQuest);
+        interpreter.installSegment5<OpQuest<QuestCall::ForceActive>>(Codes::opcodeForceActiveQuest);
+
+        interpreter.installSegment5<OpGetCurrentTime>(Codes::opcodeGetCurrentTime);
+        interpreter.installSegment5<OpGetDayOfWeek>(Codes::opcodeGetDayOfWeek);
+        interpreter.installSegment5<OpIsInInterior<ImplicitTarget>>(Codes::opcodeIsInInterior);
+        interpreter.installSegment5<OpIsInInterior<ExplicitTarget>>(Codes::opcodeIsInInteriorExplicit);
+        interpreter.installSegment5<OpGetInWorldspace<ImplicitTarget>>(Codes::opcodeGetInWorldspace);
+        interpreter.installSegment5<OpGetInWorldspace<ExplicitTarget>>(Codes::opcodeGetInWorldspaceExplicit);
+        interpreter.installSegment5<OpGetInSameCell<ImplicitTarget>>(Codes::opcodeGetInSameCell);
+        interpreter.installSegment5<OpGetInSameCell<ExplicitTarget>>(Codes::opcodeGetInSameCellExplicit);
+        interpreter.installSegment5<OpGetGlobalValue>(Codes::opcodeGetGlobalValue);
+        interpreter.installSegment5<OpIsInCombat<ImplicitTarget>>(Codes::opcodeIsInCombat);
+        interpreter.installSegment5<OpIsInCombat<ExplicitTarget>>(Codes::opcodeIsInCombatExplicit);
+        interpreter.installSegment5<OpGetButtonPressed>(Codes::opcodeGetButtonPressed);
     }
 }
