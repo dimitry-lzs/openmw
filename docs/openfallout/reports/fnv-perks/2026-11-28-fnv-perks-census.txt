@@ -1,0 +1,89 @@
+# tools/fnv-perks-census.py (FalloutNV.esm), 2026-11-28
+
+PERK 176
+traits 10 playable 101 hidden 5 level > 0 104
+DATA sizes {5: 165, 4: 11}
+ranks {1: 161, 2: 6, 3: 8, 10: 1}
+levels {0: 72, 1: 13, 2: 11, 4: 8, 6: 11, 8: 11, 10: 10, 12: 13, 14: 6, 16: 7, 18: 4, 20: 4, 22: 3, 24: 1, 26: 1, 28: 1}
+entries 212 by type {2: 143, 1: 49, 0: 20}
+perks with no entries 16
+entry ranks {0: 181, 1: 15, 2: 9, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1} priorities {0: 212}
+perks with requirements 79 requirement functions {'GetPermanentActorValue': 99, 'GetIsSex': 6, 'HasPerk': 1, 'GetLevel': 1}
+playable traits (10): LooseCannon, BuiltToDestroy, GoodNatured, Kamikaze, TriggerDiscipline, FastShot, SmallFrame, HeavyHanded, FourEyes, WildWasteland
+
+## --entrypoints
+  0 Calculate Weapon Damage               40  {'Multiply Value': 40}  tabs [3]
+ 43 Modify Attack Speed                    8  {'Multiply Value': 8}  tabs [2]
+ 56 Modify Damage Threshold (defender)     7  {'Add Value': 7}  tabs [3]
+ 40 Action Point Cost                      6  {'Multiply Value': 6}  tabs [2]
+  2 Calculate My Critical Hit Damage       6  {'Multiply Value': 6}  tabs [3]
+  8 Calculate To Hit Chance                6  {'Multiply Value': 6}  tabs [3]
+ 27 Activate                               5  {'Add Activate Choice': 5}  tabs [2]
+  1 Calculate My Critical Hit Chance       4  {'Add Value': 3, 'Multiply Value': 1}  tabs [3]
+ 34 Calculate Gun Spread                   4  {'Multiply Value': 2, 'Add Value': 1, 'Set Value': 1}  tabs [2]
+  9 Adjust Experience Points               4  {'Multiply Value': 4}  tabs [1]
+ 58 Modify Damage Threshold (attacker)     3  {'Set Value': 3}  tabs [3]
+  6 Adjust Limb Damage                     3  {'Multiply Value': 3}  tabs [3]
+ 68 Modify Item Damage                     3  {'Multiply Value': 3}  tabs [1]
+ 57 Modify Chance for Ammo Item            2  {'Multiply Value': 2}  tabs [2]
+ 59 Modify Throwing Velocity               2  {'Multiply Value': 2}  tabs [2]
+ 25 Modify Positive Chem Duration          2  {'Multiply Value': 2}  tabs [1]
+ 52 Knockdown Chance                       2  {'Set Value': 2}  tabs [2]
+ 72 Adjust Explosion Radius                1  {'Multiply Value': 1}  tabs [2]
+ 48 Has Jury Rigging                       1  {'Set Value': 1}  tabs [1]
+ 67 VATS HelperChance                      1  {'Multiply Value': 1}  tabs [1]
+ 71 Has Improved Item Detection            1  {'Set Value': 1}  tabs [1]
+ 69 Has Improved Detection                 1  {'Set Value': 1}  tabs [1]
+ 70 Has Improved Spotting                  1  {'Set Value': 1}  tabs [1]
+ 12 Modify Recovered Health                1  {'Multiply Value': 1}  tabs [1]
+ 64 Has Unarmed Counter Attack             1  {'Set Value': 1}  tabs [1]
+ 61 Has Unarmed Forward Power Attack       1  {'Set Value': 1}  tabs [1]
+ 62 Has Unarmed Back Power Attack          1  {'Set Value': 1}  tabs [1]
+ 66 Has Unarmed Right Power Attack         1  {'Set Value': 1}  tabs [1]
+ 65 Has Unarmed Left Power Attack          1  {'Set Value': 1}  tabs [1]
+ 54 Modify Aiming Move Speed               1  {'Multiply Value': 1}  tabs [2]
+ 55 Modify Light Items                     1  {'Set Value': 1}  tabs [1]
+ 46 Has Meltdown                           1  {'Set Value': 1}  tabs [1]
+ 47 See Enemy Health                       1  {'Set Value': 1}  tabs [1]
+ 51 Has Fast Travel Always                 1  {'Set Value': 1}  tabs [1]
+ 53 Modify Weapon Strength Req             1  {'Set Value': 1}  tabs [2]
+ 42 Modify Run Speed                       1  {'Multiply Value': 1}  tabs [1]
+ 41 Miss Fortune                           1  {'Set Value': 1}  tabs [1]
+ 38 Equip Speed                            1  {'Multiply Value': 1}  tabs [2]
+ 37 Reload Speed                           1  {'Multiply Value': 1}  tabs [2]
+ 39 Action Point Regen                     1  {'Multiply Value': 1}  tabs [2]
+ 35 Player Kill AP Reward                  1  {'Add Value': 1}  tabs [3]
+ 23 Modify Addiction Chance                1  {'Multiply Value': 1}  tabs [1]
+ 32 Ignore Broken Lock                     1  {'Set Value': 1}  tabs [1]
+ 33 Has Concentrated Fire                  1  {'Set Value': 1}  tabs [1]
+ 29 Has Paralyzing Palm                    1  {'Set Value': 1}  tabs [1]
+ 44 Modify Radiation Consumed              1  {'Multiply Value': 1}  tabs [1]
+ 11 Adjust Book Skill Points               1  {'Add Value': 1}  tabs [1]
+ 10 Adjust Gained Skill Points             1  {'Add Value': 1}  tabs [1]
+ 20 Ignore Locked Terminal                 1  {'Set Value': 1}  tabs [1]
+ 28 Mysterious Stranger                    1  {'Set Value': 1}  tabs [1]
+  4 Calculate Mine Explode Chance          1  {'Set Value': 1}  tabs [2]
+ 31 Ignore Running During Detection        1  {'Set Value': 1}  tabs [1]
+ 36 Modify Enemy Critical Hit Chance       1  {'Multiply Value': 1}  tabs [3]
+functions with data types: {('Multiply Value', 1): 96, ('Add Value', 1): 14, ('Set Value', 1): 28, ('Add Activate Choice', 4): 5}
+entry points never used: [3, 5, 7, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 26, 30, 45, 49, 50, 60, 63, 73]
+
+## --calls
+function                       SCPT  stage   INFO   PERK    all
+rewardxp                        136    120    644      2    902
+removeperk                       90      0    121      0    211
+addperk                          45      1     82      0    128
+hasperk                          41      0      7      1     49
+setplayertagskill                23      0      0      0     23
+isplayertagskill                 12      0     11      0     23
+addspecialpoints                  0     10      0      0     10
+getpermanentactorvalue            7      0      0      0      7
+getlevel                          5      0      0      0      5
+settagskills                      1      1      0      0      2
+showtraitmenu                     1      1      0      0      2
+addtagskills                      0      1      0      0      1
+setspecialpoints                  1      0      0      0      1
+getxpfornextlevel                 0      1      0      0      1
+
+## --conditions
+HasPerk                         306  {'ENCH': 4, 'SPEL': 13, 'ALCH': 147, 'INFO': 123, 'IDLE': 1, 'PERK': 1, 'RCPE': 17}

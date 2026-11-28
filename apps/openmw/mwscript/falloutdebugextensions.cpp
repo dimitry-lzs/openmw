@@ -30,6 +30,7 @@
 #include "falloutfactionextensions.hpp"
 #include "falloutinventoryextensions.hpp"
 #include "falloutmessageextensions.hpp"
+#include "falloutperkextensions.hpp"
 #include <components/esm4/loadqust.hpp>
 
 #include "falloutquests.hpp"
@@ -425,6 +426,7 @@ namespace MWScript
             interpreter.installSegment5<OpConditionsAll>(Compiler::FalloutDebug::opcodeConditionsAll);
             installFalloutActorValueDebugOpcodes(interpreter);
             installFalloutFactionDebugOpcodes(interpreter);
+            installFalloutPerkDebugOpcodes(interpreter);
             interpreter.installSegment5<OpQuestState>(Compiler::FalloutDebug::opcodeQuestState);
             interpreter.installSegment5<OpQuestSetStage>(Compiler::FalloutDebug::opcodeQuestSetStage);
             interpreter.installSegment5<OpQuestList>(Compiler::FalloutDebug::opcodeQuestList);

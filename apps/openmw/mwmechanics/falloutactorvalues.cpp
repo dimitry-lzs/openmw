@@ -24,6 +24,8 @@
 #include "../mwworld/esmstore.hpp"
 #include "../mwworld/ptr.hpp"
 
+#include "falloutperks.hpp"
+
 namespace MWMechanics::FalloutActorValues
 {
     namespace
@@ -229,11 +231,15 @@ namespace MWMechanics::FalloutActorValues
         State& s = state();
         makePlayer(s);
         FalloutAV::Sheet& player = s.mPlayer;
+        // Adjust Experience Points, rounded up, nothing at the last level and
+        // never past its experience (CharacterProgression::RewardExperience).
+        const int gained = FalloutPerks::get().rewardedExperience(
+            amount, static_cast<int>(player.getCurrent(FalloutAV::XP)), player.getLevel());
         // Experience lives in the permanent layer, where scripts cannot reach
         // (XP is locked to SetAV and the rest).
-        player.modify(FalloutAV::XP, static_cast<float>(amount));
+        player.modify(FalloutAV::XP, static_cast<float>(gained));
         const int experience = static_cast<int>(player.getCurrent(FalloutAV::XP));
-        Log(Debug::Info) << "Fallout actor values: the player gains " << amount << " XP, now " << experience
+        Log(Debug::Info) << "Fallout actor values: the player gains " << gained << " XP, now " << experience
                          << " at level " << player.getLevel();
         while (player.getLevel() < s.mSettings.mMaxCharacterLevel
             && experience >= FalloutAV::requiredExperience(player.getLevel() + 1, s.mSettings))
@@ -243,10 +249,9 @@ namespace MWMechanics::FalloutActorValues
             s.mPlayerLevel = level;
             Log(Debug::Info) << "Fallout actor values: the player reaches level " << level << " ("
                              << FalloutAV::requiredExperience(level, s.mSettings) << " XP), health "
-                             << player.getCurrent(FalloutAV::Health) << "; the level-up menu is not there yet: "
-                             << FalloutAV::levelUpSkillPoints(
-                                    static_cast<int>(player.getClamped(FalloutAV::Intelligence)), level)
-                             << " skill points and the perk are not handed out";
+                             << player.getCurrent(FalloutAV::Health);
+            // The level-up (skill points, a perk) waits for the level-up menu.
+            FalloutPerks::get().onPlayerLevelUp(level);
         }
     }
 

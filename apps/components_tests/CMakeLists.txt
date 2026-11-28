@@ -92,6 +92,7 @@ file(GLOB UNITTEST_SRC_FILES
     esm4/testloadfact.cpp
     esm4/testloadqust.cpp
     esm4/testloadmesg.cpp
+    esm4/testloadperk.cpp
     esm4/testloadrefr.cpp
     esm4/testprimitive.cpp
     esm4/testloadscpt.cpp
@@ -106,6 +107,9 @@ file(GLOB UNITTEST_SRC_FILES
     falloutfaction/testfactionscorpus.cpp
 
     falloutinv/testfalloutinv.cpp
+
+    falloutperk/testfalloutperk.cpp
+    falloutperk/testfalloutperkcorpus.cpp
 
     fx/lexer.cpp
     fx/technique.cpp
