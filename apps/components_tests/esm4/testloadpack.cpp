@@ -9,6 +9,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace ESM4
 {
@@ -143,6 +144,144 @@ namespace ESM4
             EXPECT_EQ(pack.mTarget.type, 2);
             EXPECT_EQ(pack.mTarget.target, 0x18u);
             EXPECT_EQ(pack.mTarget.distance, 500);
+        }
+
+        /// A PACK record made of the given subrecords, in order.
+        struct Sub
+        {
+            const char* mType;
+            std::string mData;
+        };
+
+        template <class T>
+        std::string bytes(const T& value)
+        {
+            return std::string(reinterpret_cast<const char*>(&value), sizeof(T));
+        }
+
+        std::string makeRecord(const std::vector<Sub>& subs)
+        {
+            EsmBuilder esm;
+            struct
+            {
+                float mVersion = 1.34f;
+                std::int32_t mRecords = 1;
+                std::uint32_t mNextObjectId = 0;
+            } hedr;
+            esm.recordHeader("TES4", 6 + sizeof(hedr));
+            esm.subRecord("HEDR", &hedr, sizeof(hedr));
+            std::uint32_t size = 0;
+            for (const Sub& sub : subs)
+                size += 6 + static_cast<std::uint32_t>(sub.mData.size());
+            esm.recordHeader("PACK", size, 0x4321);
+            for (const Sub& sub : subs)
+                esm.subRecord(sub.mType, sub.mData.data(), static_cast<std::uint16_t>(sub.mData.size()));
+            return esm.mData;
+        }
+
+        std::string pkdt(std::uint32_t flags, std::uint8_t type)
+        {
+            std::string data(12, '\0');
+            std::memcpy(data.data(), &flags, 4);
+            data[4] = static_cast<char>(type);
+            return data;
+        }
+
+        std::string location(std::int32_t type, std::uint32_t id, std::int32_t radius)
+        {
+            return bytes(type) + bytes(id) + bytes(radius);
+        }
+
+        TEST(Esm4LoadPackTest, shouldReadOnlyTheTypeByteOfAnEightBytePkdt)
+        {
+            // Five FalloutNV.esm records keep the 8-byte layout, with 0xCD
+            // fill after the type byte.
+            std::string old = bytes(std::uint32_t(AIPackage::Flag_MustComplete));
+            old += std::string{ char(AIPackage::Type_Travel), char(0xCD), char(0xCD), char(0xCD) };
+            const AIPackage pack = loadPack(makeRecord({ { "PKDT", old } }));
+            EXPECT_EQ(pack.mData.type, AIPackage::Type_Travel);
+            EXPECT_TRUE(pack.hasFlag(AIPackage::Flag_MustComplete));
+        }
+
+        TEST(Esm4LoadPackTest, shouldReadTheScheduleAsStored)
+        {
+            const std::string psdt = std::string{ char(0xff), char(8), char(0), char(22) } + bytes(std::uint32_t(10));
+            const AIPackage pack = loadPack(makeRecord({ { "PKDT", pkdt(0, AIPackage::Type_Sleep) }, { "PSDT", psdt } }));
+            EXPECT_TRUE(pack.mHasSchedule);
+            EXPECT_EQ(pack.mSchedule.month, 0xff);
+            EXPECT_EQ(pack.mSchedule.dayOfWeek, 8);
+            EXPECT_EQ(pack.mSchedule.date, 0);
+            EXPECT_EQ(pack.mSchedule.time, 22);
+            EXPECT_EQ(pack.mSchedule.duration, 10u);
+        }
+
+        TEST(Esm4LoadPackTest, shouldReadSixteenByteTargetsAndSecondLocation)
+        {
+            const std::string ptdt = bytes(std::int32_t(AIPackage::Target_Reference)) + bytes(std::uint32_t(0x14))
+                + bytes(std::int32_t(420)) + bytes(1.5f);
+            const AIPackage pack = loadPack(makeRecord({ { "PKDT", pkdt(0, AIPackage::Type_Dialogue) },
+                { "PLDT", location(AIPackage::Location_NearReference, 0x105a00, 0) },
+                { "PLD2", location(AIPackage::Location_NearEditorLocation, 0xdeadbeef, 64) }, { "PTDT", ptdt } }));
+            EXPECT_EQ(pack.mTarget.type, AIPackage::Target_Reference);
+            EXPECT_EQ(pack.mTarget.target, 0x14u);
+            EXPECT_EQ(pack.mTarget.distance, 420);
+            EXPECT_FLOAT_EQ(pack.mTargetValue, 1.5f);
+            EXPECT_EQ(pack.mLocation.location, 0x105a00u);
+            EXPECT_EQ(pack.mLocation2.type, AIPackage::Location_NearEditorLocation);
+            EXPECT_EQ(pack.mLocation2.radius, 64);
+        }
+
+        TEST(Esm4LoadPackTest, shouldGiveEachActionItsOwnSubrecords)
+        {
+            const std::string none = bytes(std::uint32_t(0));
+            const AIPackage pack = loadPack(makeRecord({ { "PKDT", pkdt(0, AIPackage::Type_Travel) },
+                { "POBA", "" }, { "INAM", bytes(std::uint32_t(0x1234)) }, { "SCHR", std::string(20, '\0') },
+                { "TNAM", none }, { "POEA", "" }, { "INAM", none }, { "SCHR", std::string(20, '\0') },
+                { "SCDA", std::string(13, '\1') }, { "SCTX", "DocMitchellREF.Look player" }, { "TNAM", none },
+                { "POCA", "" }, { "INAM", none }, { "TNAM", bytes(std::uint32_t(0x5678)) } }));
+            EXPECT_TRUE(pack.mOnBegin.mPresent);
+            EXPECT_EQ(pack.mOnBegin.mIdle.toUint32(), 0x1234u);
+            EXPECT_TRUE(pack.mOnBegin.mScriptSource.empty());
+            EXPECT_TRUE(pack.mOnEnd.mPresent);
+            EXPECT_EQ(pack.mOnEnd.mScriptSource, "DocMitchellREF.Look player");
+            EXPECT_TRUE(pack.mOnEnd.mHasCompiledScript);
+            EXPECT_TRUE(pack.mOnChange.mPresent);
+            EXPECT_EQ(pack.mOnChange.mTopic.toUint32(), 0x5678u);
+            EXPECT_FALSE(pack.mOnChange.mHasCompiledScript);
+        }
+
+        TEST(Esm4LoadPackTest, shouldSkipSubrecordsOfTheWrongSizeWithoutLosingItsPlace)
+        {
+            const AIPackage pack = loadPack(makeRecord({ { "PKDT", pkdt(0, AIPackage::Type_Travel) },
+                { "PSDT", std::string(5, '\0') }, { "PTDT", std::string(9, '\0') },
+                { "PLDT", location(AIPackage::Location_NearCurrentLocation, 0, 128) } }));
+            EXPECT_FALSE(pack.mHasSchedule);
+            EXPECT_EQ(pack.mTarget.type, AIPackage::Target_None);
+            EXPECT_EQ(pack.mLocation.type, AIPackage::Location_NearCurrentLocation);
+            EXPECT_EQ(pack.mLocation.radius, 128);
+        }
+
+        TEST(Esm4LoadPackTest, shouldReadIdlesAndTypeData)
+        {
+            const AIPackage pack = loadPack(makeRecord({ { "PKDT", pkdt(0, AIPackage::Type_Patrol) },
+                { "IDLF", std::string(1, '\x02') }, { "IDLC", std::string(1, '\x02') }, { "IDLT", bytes(4.f) },
+                { "IDLA", bytes(std::uint32_t(0x11)) + bytes(std::uint32_t(0x22)) },
+                { "PKPT", bytes(std::uint16_t(1)) }, { "PKFD", bytes(std::int32_t(300)) } }));
+            EXPECT_EQ(pack.mIdleFlags, 2);
+            EXPECT_FLOAT_EQ(pack.mIdleTimer, 4.f);
+            ASSERT_EQ(pack.mIdles.size(), 2u);
+            EXPECT_EQ(pack.mIdles[1].toUint32(), 0x22u);
+            EXPECT_EQ(pack.mPatrolFlags, 1);
+            EXPECT_EQ(pack.mFollowValue, 300);
+        }
+
+        TEST(Esm4LoadPackTest, shouldLoadAnEmptyRecord)
+        {
+            const AIPackage pack = loadPack(makeRecord({}));
+            EXPECT_TRUE(pack.mEditorId.empty());
+            EXPECT_FALSE(pack.mHasSchedule);
+            EXPECT_EQ(pack.mLocation.type, AIPackage::Location_None);
+            EXPECT_TRUE(pack.mConditions.empty());
         }
     }
 }

@@ -433,7 +433,7 @@ namespace MWMechanics
                                         << mechanics.checkAnimationPlaying(actor, loopGroup()) << ", actor "
                                         << Pos{ pos };
                 }
-                if (mRemainingSitTime > 0.f)
+                if (mRemainingSitTime > 0.f || mHoldSeat)
                     return false;
                 // The exit animation walks the body back off the seat along
                 // its own track and puts it down where that ends: on the
@@ -990,6 +990,25 @@ namespace MWMechanics
             MWBase::Environment::get().getWorld()->setActorCollisionMode(actor, true, true);
             mCollisionDisabled = false;
         }
+    }
+
+    int AiUseFurniture::getSitState() const
+    {
+        switch (mStage)
+        {
+            case Stage::Approach:
+            case Stage::StepToMarker:
+                return 0;
+            case Stage::Turn:
+            case Stage::SitDown:
+                return 2;
+            case Stage::Seated:
+                return 4;
+            case Stage::StandUp:
+            case Stage::WalkOff:
+                return 5;
+        }
+        return 0;
     }
 
     void AiUseFurniture::interrupt(const MWWorld::Ptr& actor)

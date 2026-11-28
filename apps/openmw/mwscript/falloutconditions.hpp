@@ -47,6 +47,8 @@ namespace MWScript
         /// World and actor commands: controls, destroyed and open state,
         /// actor flags, last idle (falloutconditionscommands.cpp).
         Commands,
+        /// AI packages and furniture use (falloutconditionspackages.cpp).
+        Packages,
         /// The engine has nothing to answer it with yet.
         Nobody,
     };

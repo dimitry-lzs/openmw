@@ -160,6 +160,14 @@ namespace MWMechanics
             @param actor The actor that owns this AiSequence **/
         void stack(const AiPackage& package, const MWWorld::Ptr& actor, bool cancelOther = true);
 
+        /// The package in front if it is a \a T, for the FNV package runtime
+        /// to steer the furniture package it stacked. Null otherwise.
+        template <class T>
+        T* getFrontPackage()
+        {
+            return mPackages.empty() ? nullptr : dynamic_cast<T*>(mPackages.front().get());
+        }
+
         /// Return the current active package.
         /** If there is no active package, it will throw an exception **/
         const AiPackage& getActivePackage() const;

@@ -45,6 +45,7 @@ namespace MWScript
     class FalloutConditions;
     class FalloutMessageRuntime;
     class FalloutDialogueRuntime;
+    class FalloutPackageRuntime;
     class FalloutScripts;
 
     /// What an FNV script sees at compile time. Every bare name in the source
@@ -251,6 +252,9 @@ namespace MWScript
         /// Topics, INFOs and the conversation (FalloutDialogueRuntime).
         FalloutDialogueRuntime& getDialogue();
 
+        /// AI packages: which one each FNV actor runs (FalloutPackageRuntime).
+        FalloutPackageRuntime& getPackages();
+
         const FalloutCompilerContext& getContext() const { return mContext; }
 
         /// The next start of the quests is a new game: seed the engine's
@@ -321,6 +325,7 @@ namespace MWScript
         std::unique_ptr<FalloutMessageRuntime> mMessages;
         std::unique_ptr<FalloutCommandRuntime> mCommands;
         std::unique_ptr<FalloutDialogueRuntime> mDialogue;
+        std::unique_ptr<FalloutPackageRuntime> mPackages;
         std::unordered_map<std::uint64_t, Fragment> mResultFragments;
         /// Who is activating the reference whose OnActivate block runs.
         MWWorld::Ptr mActivator;

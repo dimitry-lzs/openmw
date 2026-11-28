@@ -825,6 +825,39 @@ namespace Compiler
         const int opcodePlaySoundExplicit = 0x22c11;
         const int opcodeShowMap = 0x22c12;
         const int opcodeEnableFastTravel = 0x22c13;
+        // AI packages (0x3000900-0x30009ff; optional arguments 0x22900-0x229ff)
+        const int opcodeResetAI = 0x3000900;
+        const int opcodeResetAIExplicit = 0x3000901;
+        const int opcodeAddScriptPackage = 0x3000902;
+        const int opcodeAddScriptPackageExplicit = 0x3000903;
+        const int opcodeGetIsCurrentPackage = 0x3000904;
+        const int opcodeGetIsCurrentPackageExplicit = 0x3000905;
+        const int opcodeGetCurrentAIPackage = 0x3000906;
+        const int opcodeGetCurrentAIPackageExplicit = 0x3000907;
+        const int opcodeGetCurrentAIProcedure = 0x3000908;
+        const int opcodeGetCurrentAIProcedureExplicit = 0x3000909;
+        const int opcodeSetRestrained = 0x300090a;
+        const int opcodeSetRestrainedExplicit = 0x300090b;
+        const int opcodeGetRestrained = 0x300090c;
+        const int opcodeGetRestrainedExplicit = 0x300090d;
+        const int opcodeGetSitting = 0x300090e;
+        const int opcodeGetSittingExplicit = 0x300090f;
+        const int opcodeGetSleeping = 0x3000910;
+        const int opcodeGetSleepingExplicit = 0x3000911;
+        const int opcodeGetFurnitureMarkerID = 0x3000912;
+        const int opcodeGetFurnitureMarkerIDExplicit = 0x3000913;
+        const int opcodeIsCurrentFurnitureRef = 0x3000914;
+        const int opcodeIsCurrentFurnitureRefExplicit = 0x3000915;
+        const int opcodeIsCurrentFurnitureObj = 0x3000916;
+        const int opcodeIsCurrentFurnitureObjExplicit = 0x3000917;
+        const int opcodeEvaluatePackage = 0x22900;
+        const int opcodeEvaluatePackageExplicit = 0x22901;
+        const int opcodeRemoveScriptPackage = 0x22902;
+        const int opcodeRemoveScriptPackageExplicit = 0x22903;
+        const int opcodeLook = 0x22904;
+        const int opcodeLookExplicit = 0x22905;
+        const int opcodeStopLook = 0x22906;
+        const int opcodeStopLookExplicit = 0x22907;
     }
 
     // Console-only debug access to the Fallout script runtime. Console
@@ -847,6 +880,11 @@ namespace Compiler
         const int opcodeQuestState = 0x3000400;
         const int opcodeQuestSetStage = 0x3000401;
         const int opcodeQuestList = 0x3000402;
+        // AI packages (0x3000470-0x300047f)
+        const int opcodePackages = 0x3000470;
+        const int opcodePackageEvaluate = 0x3000471;
+        const int opcodePackageAdd = 0x3000472;
+        const int opcodePackageRemove = 0x3000473;
         // Messages and notes (0x3000460-0x300046f)
         const int opcodeShowMessage = 0x3000460;
         const int opcodePressButton = 0x3000461;

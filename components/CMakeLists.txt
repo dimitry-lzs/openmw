@@ -352,7 +352,7 @@ add_component_dir (compiler
     stringparser tokenloc nullerrorhandler opcodes extensions0 declarationparser
     quickfileparser discardparser junkparser
     falloutextensions falloutfileparser falloutfragment falloutmessageextensions falloutperkextensions
-    falloutcommandextensions
+    falloutcommandextensions falloutpackageextensions
     )
 
 add_component_dir (interpreter
@@ -403,6 +403,10 @@ add_component_dir (falloutinv
 
 add_component_dir (falloutperk
     entrypoints perkset progression
+    )
+
+add_component_dir (falloutai
+    procedures schedule selection
     )
 
 add_component_dir (testharness

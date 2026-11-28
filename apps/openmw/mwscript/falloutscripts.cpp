@@ -41,6 +41,7 @@
 #include "falloutinterpretercontext.hpp"
 #include "falloutmessages.hpp"
 #include "falloutnotification.hpp"
+#include "falloutpackages.hpp"
 #include "falloutqueries.hpp"
 
 namespace MWScript
@@ -211,6 +212,13 @@ namespace MWScript
         return *mDialogue;
     }
 
+    FalloutPackageRuntime& FalloutScripts::getPackages()
+    {
+        if (mPackages == nullptr)
+            mPackages = std::make_unique<FalloutPackageRuntime>(*this);
+        return *mPackages;
+    }
+
     bool FalloutScripts::runResultFragment(
         std::uint64_t key, const std::string& name, const std::string& source, const MWWorld::Ptr& target)
     {
@@ -306,6 +314,8 @@ namespace MWScript
             mDialogue->clear();
         if (mCommands != nullptr)
             mCommands->clear();
+        if (mPackages != nullptr)
+            mPackages->clear();
         mStats.mInstances = 0;
         mStats.mQuests = 0;
     }
@@ -711,6 +721,16 @@ namespace MWScript
                 if (!mMenu || !FalloutMenuMode::blockRuns(block.mParameter, *mMenu))
                     continue;
             }
+            else if (type == Compiler::FalloutBlockType::OnPackageStart
+                || type == Compiler::FalloutBlockType::OnPackageDone
+                || type == Compiler::FalloutBlockType::OnPackageChange
+                || type == Compiler::FalloutBlockType::OnPackageEnd)
+            {
+                // `begin OnPackageStart VCG01DocMitchellTravelToExit` only
+                // fires for that package.
+                if (!block.mParameter.empty() && !Misc::StringUtils::ciEqual(block.mParameter, parameter))
+                    continue;
+            }
             else if (!parameter.empty() && !parameterMatchesPlayer(block.mParameter))
                 continue;
             if (block.mProgram.mInstructions.empty())
@@ -811,6 +831,11 @@ namespace MWScript
         const std::size_t count = mActive.size();
         for (std::size_t i = 0; i < count && i < mActive.size(); ++i)
             runInstance(*mActive[i], duration);
+
+        // AI packages after the scripts, which may have asked for an
+        // evaluation (EvaluatePackage is carried out on the next update).
+        if (mPackages != nullptr)
+            mPackages->update(duration);
 
         ++mStats.mFrames;
         mStats.mMicroseconds += static_cast<std::size_t>(
@@ -1139,6 +1164,8 @@ namespace MWScript
                          << mStats.mFragmentsCompiled << " result scripts compiled, "
                          << (mStats.mFrames == 0 ? 0 : mStats.mMicroseconds / mStats.mFrames) << " us/frame over "
                          << mStats.mFrames << " frames";
+        if (mPackages != nullptr)
+            mPackages->logStats();
 
         const auto& missing = mContext.getMissingFunctions();
         if (missing.empty())

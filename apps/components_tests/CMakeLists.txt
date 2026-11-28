@@ -110,6 +110,8 @@ file(GLOB UNITTEST_SRC_FILES
 
     falloutperk/testfalloutperk.cpp
     falloutperk/testfalloutperkcorpus.cpp
+    falloutai/testpackageselection.cpp
+    esm4/testpackagecorpus.cpp
 
     fx/lexer.cpp
     fx/technique.cpp

@@ -29,6 +29,7 @@
 #include "falloutinventoryextensions.hpp"
 #include "falloutmessageextensions.hpp"
 #include "falloutperkextensions.hpp"
+#include "falloutpackageextensions.hpp"
 #include "falloutqueries.hpp"
 #include "falloutquests.hpp"
 #include "falloutscripts.hpp"
@@ -708,5 +709,6 @@ namespace MWScript
         // GetButtonPressed among them.
         installFalloutMessageOpcodes(interpreter);
         installFalloutCommandOpcodes(interpreter);
+        installFalloutPackageOpcodes(interpreter);
     }
 }

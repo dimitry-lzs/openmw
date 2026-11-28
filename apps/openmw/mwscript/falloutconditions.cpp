@@ -40,6 +40,7 @@
 #include "falloutconditionsinventory.hpp"
 #include "falloutconditionsmessages.hpp"
 #include "falloutconditionsperks.hpp"
+#include "falloutconditionspackages.hpp"
 #include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
 
@@ -706,6 +707,51 @@ namespace MWScript
             return ConditionCommands::getPlayerTeammateCount(call.scripts());
         }
 
+        std::optional<double> fnGetIsCurrentPackage(const Call& call)
+        {
+            return ConditionPackages::getIsCurrentPackage(call.scripts(), call.mRunOn, call.form(0));
+        }
+
+        std::optional<double> fnGetCurrentAIPackage(const Call& call)
+        {
+            return ConditionPackages::getCurrentAIPackage(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnGetCurrentAIProcedure(const Call& call)
+        {
+            return ConditionPackages::getCurrentAIProcedure(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnGetRestrained(const Call& call)
+        {
+            return ConditionPackages::getRestrained(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnGetSitting(const Call& call)
+        {
+            return ConditionPackages::getSitting(call.mRunOn);
+        }
+
+        std::optional<double> fnGetSleeping(const Call& call)
+        {
+            return ConditionPackages::getSleeping(call.mRunOn);
+        }
+
+        std::optional<double> fnGetFurnitureMarkerID(const Call& call)
+        {
+            return ConditionPackages::getFurnitureMarkerId(call.mRunOn);
+        }
+
+        std::optional<double> fnIsCurrentFurnitureRef(const Call& call)
+        {
+            return ConditionPackages::isCurrentFurnitureRef(call.mRunOn, call.reference(0));
+        }
+
+        std::optional<double> fnIsCurrentFurnitureObj(const Call& call)
+        {
+            return ConditionPackages::isCurrentFurnitureObj(call.scripts(), call.mRunOn, call.form(0));
+        }
+
         using A = ConditionAnswerer;
 
         // Sorted by index. Indices and names: ESM4::getConditionFunctions().
@@ -721,6 +767,7 @@ namespace MWScript
             { 42, A::Factions, true, fnSameFaction }, // SameFaction
             { 46, A::Engine, true, fnGetDead }, // GetDead
             { 47, A::Inventory, true, fnGetItemCount }, // GetItemCount
+            { 49, A::Packages, true, fnGetSleeping }, // GetSleeping
             { 50, A::Dialogue, true, fnGetTalkedToPC }, // GetTalkedToPC
             { 53, A::Engine, false, fnGetScriptVariable }, // GetScriptVariable
             { 56, A::Quests, false, fnGetQuestRunning }, // GetQuestRunning
@@ -743,6 +790,7 @@ namespace MWScript
             { 84, A::Engine, false, fnGetDeadCount }, // GetDeadCount
             { 98, A::Commands, false, fnGetPlayerControlsDisabled }, // GetPlayerControlsDisabled
             { 108, A::Inventory, true, fnGetWeaponAnimType }, // GetWeaponAnimType
+            { 110, A::Packages, true, fnGetCurrentAIPackage }, // GetCurrentAIPackage
             { 116, A::Factions, true, fnGetCrimeCount<false> }, // GetMinorCrimeCount
             { 117, A::Factions, true, fnGetCrimeCount<true> }, // GetMajorCrimeCount
             { 131, A::Engine, false, fnGetPCIsSex }, // GetPCIsSex
@@ -750,7 +798,13 @@ namespace MWScript
             { 133, A::Factions, true, fnSameFactionAsPC }, // SameFactionAsPC
             { 136, A::Engine, true, fnGetIsReference }, // GetIsReference
             { 141, A::Dialogue, true, fnIsTalking }, // IsTalking
+            { 143, A::Packages, true, fnGetCurrentAIProcedure }, // GetCurrentAIProcedure
             { 157, A::Commands, true, fnGetOpenState }, // GetOpenState
+            { 159, A::Packages, true, fnGetSitting }, // GetSitting
+            { 160, A::Packages, true, fnGetFurnitureMarkerID }, // GetFurnitureMarkerID
+            { 161, A::Packages, true, fnGetIsCurrentPackage }, // GetIsCurrentPackage
+            { 162, A::Packages, true, fnIsCurrentFurnitureRef }, // IsCurrentFurnitureRef
+            { 163, A::Packages, true, fnIsCurrentFurnitureObj }, // IsCurrentFurnitureObj
             { 170, A::Engine, false, fnGetDayOfWeek }, // GetDayOfWeek
             { 182, A::Inventory, true, fnGetEquipped }, // GetEquipped
             { 193, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCExpelled> }, // GetPCExpelled
@@ -760,6 +814,7 @@ namespace MWScript
             { 203, A::Commands, true, fnGetDestroyed }, // GetDestroyed
             { 237, A::Commands, true, fnGetIsGhost }, // GetIsGhost
             { 242, A::Commands, true, fnGetUnconscious }, // GetUnconscious
+            { 244, A::Packages, true, fnGetRestrained }, // GetRestrained
             { 277, A::ActorValues, true, fnGetBaseActorValue }, // GetBaseActorValue
             { 286, A::Engine, true, fnIsSneaking }, // IsSneaking
             { 287, A::Engine, true, fnIsRunning }, // IsRunning
@@ -842,6 +897,8 @@ namespace MWScript
                 return "perks";
             case ConditionAnswerer::Commands:
                 return "world and actor commands";
+            case ConditionAnswerer::Packages:
+                return "AI packages";
             case ConditionAnswerer::Nobody:
                 return "nobody yet";
         }
