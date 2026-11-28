@@ -82,6 +82,7 @@ file(GLOB UNITTEST_SRC_FILES
     esm4/testlevelledpick.cpp
     compiler/testfalloutcorpus.cpp
 
+    esm4/testloadactorstats.cpp
     esm4/testloadlvlc.cpp
     esm4/testloadnavm.cpp
     esm4/testloadpack.cpp
@@ -90,6 +91,9 @@ file(GLOB UNITTEST_SRC_FILES
     esm4/testloadscpt.cpp
     esm4/testscriptcorpus.cpp
     esm4/testwanderpackage.cpp
+
+    falloutav/testactorvalues.cpp
+    falloutav/testactorvaluescorpus.cpp
 
     fx/lexer.cpp
     fx/technique.cpp

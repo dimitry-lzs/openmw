@@ -16,6 +16,7 @@
 
 #include "../mwmechanics/aiwander.hpp"
 #include "../mwmechanics/creaturestats.hpp"
+#include "../mwmechanics/falloutactorvalues.hpp"
 #include "../mwmechanics/movement.hpp"
 
 #include "../mwphysics/physicssystem.hpp"
@@ -57,6 +58,7 @@ namespace MWClass
         float mRunVelocity = -1.f;
 
         MWMechanics::CreatureStats mCreatureStats;
+        FalloutAV::Sheet mActorValues;
         MWMechanics::Movement mMovement;
         MWWorld::ContainerStore mInventory;
         std::vector<const ESM4::AIPackage*> mAiPackages;
@@ -140,6 +142,11 @@ namespace MWClass
                             << ", " << data->mParts.size() << " parts, scale " << data->mScale << ", speed x"
                             << data->mSpeedMultiplier << (data->mMobile ? ", mobile" : ", immobile") << ", chain of "
                             << chain.mRecords.size();
+
+        if (!chain.mEmpty)
+            data->mActorValues = MWMechanics::FalloutActorValues::makeCreatureSheet(
+                { ESM4::chooseCreatureTemplate(chain, ESM4::Npc::Template_UseStats),
+                    ESM4::chooseCreatureTemplate(chain, ESM4::Npc::Template_UseAIData), data->mBaseData });
 
         // Placeholder vitals, as for ESM4Npc: alive, until the game's stats are mapped.
         MWMechanics::DynamicStat<float> vital;
@@ -295,5 +302,10 @@ namespace MWClass
         if (movementSettings.mIsStrafing)
             moveSpeed *= 0.75f;
         return moveSpeed;
+    }
+
+    FalloutAV::Sheet& ESM4Creature::getActorValues(const MWWorld::Ptr& ptr)
+    {
+        return getCustomData(ptr).mActorValues;
     }
 }

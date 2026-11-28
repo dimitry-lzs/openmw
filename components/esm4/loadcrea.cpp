@@ -80,7 +80,10 @@ void ESM4::Creature::load(ESM4::Reader& reader)
                 break;
             case ESM::fourCC("AIDT"):
                 if (subHdr.dataSize == 20) // FO3
-                    reader.skipSubRecordData();
+                {
+                    mFo3AIData = Fo3Stats::readAIData(reader);
+                    mHasFo3AIData = true;
+                }
                 else
                     reader.get(mAIData); // 12 bytes
                 break;
@@ -93,7 +96,10 @@ void ESM4::Creature::load(ESM4::Reader& reader)
                 break;
             case ESM::fourCC("DATA"):
                 if (subHdr.dataSize == 17) // FO3
-                    reader.skipSubRecordData();
+                {
+                    mFo3Data = Fo3Stats::readCreatureData(reader);
+                    mHasFo3Data = true;
+                }
                 else
                     reader.get(mData);
                 break;
@@ -154,6 +160,9 @@ void ESM4::Creature::load(ESM4::Reader& reader)
             case ESM::fourCC("TPLT"):
                 reader.getFormId(mBaseTemplate);
                 break; // FO3
+            case ESM::fourCC("CNAM"): // FO3
+                reader.getFormId(mClass);
+                break;
             case ESM::fourCC("PNAM"): // FO3/FONV/TES5
                 reader.getFormId(mBodyParts.emplace_back());
                 break;
@@ -165,7 +174,6 @@ void ESM4::Creature::load(ESM4::Reader& reader)
             case ESM::fourCC("VTCK"): // FO3
             case ESM::fourCC("NAM4"): // FO3
             case ESM::fourCC("NAM5"): // FO3
-            case ESM::fourCC("CNAM"): // FO3
             case ESM::fourCC("LNAM"): // FO3
             case ESM::fourCC("EITM"): // FO3
             case ESM::fourCC("DEST"): // FO3

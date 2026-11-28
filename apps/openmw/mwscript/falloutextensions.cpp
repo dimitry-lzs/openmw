@@ -20,6 +20,7 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
 
+#include "falloutactorvalueextensions.hpp"
 #include "falloutinterpretercontext.hpp"
 #include "falloutscripts.hpp"
 
@@ -410,5 +411,7 @@ namespace MWScript
         interpreter.installSegment5<OpGetInCell<ImplicitTarget>>(Codes::opcodeGetInCell);
         interpreter.installSegment5<OpGetInCell<ExplicitTarget>>(Codes::opcodeGetInCellExplicit);
         interpreter.installSegment5<OpGetRandomPercent>(Codes::opcodeGetRandomPercent);
+
+        installFalloutActorValueOpcodes(interpreter);
     }
 }

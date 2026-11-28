@@ -36,6 +36,7 @@
 #include <components/esm/path.hpp>
 
 #include "actor.hpp"
+#include "actorstats.hpp"
 #include "inventory.hpp"
 
 namespace ESM4
@@ -123,6 +124,12 @@ namespace ESM4
         ActorBaseConfig mBaseConfig;
         ActorFaction mFaction;
         Data mData;
+        // FO3/FNV DATA and AIDT, and the class CNAM names; the flags say which the record carried
+        Fo3Stats::CreatureData mFo3Data;
+        Fo3Stats::AIData mFo3AIData;
+        bool mHasFo3Data = false;
+        bool mHasFo3AIData = false;
+        ESM::FormId mClass;
         ESM::FormId mCombatStyle;
         ESM::FormId mSoundBase;
         ESM::FormId mSound;

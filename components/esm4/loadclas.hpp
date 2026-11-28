@@ -33,6 +33,8 @@
 #include <components/esm/defs.hpp>
 #include <components/esm/formid.hpp>
 
+#include "actorstats.hpp"
+
 namespace ESM4
 {
     class Reader;
@@ -53,6 +55,10 @@ namespace ESM4
         std::string mDesc;
         std::string mIcon;
         Data mData;
+        // FO3/FNV DATA (tag skills, services, training) and ATTR (attribute weights)
+        Fo3Stats::ClassData mFo3Data;
+        std::array<std::uint8_t, Fo3Stats::sSpecialCount> mAttributeWeights{};
+        bool mHasFo3Data = false;
 
         void load(ESM4::Reader& reader);
         // void save(ESM4::Writer& reader) const;

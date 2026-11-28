@@ -204,6 +204,7 @@ add_component_dir (facegen
 
 add_component_dir (esm4
     actor
+    actorstats
     alternatetexture
     cellgrid
     common
@@ -373,6 +374,10 @@ add_component_dir (widgets
 
 add_component_dir (fontloader
     fontloader
+    )
+
+add_component_dir (falloutav
+    actorvalue formulas profile sheet
     )
 
 add_component_dir (testharness

@@ -38,5 +38,45 @@ namespace Compiler
         // GSGasStationDoorRef.Unlock. Lock takes an optional level.
         extensions.registerInstruction("unlock", "", Fallout::opcodeUnlock, Fallout::opcodeUnlockExplicit); // 57
         extensions.registerInstruction("lock", "/l", Fallout::opcodeLock, Fallout::opcodeLockExplicit); // 41
+
+        // Actor values. The name argument ('c') reaches the opcode as a string
+        // literal. Counts are call sites in the base game's scripts, dialogue
+        // results and quest stages (tools/fnv-actor-values-census.py calls).
+        const auto actorValueGetter = [&](const char* name, int opcode, int opcodeExplicit) {
+            extensions.registerFunction(name, 'f', "c", opcode, opcodeExplicit);
+        };
+        const auto actorValueSetter = [&](const char* name, int opcode, int opcodeExplicit) {
+            extensions.registerInstruction(name, "cf", opcode, opcodeExplicit);
+        };
+        actorValueGetter("getactorvalue", Fallout::opcodeGetActorValue, Fallout::opcodeGetActorValueExplicit); // 50
+        actorValueGetter("getav", Fallout::opcodeGetActorValue, Fallout::opcodeGetActorValueExplicit); // 281
+        actorValueGetter(
+            "getbaseactorvalue", Fallout::opcodeGetBaseActorValue, Fallout::opcodeGetBaseActorValueExplicit); // 1
+        actorValueGetter("getbaseav", Fallout::opcodeGetBaseActorValue, Fallout::opcodeGetBaseActorValueExplicit); // 2
+        actorValueGetter("getpermanentactorvalue", Fallout::opcodeGetPermanentActorValue,
+            Fallout::opcodeGetPermanentActorValueExplicit); // 7
+        actorValueGetter(
+            "getpermav", Fallout::opcodeGetPermanentActorValue, Fallout::opcodeGetPermanentActorValueExplicit);
+        actorValueSetter("setactorvalue", Fallout::opcodeSetActorValue, Fallout::opcodeSetActorValueExplicit); // 34
+        actorValueSetter("setav", Fallout::opcodeSetActorValue, Fallout::opcodeSetActorValueExplicit); // 404
+        actorValueSetter("modactorvalue", Fallout::opcodeModActorValue, Fallout::opcodeModActorValueExplicit); // 21
+        actorValueSetter("modav", Fallout::opcodeModActorValue, Fallout::opcodeModActorValueExplicit); // 28
+        actorValueSetter(
+            "forceactorvalue", Fallout::opcodeForceActorValue, Fallout::opcodeForceActorValueExplicit); // 15
+        actorValueSetter("forceav", Fallout::opcodeForceActorValue, Fallout::opcodeForceActorValueExplicit); // 16
+        actorValueSetter(
+            "damageactorvalue", Fallout::opcodeDamageActorValue, Fallout::opcodeDamageActorValueExplicit); // 56
+        actorValueSetter("damageav", Fallout::opcodeDamageActorValue, Fallout::opcodeDamageActorValueExplicit); // 52
+        actorValueSetter(
+            "restoreactorvalue", Fallout::opcodeRestoreActorValue, Fallout::opcodeRestoreActorValueExplicit); // 35
+        actorValueSetter(
+            "restoreav", Fallout::opcodeRestoreActorValue, Fallout::opcodeRestoreActorValueExplicit); // 108
+        extensions.registerFunction("getlevel", 'l', "", Fallout::opcodeGetLevel, Fallout::opcodeGetLevelExplicit); // 5
+        extensions.registerInstruction(
+            "rewardxp", "l", Fallout::opcodeRewardXP, Fallout::opcodeRewardXPExplicit); // 903
+        extensions.registerInstruction(
+            "rewardkarma", "f", Fallout::opcodeRewardKarma, Fallout::opcodeRewardKarmaExplicit); // 137
+        extensions.registerFunction("getxpfornextlevel", 'l', "", Fallout::opcodeGetXPForNextLevel,
+            Fallout::opcodeGetXPForNextLevelExplicit); // 1
     }
 }

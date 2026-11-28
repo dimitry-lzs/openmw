@@ -14,6 +14,11 @@
 
 #include "esm4base.hpp"
 
+namespace FalloutAV
+{
+    class Sheet;
+}
+
 namespace MWClass
 {
     class ESM4Npc final : public MWWorld::RegisteredClass<ESM4Npc>
@@ -101,6 +106,8 @@ namespace MWClass
         static bool isFemale(const MWWorld::Ptr& ptr);
         static const std::vector<const ESM4::Armor*>& getEquippedArmor(const MWWorld::Ptr& ptr);
         static const std::vector<const ESM4::Clothing*>& getEquippedClothing(const MWWorld::Ptr& ptr);
+        /// The FNV actor values (MWMechanics::FalloutActorValues).
+        static FalloutAV::Sheet& getActorValues(const MWWorld::Ptr& ptr);
 
     private:
         static ESM4NpcCustomData& getCustomData(const MWWorld::ConstPtr& ptr);

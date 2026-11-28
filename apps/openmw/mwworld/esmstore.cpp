@@ -584,7 +584,9 @@ namespace MWWorld
                 index,
             std::size_t& collisions)
         {
-            if constexpr (HasRecordId<T> && ESM::isESM4Rec(T::sRecordId) && HasEditorId<T>)
+            // A game setting is not something a script can name.
+            if constexpr (HasRecordId<T> && ESM::isESM4Rec(T::sRecordId)
+                && HasEditorId<T> && !std::is_same_v<T, ESM4::GameSetting>)
             {
                 for (const T& record : store)
                 {

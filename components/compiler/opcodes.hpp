@@ -582,6 +582,32 @@ namespace Compiler
         const int opcodeUnlock = 0x300002b;
         const int opcodeUnlockExplicit = 0x300002c;
 
+        // Actor values and character progression (0x3000200-0x30002ff)
+        const int opcodeGetActorValue = 0x3000200;
+        const int opcodeGetActorValueExplicit = 0x3000201;
+        const int opcodeGetBaseActorValue = 0x3000202;
+        const int opcodeGetBaseActorValueExplicit = 0x3000203;
+        const int opcodeGetPermanentActorValue = 0x3000204;
+        const int opcodeGetPermanentActorValueExplicit = 0x3000205;
+        const int opcodeSetActorValue = 0x3000206;
+        const int opcodeSetActorValueExplicit = 0x3000207;
+        const int opcodeModActorValue = 0x3000208;
+        const int opcodeModActorValueExplicit = 0x3000209;
+        const int opcodeForceActorValue = 0x300020a;
+        const int opcodeForceActorValueExplicit = 0x300020b;
+        const int opcodeDamageActorValue = 0x300020c;
+        const int opcodeDamageActorValueExplicit = 0x300020d;
+        const int opcodeRestoreActorValue = 0x300020e;
+        const int opcodeRestoreActorValueExplicit = 0x300020f;
+        const int opcodeGetLevel = 0x3000210;
+        const int opcodeGetLevelExplicit = 0x3000211;
+        const int opcodeRewardXP = 0x3000212;
+        const int opcodeRewardXPExplicit = 0x3000213;
+        const int opcodeRewardKarma = 0x3000214;
+        const int opcodeRewardKarmaExplicit = 0x3000215;
+        const int opcodeGetXPForNextLevel = 0x3000216;
+        const int opcodeGetXPForNextLevelExplicit = 0x3000217;
+
         // Calls that take an optional argument live in segment 3, whose
         // opcodes are 17 bits wide. Morrowind's own end at 0x20030.
         const int opcodeActivate = 0x22000;
@@ -601,6 +627,9 @@ namespace Compiler
         const int opcodeGetVar = 0x2000181;
         const int opcodeScriptStats = 0x2000182;
         const int opcodeActivate = 0x2000183;
+        // Actor values (0x3000410-0x300041f)
+        const int opcodeActorValues = 0x3000410;
+        const int opcodeActorValueCall = 0x3000411;
     }
 
     namespace User

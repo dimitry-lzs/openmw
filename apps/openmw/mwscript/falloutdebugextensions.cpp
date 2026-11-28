@@ -15,6 +15,7 @@
 #include "../mwbase/scriptmanager.hpp"
 #include "../mwbase/world.hpp"
 
+#include "falloutactorvalueextensions.hpp"
 #include "falloutscripts.hpp"
 
 namespace MWScript
@@ -157,6 +158,7 @@ namespace MWScript
             interpreter.installSegment5<OpGetVar>(Compiler::FalloutDebug::opcodeGetVar);
             interpreter.installSegment5<OpScriptStats>(Compiler::FalloutDebug::opcodeScriptStats);
             interpreter.installSegment5<OpActivate>(Compiler::FalloutDebug::opcodeActivate);
+            installFalloutActorValueDebugOpcodes(interpreter);
         }
     }
 }
