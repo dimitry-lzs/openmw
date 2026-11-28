@@ -147,6 +147,8 @@ namespace ESM4
         std::vector<std::string> mKf;
 
         std::vector<InventoryItem> mInventory;
+        /// The COED of each mInventory entry, the default one where it has none.
+        std::vector<ItemStackData> mInventoryData;
 
         ESM::FormId mBaseTemplate; // FO3/FONV
         std::vector<ESM::FormId> mBodyParts; // FO3/FONV

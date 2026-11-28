@@ -60,6 +60,8 @@ namespace ESM4
         ESM::FormId mScriptId; // TES4 only
 
         std::vector<InventoryItem> mInventory;
+        /// The COED of each mInventory entry, the default one where it has none.
+        std::vector<ItemStackData> mInventoryData;
 
         void load(ESM4::Reader& reader);
         // void save(ESM4::Writer& writer) const;

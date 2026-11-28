@@ -226,6 +226,8 @@ namespace ESM4
         std::vector<std::string> mKf; // filenames only, get directory path from mModel
 
         std::vector<InventoryItem> mInventory;
+        /// The COED of each mInventory entry, the default one where it has none.
+        std::vector<ItemStackData> mInventoryData;
 
         ESM::FormId mBaseTemplate; // FO3/FONV/TES5
         ESM::FormId mWornArmor; // TES5 only?

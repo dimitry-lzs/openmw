@@ -512,14 +512,14 @@ namespace
             "scn TestScript\n"
             "short a\n"
             "begin GameMode\n"
-            "\tif Player.GetItemCount SomeItem >= 1\n"
+            "\tif Player.IsSpellTarget SomeItem >= 1\n"
             "\t\tset a to 3\n"
             "\tendif\n"
             "end\n");
 
         ASSERT_TRUE(script.has_value());
         ASSERT_FALSE(mContext.getMissingFunctions().empty());
-        EXPECT_EQ(mContext.getMissingFunctions().front(), "getitemcount");
+        EXPECT_EQ(mContext.getMissingFunctions().front(), "isspelltarget");
     }
 
     TEST_F(FalloutScriptTest, shouldCallThroughAReferenceLocalInsideBrackets)

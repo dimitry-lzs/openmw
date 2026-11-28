@@ -84,6 +84,7 @@ file(GLOB UNITTEST_SRC_FILES
     compiler/testfalloutcorpus.cpp
 
     esm4/testloadactorstats.cpp
+    esm4/testloadinventory.cpp
     esm4/testloadlvlc.cpp
     esm4/testloadnavm.cpp
     esm4/testloadpack.cpp
@@ -102,6 +103,8 @@ file(GLOB UNITTEST_SRC_FILES
 
     falloutfaction/testfactions.cpp
     falloutfaction/testfactionscorpus.cpp
+
+    falloutinv/testfalloutinv.cpp
 
     fx/lexer.cpp
     fx/technique.cpp

@@ -36,6 +36,7 @@
 #include "falloutconditionsfactions.hpp"
 #include "falloutconditionsintegration.hpp"
 #include "falloutconditionsmessages.hpp"
+#include "falloutconditionsinventory.hpp"
 #include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
 
@@ -519,51 +520,21 @@ namespace MWScript
             return boolean(voice.isSet() && ESM::RefId::formIdRefId(voice) == call.form(0));
         }
 
-        /// The CNTO list of what a reference carries, as the records give it.
-        const std::vector<ESM4::InventoryItem>* inventoryOf(const MWWorld::Ptr& ptr)
-        {
-            if (isEsm4Npc(ptr))
-            {
-                const ESM4::Npc* record = MWClass::ESM4Npc::getInventoryRecord(ptr);
-                return record == nullptr ? nullptr : &record->mInventory;
-            }
-            if (isEsm4Creature(ptr))
-                return &ptr.get<ESM4::Creature>()->mBase->mInventory;
-            if (ptr.getType() == ESM4::Container::sRecordId)
-                return &ptr.get<ESM4::Container>()->mBase->mInventory;
-            return nullptr;
-        }
-
-        std::size_t countOf(const std::vector<ESM4::InventoryItem>& inventory, const ESM::RefId& item)
-        {
-            std::size_t count = 0;
-            for (const ESM4::InventoryItem& entry : inventory)
-                if (ESM::RefId::formIdRefId(ESM::FormId::fromUint32(entry.item)) == item)
-                    count += entry.count;
-            return count;
-        }
+        // --- answered by the inventories (falloutconditionsinventory.cpp) ---
 
         std::optional<double> fnGetItemCount(const Call& call)
         {
-            if (isPlayer(call.mRunOn))
-                return call.unanswered("the player's FNV inventory is not modelled");
-            // The engine changes no FNV inventory after load (AddItem and
-            // RemoveItem are not implemented), so the records' lists are what
-            // each reference carries. A levelled item in them is not
-            // resolved and counts as itself.
-            const std::vector<ESM4::InventoryItem>* inventory = inventoryOf(call.mRunOn);
-            if (inventory == nullptr)
-                return 0.0; // not a container: the original answers 0
-            const ESM::RefId wanted = call.form(0);
-            if (const ESM4::FormIdList* list = call.store().get<ESM4::FormIdList>().search(wanted))
-            {
-                // a form list counts every item in it
-                std::size_t count = 0;
-                for (const ESM::FormId& entry : list->mObjects)
-                    count += countOf(*inventory, ESM::RefId::formIdRefId(entry));
-                return static_cast<double>(count);
-            }
-            return static_cast<double>(countOf(*inventory, wanted));
+            return ConditionInventory::getItemCount(call.mRunOn, call.form(0));
+        }
+
+        std::optional<double> fnGetWeaponAnimType(const Call& call)
+        {
+            return ConditionInventory::getWeaponAnimType(call.mRunOn);
+        }
+
+        std::optional<double> fnGetEquipped(const Call& call)
+        {
+            return ConditionInventory::getEquipped(call.mRunOn, call.form(0));
         }
 
         std::optional<double> fnGetDeadCount(const Call& call)
@@ -681,7 +652,7 @@ namespace MWScript
             { 35, A::Engine, true, fnGetDisabled }, // GetDisabled
             { 42, A::Factions, true, fnSameFaction }, // SameFaction
             { 46, A::Engine, true, fnGetDead }, // GetDead
-            { 47, A::Engine, true, fnGetItemCount }, // GetItemCount
+            { 47, A::Inventory, true, fnGetItemCount }, // GetItemCount
             { 53, A::Engine, false, fnGetScriptVariable }, // GetScriptVariable
             { 56, A::Quests, false, fnGetQuestRunning }, // GetQuestRunning
             { 58, A::Quests, false, fnGetStage }, // GetStage
@@ -701,6 +672,7 @@ namespace MWScript
             { 79, A::Engine, false, fnGetQuestVariable }, // GetQuestVariable
             { 80, A::ActorValues, true, fnGetLevel }, // GetLevel
             { 84, A::Engine, false, fnGetDeadCount }, // GetDeadCount
+            { 108, A::Inventory, true, fnGetWeaponAnimType }, // GetWeaponAnimType
             { 116, A::Factions, true, fnGetCrimeCount<false> }, // GetMinorCrimeCount
             { 117, A::Factions, true, fnGetCrimeCount<true> }, // GetMajorCrimeCount
             { 131, A::Engine, false, fnGetPCIsSex }, // GetPCIsSex
@@ -708,6 +680,7 @@ namespace MWScript
             { 133, A::Factions, true, fnSameFactionAsPC }, // SameFactionAsPC
             { 136, A::Engine, true, fnGetIsReference }, // GetIsReference
             { 170, A::Engine, false, fnGetDayOfWeek }, // GetDayOfWeek
+            { 182, A::Inventory, true, fnGetEquipped }, // GetEquipped
             { 193, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCExpelled> }, // GetPCExpelled
             { 195, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCMurder> }, // GetPCFactionMurder
             { 197, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCEnemy> }, // GetPCEnemyofFaction
@@ -780,6 +753,8 @@ namespace MWScript
                 return "messages and notes";
             case ConditionAnswerer::Factions:
                 return "factions";
+            case ConditionAnswerer::Inventory:
+                return "inventory";
             case ConditionAnswerer::Nobody:
                 return "nobody yet";
         }

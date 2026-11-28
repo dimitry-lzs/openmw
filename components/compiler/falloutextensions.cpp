@@ -185,5 +185,25 @@ namespace Compiler
         extensions.registerFunction("getreputation", 'f', "cl", opcodeGetReputation); // 202
         extensions.registerFunction("getreputationpct", 'f', "cl", opcodeGetReputationPct);
         extensions.registerFunction("getreputationthreshold", 'l', "cl", opcodeGetReputationThreshold); // 130
+        // Inventories. Counts are call sites in FalloutNV.esm's SCPT sources, stage results and
+        // dialogue results, with the argument counts they pass (workspace
+        // tools/fnv-inventory-census.py --calls); the item is always an editor id (--firstargs).
+        extensions.registerInstruction(
+            "additem", "cl/l", Fallout::opcodeAddItem, Fallout::opcodeAddItemExplicit); // 1228
+        extensions.registerInstruction(
+            "removeitem", "cl/l", Fallout::opcodeRemoveItem, Fallout::opcodeRemoveItemExplicit); // 1060
+        extensions.registerFunction(
+            "getitemcount", 'l', "c", Fallout::opcodeGetItemCount, Fallout::opcodeGetItemCountExplicit); // 411
+        extensions.registerInstruction(
+            "equipitem", "c/ll", Fallout::opcodeEquipItem, Fallout::opcodeEquipItemExplicit); // 127
+        extensions.registerInstruction("additemhealthpercent", "clf/l", Fallout::opcodeAddItemHealthPercent,
+            Fallout::opcodeAddItemHealthPercentExplicit); // 107
+        extensions.registerFunction(
+            "getequipped", 'l', "c", Fallout::opcodeGetEquipped, Fallout::opcodeGetEquippedExplicit); // 100
+        extensions.registerInstruction(
+            "unequipitem", "c/ll", Fallout::opcodeUnequipItem, Fallout::opcodeUnequipItemExplicit); // 43
+        extensions.registerInstruction(
+            "removeallitems", "/cll", Fallout::opcodeRemoveAllItems, Fallout::opcodeRemoveAllItemsExplicit); // 42
+        extensions.registerInstruction("drop", "cl", Fallout::opcodeDrop, Fallout::opcodeDropExplicit); // 4
     }
 }

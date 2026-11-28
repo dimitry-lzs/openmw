@@ -722,6 +722,25 @@ namespace Compiler
         const int opcodeSetAlly = 0x22701;
         const int opcodeSendAssaultAlarm = 0x22702;
         const int opcodeSendAssaultAlarmExplicit = 0x22703;
+        // Inventories (0x3000600-0x30006ff; optional arguments 0x22600-0x226ff)
+        const int opcodeGetItemCount = 0x3000600;
+        const int opcodeGetItemCountExplicit = 0x3000601;
+        const int opcodeGetEquipped = 0x3000602;
+        const int opcodeGetEquippedExplicit = 0x3000603;
+        const int opcodeDrop = 0x3000604;
+        const int opcodeDropExplicit = 0x3000605;
+        const int opcodeAddItem = 0x22600;
+        const int opcodeAddItemExplicit = 0x22601;
+        const int opcodeRemoveItem = 0x22602;
+        const int opcodeRemoveItemExplicit = 0x22603;
+        const int opcodeEquipItem = 0x22604;
+        const int opcodeEquipItemExplicit = 0x22605;
+        const int opcodeUnequipItem = 0x22606;
+        const int opcodeUnequipItemExplicit = 0x22607;
+        const int opcodeAddItemHealthPercent = 0x22608;
+        const int opcodeAddItemHealthPercentExplicit = 0x22609;
+        const int opcodeRemoveAllItems = 0x2260a;
+        const int opcodeRemoveAllItemsExplicit = 0x2260b;
     }
 
     // Console-only debug access to the Fallout script runtime. Console
@@ -758,6 +777,9 @@ namespace Compiler
         const int opcodeReputations = 0x3000453;
         const int opcodeReputationCall = 0x3000454;
         const int opcodeFactionRelation = 0x3000455;
+        // Inventories (0x3000440-0x300044f)
+        const int opcodeInventory = 0x3000440;
+        const int opcodeInventoryCall = 0x3000441;
     }
 
     namespace User

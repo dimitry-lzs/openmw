@@ -181,6 +181,11 @@ namespace ESM4
         std::vector<ESM::FormId> mAddOns; // TES5 ARMA
         Data mData;
 
+        /// DNAM (FO3/FNV): the armour rating (FO3's, which FNV keeps at 0) and the damage threshold
+        /// (FNV only).
+        std::int16_t mArmorRating = 0;
+        float mDamageThreshold = 0.f;
+
         void load(ESM4::Reader& reader);
         // void save(ESM4::Writer& writer) const;
 

@@ -48,14 +48,19 @@ namespace ESM4
 
         std::string mEditorId;
 
-        std::int8_t mChanceNone;
+        std::int8_t mChanceNone = 0;
 
-        bool mHasLvlItemFlags;
-        std::uint8_t mLvlItemFlags;
+        bool mHasLvlItemFlags = false;
+        std::uint8_t mLvlItemFlags = 0;
 
-        std::uint8_t mData;
+        std::uint8_t mData = 0;
+
+        /// LVLG (FO3/FONV): a global whose value, when set, is the chance of nothing instead of LVLD.
+        ESM::FormId mChanceNoneGlobal;
 
         std::vector<LVLO> mLvlObject;
+        /// The COED of each mLvlObject entry, the default one where it has none.
+        std::vector<ItemStackData> mLvlObjectData;
 
         bool calcAllLvlLessThanPlayer() const;
         bool calcEachItemInCount() const;

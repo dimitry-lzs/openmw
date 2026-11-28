@@ -95,6 +95,12 @@ namespace ESM4
 
         Data mData;
 
+        /// FO3/FNV: DNAM's first field, the animation type the game sorts weapons by (0 hand to hand
+        /// ... 9 two-handed launcher, 10 grenade, 11 mine, 12 lunch box mine, 13 one-handed thrown).
+        std::uint32_t mAnimationType = 0;
+        /// FO3/FNV NAM0: the ammunition it fires, an AMMO or a FLST of them; unset for none.
+        ESM::FormId mAmmo;
+
         void load(ESM4::Reader& reader);
         // void save(ESM4::Writer& writer) const;
 

@@ -63,8 +63,15 @@ void ESM4::Npc::load(ESM4::Reader& reader)
                 reader.get(inv);
                 reader.adjustFormId(inv.item);
                 mInventory.push_back(inv);
+                mInventoryData.emplace_back();
                 break;
             }
+            case ESM::fourCC("COED"): // FO3/FONV: belongs to the CNTO before it
+                if (mInventoryData.empty())
+                    reader.skipSubRecordData();
+                else
+                    readItemStackData(reader, mInventoryData.back());
+                break;
             case ESM::fourCC("SPLO"):
                 reader.getFormId(mSpell.emplace_back());
                 break;
@@ -317,7 +324,6 @@ void ESM4::Npc::load(ESM4::Reader& reader)
             case ESM::fourCC("SPOR"):
             case ESM::fourCC("EAMT"): // FO3
             case ESM::fourCC("NAM4"): // FO3
-            case ESM::fourCC("COED"): // FO3
             case ESM::fourCC("APPR"): // FO4
             case ESM::fourCC("ATKS"): // FO4
             case ESM::fourCC("ATKT"): // FO4

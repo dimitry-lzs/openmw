@@ -393,6 +393,10 @@ add_component_dir (falloutfaction
     factions reputation
     )
 
+add_component_dir (falloutinv
+    equipment inventory levelledlist
+    )
+
 add_component_dir (testharness
     script
     )

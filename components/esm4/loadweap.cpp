@@ -119,6 +119,20 @@ void ESM4::Weapon::load(ESM4::Reader& reader)
             case ESM::fourCC("CNAM"):
             case ESM::fourCC("CRDT"):
             case ESM::fourCC("DNAM"):
+                if (isFONV && subHdr.dataSize >= 4)
+                {
+                    reader.get(mAnimationType);
+                    reader.skipSubRecordData(subHdr.dataSize - 4);
+                }
+                else
+                    reader.skipSubRecordData();
+                break;
+            case ESM::fourCC("NAM0"): // FO3/FONV
+                if (isFONV)
+                    reader.getFormId(mAmmo);
+                else
+                    reader.skipSubRecordData();
+                break;
             case ESM::fourCC("EAMT"):
             case ESM::fourCC("EITM"):
             case ESM::fourCC("ETYP"):
@@ -135,7 +149,6 @@ void ESM4::Weapon::load(ESM4::Reader& reader)
             case ESM::fourCC("WNAM"):
             case ESM::fourCC("XNAM"): // Dawnguard only?
             case ESM::fourCC("NNAM"):
-            case ESM::fourCC("NAM0"): // FO3
             case ESM::fourCC("REPL"): // FO3
             case ESM::fourCC("MOD2"): // FO3
             case ESM::fourCC("MO2T"): // FO3
