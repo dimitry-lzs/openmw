@@ -91,6 +91,7 @@ namespace ESM4
     struct Creature;
     struct Door;
     struct Eyes;
+    struct Faction;
     struct DialogInfo;
     struct Flora;
     struct FormIdList;
@@ -116,6 +117,7 @@ namespace ESM4
     struct Quest;
     struct Race;
     struct Reference;
+    struct Reputation;
     struct Sound;
     struct SoundReference;
     struct Static;
@@ -168,7 +170,9 @@ namespace MWWorld
             // Fallout actor values: class tag skills and attribute weights, and the formulas' settings
             Store<ESM4::Class>, Store<ESM4::GameSetting>,
             // Fallout messages and notes: ShowMessage, AddNote
-            Store<ESM4::Message>, Store<ESM4::Note>>;
+            Store<ESM4::Message>, Store<ESM4::Note>,
+            // Fallout factions and reputations
+            Store<ESM4::Faction>, Store<ESM4::Reputation>>;
 
     private:
         static void logScriptStore(const Store<ESM4::Script>& scripts);

@@ -1,0 +1,117 @@
+Fallout factions: 682 factions, 13 reputations, 0 one-sided friendships made mutual
+Test harness: frame 2, console: tm
+Test harness: frame 40, console: fnvfactions "DocMitchellREF"
+fnvfactions docmitchellref: GoodspringsMilitiaFaction rank 0, GoodspringsFaction rank 0, DoctorsDialogueFaction rank 0
+Test harness: frame 41, console: fnvfactions "SunnyREF"
+fnvfactions sunnyref: GoodspringsRingoAlliesFaction rank 0, GoodspringsFaction rank 0, GoodspringsMilitiaFaction rank 0, vMojaveCivilianDialogueFaction rank 0, vMojaveCivilianWastelanderDialogueFaction rank 0, SunnySmilesFaction rank 0
+Test harness: frame 42, console: fnvfactions "player"
+fnvfactions player: MS08NoteOwnerFactionTulip rank 0, MS08NoteOwnerFactionHerbertDashwood rank 0, MS08NoteOwnerFactionFatherClifford rank 0, MS08NoteOwnerFactionManya rank 0, MS08NoteOwnerFactionSister rank 0, MS08NoteOwnerFactionGrouse rank 0, MS08NoteOwnerFactionEulogyJones rank 0, MS08NoteOwnerFactionWinthrop rank 0, MS08NoteOwnerFactionScribeBowditch rank 0, MS08NoteOwnerFactionSeagraveHolmes rank 0, MS08NoteOwnerFactionMoiraBrown rank 0, MS08NoteOwnerFactionKnickKnack rank 0, MS08NoteOwnerFactionRed rank 0, MS08NoteOwnerFactionDoctorPreston rank 0, MS08NoteOwnerFactionLucy rank 0, MS08NoteOwnerFactionCutter rank 0, MS08NoteOwnerFactionDoctorBarrows rank 0, MS08NoteOwnerFactionDocChurch rank 0, MS08NoteOwnerFactionDoctorBanfield rank 0, PlayerFaction rank 0, DukovShareFaction rank 0, RRShareBed rank 0 [changes:]
+Test harness: frame 43, console: fnvfaction "GoodspringsFaction"
+fnvfaction goodspringsfaction: GoodspringsFaction flags 0x101, 3 reactions: GoodspringsRingoFaction 0/neutral GoodspringsAnimalFaction 0/ally GoodspringsFaction 0/ally
+Test harness: frame 44, console: fnvreputations
+fnvreputations: RepNVPrimm fame 0 infamy 0 of 30 (levels 0/0, thresholds 1 1 1); RepNVCaesarsLegion fame 0 infamy 0 of 100 (levels 0/0, thresholds 1 1 1); RepNVNCR fame 0 infamy 0 of 80 (levels 0/0, thresholds 1 1 1); RepNVBoomer fame 0 infamy 0 of 50 (levels 0/0, thresholds 1 1 1); RepNVGoodsprings fame 0 infamy 0 of 15 (levels 0/0, thresholds 1 1 1); RepNVWhiteGloveSociety fame 0 infamy 0 of 10 (levels 0/0, thresholds 1 1 1); RepNVTheStrip fame 0 infamy 0 of 40 (levels 0/0, thresholds 1 1 1); RepNVGreatKhans fame 0 infamy 0 of 30 (levels 0/0, thresholds 1 1 1); RepNVBrotherhood fame 0 infamy 0 of 20 (levels 0/0, thresholds 1 1 1); RepNVFollowers fame 0 infamy 0 of 50 (levels 0/0, thresholds 1 1 1); RepNVNovac fame 0 infamy 0 of 20 (levels 0/0, thresholds 1 1 1); RepNVFreeside fame 0 infamy 0 of 70 (levels 0/0, thresholds 1 1 1); RepNVPowderGanger fame 0 infamy 0 of 30 (levels 0/0, thresholds 1 1 1)
+Test harness: frame 46, console: fnvfactionrelation "DocMitchellREF" "player"
+fnvfactionrelation docmitchellref -> player: 0 [0 neutral, 1 enemy, 2 ally, 3 friend]
+Test harness: frame 47, console: fnvfactionrelation "DocMitchellREF" "SunnyREF"
+fnvfactionrelation docmitchellref -> sunnyref: 2 [0 neutral, 1 enemy, 2 ally, 3 friend]
+Test harness: frame 50, console: fnvconditionsall "INFO" "DocMitchellREF" "player"
+fnvconditionsall: info against docmitchellref/player: 22471 lists, 42138 items evaluated, 1034 true, 0 disposition failures, 57584 us (2.563 us per list)
+Test harness: frame 52, console: fnvconditionsall "INFO" "SunnyREF" "player"
+fnvconditionsall: info against sunnyref/player: 22471 lists, 42099 items evaluated, 953 true, 0 disposition failures, 6014 us (0.268 us per list)
+Test harness: frame 54, console: fnvconditionstats
+Fallout conditions: 44942 lists, 84237 items evaluated, 1.339 us per list
+  unanswered GetItemCount (47): 777
+  unanswered GetTalkedToPC (50): 102
+  unanswered GetDisposition (76): 26
+  unanswered GetWeaponAnimType (108): 20
+  unanswered GetCurrentAIPackage (110): 16
+  unanswered GetTrespassWarningLevel (144): 6
+  unanswered GetIsCurrentPackage (161): 6
+  unanswered GetEquipped (182): 106
+  unanswered IsSpellTarget (223): 6
+  unanswered IsOwner (278): 6
+  unanswered GetHasNote (382): 36
+  unanswered GetHitLocation (391): 30
+  unanswered GetCauseofDeath (397): 2
+  unanswered Exists (415): 36
+  unanswered GetGroupMemberCount (416): 98
+  unanswered GetGroupTargetCount (417): 4
+  unanswered IsActorTalkingThroughActivator (430): 74
+  unanswered GetIsCreatureType (438): 4
+  unanswered HasPerk (449): 170
+  unanswered GetMapMarkerVisible (492): 18
+  unanswered IsCombatTarget (515): 2
+  unanswered GetCasinoWinningStage (610): 18
+  unanswered PlayerInRegion (612): 8
+Test harness: frame 60, console: fnvfactioncall "GoodspringsFaction" "setenemy" "PlayerFaction" 0
+Fallout factions: SetEnemy GoodspringsFaction -> PlayerFaction: enemy, back: enemy (combat that would follow is not started: no FNV combat AI yet)
+fnvfactioncall setenemy: GoodspringsFaction flags 0x101, 4 reactions: GoodspringsRingoFaction 0/neutral GoodspringsAnimalFaction 0/ally GoodspringsFaction 0/ally PlayerFaction 0/enemy
+Test harness: frame 61, console: fnvfactionrelation "DocMitchellREF" "player"
+fnvfactionrelation docmitchellref -> player: 1 [0 neutral, 1 enemy, 2 ally, 3 friend]
+Test harness: frame 70, console: fnvsetstage VMS16 100
+Fallout factions: SetEnemy GoodspringsFaction -> PlayerFaction: neutral, back: neutral (combat that would follow is not started: no FNV combat AI yet)
+Fallout factions: SetEnemy GoodspringsRingoAlliesFaction -> PlayerFaction: neutral, back: neutral (combat that would follow is not started: no FNV combat AI yet)
+Fallout reputation: Goodsprings fame 0.000 -> 12.000 (level 0 -> 2; thresholds mixed 0, fame 5, infamy 0)
+Fallout reputation: Goodsprings reaches a new level; the game shows the new title here (no FNV title message yet)
+Fallout reputation: Powder Gangers infamy 0.000 -> 12.000 (level 0 -> 1; thresholds mixed 0, fame 0, infamy 4)
+Fallout reputation: Powder Gangers reaches a new level; the game shows the new title here (no FNV title message yet)
+Test harness: frame 75, console: fnvfaction "GoodspringsFaction"
+fnvfaction goodspringsfaction: GoodspringsFaction flags 0x101, 4 reactions: GoodspringsRingoFaction 0/neutral GoodspringsAnimalFaction 0/ally GoodspringsFaction 0/ally PlayerFaction 0/neutral
+Test harness: frame 76, console: fnvfactionrelation "DocMitchellREF" "player"
+fnvfactionrelation docmitchellref -> player: 0 [0 neutral, 1 enemy, 2 ally, 3 friend]
+Test harness: frame 77, console: fnvreputations
+fnvreputations: RepNVPrimm fame 0 infamy 0 of 30 (levels 0/0, thresholds 1 1 1); RepNVCaesarsLegion fame 0 infamy 0 of 100 (levels 0/0, thresholds 1 1 1); RepNVNCR fame 0 infamy 0 of 80 (levels 0/0, thresholds 1 1 1); RepNVBoomer fame 0 infamy 0 of 50 (levels 0/0, thresholds 1 1 1); RepNVGoodsprings fame 12 infamy 0 of 15 (levels 2/0, thresholds 0 5 0); RepNVWhiteGloveSociety fame 0 infamy 0 of 10 (levels 0/0, thresholds 1 1 1); RepNVTheStrip fame 0 infamy 0 of 40 (levels 0/0, thresholds 1 1 1); RepNVGreatKhans fame 0 infamy 0 of 30 (levels 0/0, thresholds 1 1 1); RepNVBrotherhood fame 0 infamy 0 of 20 (levels 0/0, thresholds 1 1 1); RepNVFollowers fame 0 infamy 0 of 50 (levels 0/0, thresholds 1 1 1); RepNVNovac fame 0 infamy 0 of 20 (levels 0/0, thresholds 1 1 1); RepNVFreeside fame 0 infamy 0 of 70 (levels 0/0, thresholds 1 1 1); RepNVPowderGanger fame 0 infamy 12 of 30 (levels 0/1, thresholds 0 0 4)
+Test harness: frame 80, console: fnvfactioncall "DocMitchellREF" "removefromfaction" "GoodspringsFaction" 0
+Fallout factions: RemoveFromFaction GoodspringsFaction on FormId:0x2104c0f; now in GoodspringsMilitiaFaction rank 0, DoctorsDialogueFaction rank 0 [changes: GoodspringsFaction=-1]
+fnvfactioncall docmitchellref removefromfaction goodspringsfaction 0: in faction 0, GetFactionRank -1; GoodspringsMilitiaFaction rank 0, DoctorsDialogueFaction rank 0 [changes: GoodspringsFaction=-1]
+Test harness: frame 81, console: fnvfactioncall "DocMitchellREF" "addtofaction" "NCRFactionNV" 2
+Fallout factions: AddToFaction rank 2 NCRFactionNV on FormId:0x2104c0f; now in GoodspringsMilitiaFaction rank 0, DoctorsDialogueFaction rank 0, NCRFactionNV rank 2 [changes: NCRFactionNV=2 GoodspringsFaction=-1]
+fnvfactioncall docmitchellref addtofaction ncrfactionnv 2: in faction 1, GetFactionRank 1; GoodspringsMilitiaFaction rank 0, DoctorsDialogueFaction rank 0, NCRFactionNV rank 2 [changes: NCRFactionNV=2 GoodspringsFaction=-1]
+Test harness: frame 82, console: fnvfactioncall "DocMitchellREF" "modfactionrank" "NCRFactionNV" 3
+Fallout factions: ModFactionRank 3 NCRFactionNV on FormId:0x2104c0f; now in GoodspringsMilitiaFaction rank 0, DoctorsDialogueFaction rank 0, NCRFactionNV rank 4 [changes: NCRFactionNV=4 GoodspringsFaction=-1]
+fnvfactioncall docmitchellref modfactionrank ncrfactionnv 3: in faction 1, GetFactionRank 1; GoodspringsMilitiaFaction rank 0, DoctorsDialogueFaction rank 0, NCRFactionNV rank 4 [changes: NCRFactionNV=4 GoodspringsFaction=-1]
+Test harness: frame 83, console: fnvfactioncall "DocMitchellREF" "removefromallfactions" "NCRFactionNV" 0
+Fallout factions: RemoveFromAllFactions on FormId:0x2104c0f
+fnvfactioncall docmitchellref removefromallfactions ncrfactionnv 0: in faction 0, GetFactionRank -1; no factions [changes: DoctorsDialogueFaction=-1 GoodspringsMilitiaFaction=-1 NCRFactionNV=-1 GoodspringsFaction=-1]
+Test harness: frame 84, console: fnvfactioncall "player" "setfactionrank" "NCRFactionNV" 1
+Fallout factions: SetFactionRank 1 NCRFactionNV on the player; now in MS08NoteOwnerFactionTulip rank 0, MS08NoteOwnerFactionHerbertDashwood rank 0, MS08NoteOwnerFactionFatherClifford rank 0, MS08NoteOwnerFactionManya rank 0, MS08NoteOwnerFactionSister rank 0, MS08NoteOwnerFactionGrouse rank 0, MS08NoteOwnerFactionEulogyJones rank 0, MS08NoteOwnerFactionWinthrop rank 0, MS08NoteOwnerFactionScribeBowditch rank 0, MS08NoteOwnerFactionSeagraveHolmes rank 0, MS08NoteOwnerFactionMoiraBrown rank 0, MS08NoteOwnerFactionKnickKnack rank 0, MS08NoteOwnerFactionRed rank 0, MS08NoteOwnerFactionDoctorPreston rank 0, MS08NoteOwnerFactionLucy rank 0, MS08NoteOwnerFactionCutter rank 0, MS08NoteOwnerFactionDoctorBarrows rank 0, MS08NoteOwnerFactionDocChurch rank 0, MS08NoteOwnerFactionDoctorBanfield rank 0, PlayerFaction rank 0, DukovShareFaction rank 0, RRShareBed rank 0, NCRFactionNV rank 1 [changes: NCRFactionNV=1]
+fnvfactioncall player setfactionrank ncrfactionnv 1: in faction 1, GetFactionRank 1; MS08NoteOwnerFactionTulip rank 0, MS08NoteOwnerFactionHerbertDashwood rank 0, MS08NoteOwnerFactionFatherClifford rank 0, MS08NoteOwnerFactionManya rank 0, MS08NoteOwnerFactionSister rank 0, MS08NoteOwnerFactionGrouse rank 0, MS08NoteOwnerFactionEulogyJones rank 0, MS08NoteOwnerFactionWinthrop rank 0, MS08NoteOwnerFactionScribeBowditch rank 0, MS08NoteOwnerFactionSeagraveHolmes rank 0, MS08NoteOwnerFactionMoiraBrown rank 0, MS08NoteOwnerFactionKnickKnack rank 0, MS08NoteOwnerFactionRed rank 0, MS08NoteOwnerFactionDoctorPreston rank 0, MS08NoteOwnerFactionLucy rank 0, MS08NoteOwnerFactionCutter rank 0, MS08NoteOwnerFactionDoctorBarrows rank 0, MS08NoteOwnerFactionDocChurch rank 0, MS08NoteOwnerFactionDoctorBanfield rank 0, PlayerFaction rank 0, DukovShareFaction rank 0, RRShareBed rank 0, NCRFactionNV rank 1 [changes: NCRFactionNV=1]
+Test harness: frame 90, console: fnvrepcall "RepNVGoodsprings" "removereputation" 1 2
+Fallout reputation: Goodsprings fame 12.000 -> 10.000 (level 2 -> 2; thresholds mixed 0, fame 5, infamy 0)
+fnvrepcall repnvgoodsprings removereputation 1 2.000000: fame 10.000000 infamy 0.000000, thresholds 0 5 0
+Test harness: frame 91, console: fnvrepcall "RepNVGoodsprings" "addreputationexact" 0 999.9
+Fallout reputation: Goodsprings infamy 0.000 -> 15.000 (level 0 -> 3; thresholds mixed 2, fame 0, infamy 0)
+Fallout reputation: Goodsprings reaches a new level; the game shows the new title here (no FNV title message yet)
+fnvrepcall repnvgoodsprings addreputationexact 0 999.900024: fame 10.000000 infamy 15.000000, thresholds 2 0 0
+Test harness: frame 92, console: fnvrepcall "RepNVGoodsprings" "setreputation" 1 0
+Fallout reputation: Goodsprings fame 10.000 -> 0.000 (level 2 -> 0; thresholds mixed 0, fame 0, infamy 6)
+fnvrepcall repnvgoodsprings setreputation 1 0.000000: fame 0.000000 infamy 15.000000, thresholds 0 0 6
+Test harness: frame 100, console: fnvconditionsall "INFO" "DocMitchellREF" "player"
+fnvconditionsall: info against docmitchellref/player: 22471 lists, 42125 items evaluated, 1039 true, 0 disposition failures, 6068 us (0.270 us per list)
+Test harness: frame 102, console: fnvconditionstats
+Fallout conditions: 67413 lists, 126362 items evaluated, 0.960 us per list
+  unanswered GetItemCount (47): 1167
+  unanswered GetTalkedToPC (50): 153
+  unanswered GetDisposition (76): 39
+  unanswered GetWeaponAnimType (108): 30
+  unanswered GetCurrentAIPackage (110): 24
+  unanswered GetTrespassWarningLevel (144): 9
+  unanswered GetIsCurrentPackage (161): 9
+  unanswered GetEquipped (182): 159
+  unanswered IsSpellTarget (223): 9
+  unanswered IsOwner (278): 9
+  unanswered GetHasNote (382): 54
+  unanswered GetHitLocation (391): 45
+  unanswered GetCauseofDeath (397): 3
+  unanswered Exists (415): 53
+  unanswered GetGroupMemberCount (416): 146
+  unanswered GetGroupTargetCount (417): 6
+  unanswered IsActorTalkingThroughActivator (430): 111
+  unanswered GetIsCreatureType (438): 6
+  unanswered HasPerk (449): 255
+  unanswered GetMapMarkerVisible (492): 27
+  unanswered IsCombatTarget (515): 3
+  unanswered GetCasinoWinningStage (610): 27
+  unanswered PlayerInRegion (612): 12
+Test harness: frame 110, game time 1.817 s, to doc-house.png
+Test harness: frame 120, game time 1.983 s: the script ends the run

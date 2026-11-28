@@ -25,6 +25,8 @@
 #include "../mwbase/windowmanager.hpp"
 #include "../mwbase/world.hpp"
 
+#include "../mwmechanics/falloutfactions.hpp"
+
 #include "../mwworld/cellstore.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
@@ -198,6 +200,7 @@ namespace MWScript
         mQuestStates.clear();
         if (mMessages != nullptr)
             mMessages->clear();
+        MWMechanics::FalloutFactions::get().reset();
         mStats.mInstances = 0;
         mStats.mQuests = 0;
     }

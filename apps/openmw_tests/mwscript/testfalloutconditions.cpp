@@ -60,6 +60,20 @@ namespace
         }
     }
 
+    TEST(FalloutConditionsTableTest, shouldLeaveFactionsReputationAndCrimeToTheFactionsRuntime)
+    {
+        for (const char* name :
+            { "GetInFaction", "GetFactionRank", "SameFaction", "SameFactionAsPC", "GetFactionRankDifference",
+                "GetPCInFaction", "GetPCExpelled", "GetPCFactionMurder", "GetPCEnemyofFaction", "GetPCFactionAttack",
+                "GetFactionCombatReaction", "GetFactionRelation", "GetActorFactionPlayerEnemy", "GetMinorCrimeCount",
+                "GetMajorCrimeCount", "GetReputation", "GetReputationPct", "GetReputationThreshold" })
+        {
+            const ESM4::ConditionFunctionInfo* info = ESM4::findConditionFunction(name);
+            ASSERT_NE(info, nullptr) << name;
+            EXPECT_EQ(getConditionAnswerer(info->mIndex), ConditionAnswerer::Factions) << name;
+        }
+    }
+
     std::optional<std::filesystem::path> findEsm(const std::string& name)
     {
         const char* dir = std::getenv("OPENFALLOUT_DATA_DIR");
@@ -113,7 +127,7 @@ namespace
                     ++census.mSizes[size];
                     ++census.mByFunction[condition.mFunction];
                     const ConditionAnswerer answerer = getConditionAnswerer(condition.mFunction);
-                    whole = whole && answerer == ConditionAnswerer::Engine;
+                    whole = whole && answerer != ConditionAnswerer::Nobody;
                     ++census.mByType[ESM::printName(type)][answerer];
                 }
                 if (inRecord > 0)
@@ -158,7 +172,7 @@ namespace
         std::ostringstream out;
         out << std::fixed << std::setprecision(1);
         out << "\nCondition census, FalloutNV.esm (share of conditions by who answers them)\n";
-        out << "type       conditions  engine  quests  actor-values  nobody   lists  answered-whole\n";
+        out << "type       conditions  engine  quests  actor-values  factions  nobody   lists  answered-whole\n";
         std::map<ConditionAnswerer, std::size_t> total;
         std::size_t lists = 0, whole = 0;
         for (const auto& [type, byAnswerer] : census.mByType)
@@ -179,14 +193,16 @@ namespace
             out << std::left << std::setw(10) << type << std::right << std::setw(11) << sum << std::setw(7)
                 << percent(get(ConditionAnswerer::Engine), sum) << "%" << std::setw(7)
                 << percent(get(ConditionAnswerer::Quests), sum) << "%" << std::setw(13)
-                << percent(get(ConditionAnswerer::ActorValues), sum) << "%" << std::setw(7)
+                << percent(get(ConditionAnswerer::ActorValues), sum) << "%" << std::setw(9)
+                << percent(get(ConditionAnswerer::Factions), sum) << "%" << std::setw(7)
                 << percent(get(ConditionAnswerer::Nobody), sum) << "%" << std::setw(8) << typeLists << std::setw(15)
                 << percent(typeWhole, typeLists) << "%\n";
         }
         out << std::left << std::setw(10) << "all" << std::right << std::setw(11) << census.mConditions << std::setw(7)
             << percent(total[ConditionAnswerer::Engine], census.mConditions) << "%" << std::setw(7)
             << percent(total[ConditionAnswerer::Quests], census.mConditions) << "%" << std::setw(13)
-            << percent(total[ConditionAnswerer::ActorValues], census.mConditions) << "%" << std::setw(7)
+            << percent(total[ConditionAnswerer::ActorValues], census.mConditions) << "%" << std::setw(9)
+            << percent(total[ConditionAnswerer::Factions], census.mConditions) << "%" << std::setw(7)
             << percent(total[ConditionAnswerer::Nobody], census.mConditions) << "%" << std::setw(8) << lists
             << std::setw(15) << percent(whole, lists) << "%\n";
 

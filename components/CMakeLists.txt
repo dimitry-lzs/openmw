@@ -241,6 +241,7 @@ add_component_dir (esm4
     loaddobj
     loaddoor
     loadeyes
+    loadfact
     loadflor
     loadflst
     loadfurn
@@ -282,6 +283,7 @@ add_component_dir (esm4
     loadrace
     loadrefr
     loadregn
+    loadrepu
     loadroad
     loadsbsp
     loadscol
@@ -385,6 +387,10 @@ add_component_dir (falloutav
 
 add_component_dir (falloutmessages
     messagetext messagequeues
+    )
+
+add_component_dir (falloutfaction
+    factions reputation
     )
 
 add_component_dir (testharness

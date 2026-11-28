@@ -1314,3 +1314,5 @@ template class MWWorld::TypedDynamicStore<ESM4::Class>;
 template class MWWorld::TypedDynamicStore<ESM4::GameSetting>;
 template class MWWorld::TypedDynamicStore<ESM4::Message>;
 template class MWWorld::TypedDynamicStore<ESM4::Note>;
+template class MWWorld::TypedDynamicStore<ESM4::Faction>;
+template class MWWorld::TypedDynamicStore<ESM4::Reputation>;

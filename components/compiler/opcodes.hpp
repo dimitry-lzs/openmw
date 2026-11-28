@@ -662,6 +662,66 @@ namespace Compiler
         const int opcodeRemoveNoteExplicit = 0x3000803;
         const int opcodeGetHasNote = 0x3000804;
         const int opcodeGetHasNoteExplicit = 0x3000805;
+        // Factions and reputation (0x3000700-0x30007ff)
+        const int opcodeAddToFaction = 0x3000700;
+        const int opcodeAddToFactionExplicit = 0x3000701;
+        const int opcodeRemoveFromFaction = 0x3000702;
+        const int opcodeRemoveFromFactionExplicit = 0x3000703;
+        const int opcodeRemoveFromAllFactions = 0x3000704;
+        const int opcodeRemoveFromAllFactionsExplicit = 0x3000705;
+        const int opcodeSetFactionRank = 0x3000706;
+        const int opcodeSetFactionRankExplicit = 0x3000707;
+        const int opcodeModFactionRank = 0x3000708;
+        const int opcodeModFactionRankExplicit = 0x3000709;
+        const int opcodeGetFactionRank = 0x300070a;
+        const int opcodeGetFactionRankExplicit = 0x300070b;
+        const int opcodeGetInFaction = 0x300070c;
+        const int opcodeGetInFactionExplicit = 0x300070d;
+        const int opcodeGetPCInFaction = 0x300070e;
+        const int opcodeGetFactionReaction = 0x300070f;
+        const int opcodeSetFactionReaction = 0x3000710;
+        const int opcodeModFactionReaction = 0x3000711;
+        const int opcodeGetFactionRelation = 0x3000712;
+        const int opcodeGetFactionRelationExplicit = 0x3000713;
+        const int opcodeGetFactionCombatReaction = 0x3000714;
+        const int opcodeSameFaction = 0x3000715;
+        const int opcodeSameFactionExplicit = 0x3000716;
+        const int opcodeSameFactionAsPC = 0x3000717;
+        const int opcodeSameFactionAsPCExplicit = 0x3000718;
+        const int opcodeGetFactionRankDifference = 0x3000719;
+        const int opcodeGetFactionRankDifferenceExplicit = 0x300071a;
+        const int opcodeSetPCEnemyofFaction = 0x300071b;
+        const int opcodeGetPCEnemyofFaction = 0x300071c;
+        const int opcodeClearFactionPlayerEnemyFlag = 0x300071d;
+        const int opcodeSetPCExpelled = 0x300071e;
+        const int opcodeGetPCExpelled = 0x300071f;
+        const int opcodeSetPCFactionAttack = 0x3000720;
+        const int opcodeGetPCFactionAttack = 0x3000721;
+        const int opcodeSetPCFactionMurder = 0x3000722;
+        const int opcodeGetPCFactionMurder = 0x3000723;
+        const int opcodeGetActorFactionPlayerEnemy = 0x3000724;
+        const int opcodeGetActorFactionPlayerEnemyExplicit = 0x3000725;
+        const int opcodeGetActorCrimePlayerEnemy = 0x3000726;
+        const int opcodeGetActorCrimePlayerEnemyExplicit = 0x3000727;
+        const int opcodeGetMajorCrimeCount = 0x3000728;
+        const int opcodeGetMajorCrimeCountExplicit = 0x3000729;
+        const int opcodeGetMinorCrimeCount = 0x300072a;
+        const int opcodeGetMinorCrimeCountExplicit = 0x300072b;
+        const int opcodeSendTrespassAlarm = 0x300072c;
+        const int opcodeSendTrespassAlarmExplicit = 0x300072d;
+        const int opcodeAddReputation = 0x300072e;
+        const int opcodeAddReputationExact = 0x300072f;
+        const int opcodeRemoveReputation = 0x3000730;
+        const int opcodeRemoveReputationExact = 0x3000731;
+        const int opcodeSetReputation = 0x3000732;
+        const int opcodeGetReputation = 0x3000733;
+        const int opcodeGetReputationPct = 0x3000734;
+        const int opcodeGetReputationThreshold = 0x3000735;
+        // ... and those with optional arguments (segment 3, 0x22700-0x227ff)
+        const int opcodeSetEnemy = 0x22700;
+        const int opcodeSetAlly = 0x22701;
+        const int opcodeSendAssaultAlarm = 0x22702;
+        const int opcodeSendAssaultAlarmExplicit = 0x22703;
     }
 
     // Console-only debug access to the Fallout script runtime. Console
@@ -691,6 +751,13 @@ namespace Compiler
         const int opcodeAddNote = 0x3000463;
         const int opcodeNotify = 0x3000464;
         const int opcodeMessages = 0x3000465;
+        // Factions and reputation (0x3000450-0x300045f)
+        const int opcodeFactions = 0x3000450;
+        const int opcodeFactionState = 0x3000451;
+        const int opcodeFactionCall = 0x3000452;
+        const int opcodeReputations = 0x3000453;
+        const int opcodeReputationCall = 0x3000454;
+        const int opcodeFactionRelation = 0x3000455;
     }
 
     namespace User

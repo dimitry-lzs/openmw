@@ -562,6 +562,12 @@ namespace Compiler
             extensions.registerInstruction("fnvaddnote", "c", FalloutDebug::opcodeAddNote);
             extensions.registerInstruction("fnvnotify", "S", FalloutDebug::opcodeNotify);
             extensions.registerInstruction("fnvmessages", "", FalloutDebug::opcodeMessages);
+            extensions.registerInstruction("fnvfactions", "c", FalloutDebug::opcodeFactions);
+            extensions.registerInstruction("fnvfaction", "c", FalloutDebug::opcodeFactionState);
+            extensions.registerInstruction("fnvfactioncall", "cccl", FalloutDebug::opcodeFactionCall);
+            extensions.registerInstruction("fnvreputations", "", FalloutDebug::opcodeReputations);
+            extensions.registerInstruction("fnvrepcall", "ccff", FalloutDebug::opcodeReputationCall);
+            extensions.registerInstruction("fnvfactionrelation", "cc", FalloutDebug::opcodeFactionRelation);
         }
     }
 

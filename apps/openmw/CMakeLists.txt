@@ -63,6 +63,7 @@ add_openmw_dir (mwscript
     falloutconditions falloutconditionsintegration
     falloutactorvalueextensions
     falloutmessages falloutmessageextensions falloutnotification falloutconditionsmessages
+    falloutfactionextensions falloutconditionsfactions
     )
 
 add_openmw_dir (mwlua
@@ -114,6 +115,7 @@ add_openmw_dir (mwmechanics
     character actors objects aistate weaponpriority spellpriority weapontype spellutil
     spelleffects
     falloutactorvalues
+    falloutfactions
     )
 
 add_openmw_dir (mwstate

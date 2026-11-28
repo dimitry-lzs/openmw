@@ -33,6 +33,9 @@ namespace MWScript
         ActorValues,
         /// The notes the player knows (falloutconditionsmessages.cpp).
         Messages,
+        /// Factions, reputation and crime: MWMechanics::FalloutFactions
+        /// (falloutconditionsfactions.cpp).
+        Factions,
         /// The engine has nothing to answer it with yet.
         Nobody,
     };
