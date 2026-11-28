@@ -1,0 +1,152 @@
+] Test harness: frame 60, console: fnvconditions "0x2107220" "DocMitchellREF" "player"
+] fnvconditions: INFO 0x2107220, 1 conditions, subject docmitchellref, target player
+]   [0] GetIsID(FormId:0x2104c0c, 0) on subject == 1.00  [engine] -> 1.00 vs 1.00: true
+] fnvconditions: 0x2107220 is TRUE, 1 items evaluated
+] Test harness: frame 62, console: fnvconditions "0x2107220" "SunnyRef" "player"
+] fnvconditions: INFO 0x2107220, 1 conditions, subject sunnyref, target player
+]   [0] GetIsID(FormId:0x2104c0c, 0) on subject == 1.00  [engine] -> 0.00 vs 1.00: false
+] fnvconditions: 0x2107220 is FALSE, 1 items evaluated
+] Test harness: frame 64, console: fnvconditions "0x2104e7f" "SunnyRef" "player"
+] fnvconditions: INFO 0x2104e7f, 1 conditions, subject sunnyref, target player
+]   [0] GetIsID(FormId:0x2104e84, 0) on subject == 1.00  [engine] -> 1.00 vs 1.00: true
+] fnvconditions: 0x2104e7f is TRUE, 1 items evaluated
+] Test harness: frame 66, console: fnvconditions "0x2107221" "DocMitchellREF" "player"
+] Fallout conditions: GetQuestCompleted (546) cannot be answered: awaits the quests runtime; items calling it are false
+] fnvconditions: INFO 0x2107221, 3 conditions, subject docmitchellref, target player
+]   [0] GetIsID(FormId:0x2104c0c, 0) on subject == 1.00  [engine] -> 1.00 vs 1.00: true
+]   [1] GetScriptVariable(FormId:0x2104c0f, 4) on subject == 0.00  [engine] -> 0.00 vs 0.00: true
+]   [2] GetQuestCompleted(FormId:0x2104c1c, 0) on subject == 1.00  [quests (integration)] -> cannot be answered: false
+] fnvconditions: 0x2107221 is FALSE, 3 items evaluated
+] Test harness: frame 68, console: fnvconditions "0x210ae9c" "SunnyRef" "player"
+] fnvconditions: INFO 0x210ae9c, 2 conditions, subject sunnyref, target player
+]   [0] GetQuestVariable(FormId:0x2104eae, 9) on subject == 1.00  [engine] -> 0.00 vs 1.00: false
+]   [1] GetIsID(FormId:0x2104e84, 0) on subject == 1.00  [engine] -> not evaluated
+] fnvconditions: 0x210ae9c is FALSE, 1 items evaluated
+] Test harness: frame 70, console: fnvsetvar "VMS16" "bGunFightStart" 1
+] fnvsetvar: vms16.bgunfightstart = 1.000000
+] Test harness: frame 72, console: fnvconditions "0x210ae9c" "SunnyRef" "player"
+] fnvconditions: INFO 0x210ae9c, 2 conditions, subject sunnyref, target player
+]   [0] GetQuestVariable(FormId:0x2104eae, 9) on subject == 1.00  [engine] -> 1.00 vs 1.00: true
+]   [1] GetIsID(FormId:0x2104e84, 0) on subject == 1.00  [engine] -> 1.00 vs 1.00: true
+] fnvconditions: 0x210ae9c is TRUE, 2 items evaluated
+] Test harness: frame 74, console: fnvconditions "0x210b3d9" "SunnyRef" "player"
+] Fallout conditions: GetObjectiveDisplayed (421) cannot be answered: awaits the quests runtime; items calling it are false
+] fnvconditions: INFO 0x210b3d9, 5 conditions, subject sunnyref, target player
+]   [0] GetObjectiveDisplayed(FormId:0x215d912, 10) on subject == 0.00  [quests (integration)] -> cannot be answered: false
+]   [1] GetObjectiveDisplayed(FormId:0x210a214, 60) on subject == 1.00  [quests (integration)] -> not evaluated
+]   [2] GetQuestVariable(FormId:0x210a214, 3) on subject == 1.00  [engine] -> not evaluated
+]   [3] GetDead(0, 0) on reference == 1.00  [engine] -> not evaluated
+]   [4] GetIsID(FormId:0x2104e84, 0) on subject == 1.00  [engine] -> not evaluated
+] fnvconditions: 0x210b3d9 is FALSE, 1 items evaluated
+] Test harness: frame 75, console: fnvconditions "0x210b3da" "SunnyRef" "player"
+] fnvconditions: INFO 0x210b3da, 4 conditions, subject sunnyref, target player
+]   [0] GetDead(0, 0) on reference == 0.00  [engine] -> 0.00 vs 0.00: true
+]   [1] GetObjectiveDisplayed(FormId:0x210a214, 60) on subject == 1.00  [quests (integration)] -> cannot be answered: false
+]   [2] GetObjectiveCompleted(FormId:0x210a214, 60) on subject == 0.00  [quests (integration)] -> not evaluated
+]   [3] GetIsID(FormId:0x2104e84, 0) on subject == 1.00  [engine] -> not evaluated
+] fnvconditions: 0x210b3da is FALSE, 2 items evaluated
+] Test harness: frame 76, console: fnvconditions "0x20668f0" "DocMitchellREF" "player"
+] fnvconditions: IDLE 0x20668f0, 2 conditions, subject docmitchellref, target player
+]   [0] GetRandomPercent(0, 0) on subject < 40.00  [engine] -> 2.00 vs 40.00: true
+]   [1] GetIsSex(1, 0) on subject == 1.00  [engine] -> 0.00 vs 1.00: false
+] fnvconditions: 0x20668f0 is FALSE, 2 items evaluated
+] Test harness: frame 78, console: fnvconditions "0x20668f0" "TrudyRef" "player"
+] fnvconditions: IDLE 0x20668f0, 2 conditions, subject trudyref, target player
+]   [0] GetRandomPercent(0, 0) on subject < 40.00  [engine] -> 76.00 vs 40.00: false
+]   [1] GetIsSex(1, 0) on subject == 1.00  [engine] -> not evaluated
+] fnvconditions: 0x20668f0 is FALSE, 1 items evaluated
+] Test harness: frame 80, console: fnvconditions "0x215cc25" "DocMitchellREF" "player"
+] fnvconditions: IDLE 0x215cc25, 2 conditions, subject docmitchellref, target player
+]   [0] GetIsID(FormId:0x2000007, 0) on subject != 1.00  [engine] -> 0.00 vs 1.00: true
+]   [1] GetRandomPercent(0, 0) on subject <= 5.00  [engine] -> 60.00 vs 5.00: false
+] fnvconditions: 0x215cc25 is FALSE, 2 items evaluated
+] Test harness: frame 90, console: fnvconditionsall "INFO" "DocMitchellREF" "player"
+] Fallout conditions: GetStageDone (59) cannot be answered: awaits the quests runtime; items calling it are false
+] Fallout conditions: GetIsCurrentPackage (161) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetReputationThreshold (575) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetStage (58) cannot be answered: awaits the quests runtime; items calling it are false
+] Fallout conditions: HasPerk (449) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetItemCount (47) cannot be answered: the player's FNV inventory is not modelled; items calling it are false
+] Fallout conditions: GetCurrentAIPackage (110) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetObjectiveCompleted (420) cannot be answered: awaits the quests runtime; items calling it are false
+] Fallout conditions: GetEquipped (182) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetFactionRelation (450) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsSpellTarget (223) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetActorValue (14) cannot be answered: awaits the actor values runtime; items calling it are false
+] Fallout conditions: GetMapMarkerVisible (492) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetReputation (573) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsActorTalkingThroughActivator (430) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetHasNote (382) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetTalkedToPC (50) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetCasinoWinningStage (610) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetQuestRunning (56) cannot be answered: awaits the quests runtime; items calling it are false
+] Fallout conditions: GetCauseofDeath (397) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsCombatTarget (515) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetFactionRankDifference (60) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetDisposition (76) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetMajorCrimeCount (117) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetGroupMemberCount (416) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetIsCreatureType (438) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetWeaponAnimType (108) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetGroupTargetCount (417) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetHitLocation (391) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetTrespassWarningLevel (144) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetHealthPercentage (431) cannot be answered: awaits the actor values runtime; items calling it are false
+] Fallout conditions: Exists (415) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetLevel (80) cannot be answered: awaits the actor values runtime; items calling it are false
+] Fallout conditions: PlayerInRegion (612) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsOwner (278) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetBaseActorValue (277) cannot be answered: awaits the actor values runtime; items calling it are false
+] fnvconditionsall: info against docmitchellref/player: 22471 lists, 40816 items evaluated, 972 true, 0 disposition failures, 35016 us (1.558 us per list)
+] Test harness: frame 100, console: fnvconditionsall "IDLE" "DocMitchellREF" "player"
+] Fallout conditions: GetCurrentAIProcedure (143) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsCurrentFurnitureObj (163) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsFacingUp (106) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetKnockedState (107) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsMoving (25) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsTalking (141) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetPCEnemyofFaction (197) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetSitting (159) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetIsAlerted (91) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetAttacked (63) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetForceHitReaction (601) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetSleeping (49) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetFurnitureMarkerID (160) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetUnconscious (242) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsWeaponOut (101) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsLastIdlePlayed (451) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsSwimming (185) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsLeftUp (285) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: MenuMode (36) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetIsUsedItemType (247) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetUsedItemLevel (258) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetUsedItemActivate (259) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetHeadingAngle (99) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsWeaponInList (399) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetDialogueEmotion (435) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetVATSValue (408) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetIsUsedItem (246) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetVatsTargetHeight (235) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetArmorRating (81) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetCannibal (227) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetSandman (226) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetPlantedExplosive (428) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsWaterObject (304) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsTrespassing (145) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsGreetingPlayer (123) cannot be answered: not implemented; items calling it are false
+] fnvconditionsall: idle against docmitchellref/player: 1098 lists, 1280 items evaluated, 130 true, 0 disposition failures, 628 us (0.572 us per list)
+] Test harness: frame 110, console: fnvconditionsall "PACK" "DocMitchellREF" "player"
+] Fallout conditions: run on linked reference: linked references (XLKR) are not loaded
+] Fallout conditions: GetActorFactionPlayerEnemy (460) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetDetected (45) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsPlayerMovingIntoNewSpace (358) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsCurrentFurnitureRef (162) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsPlayerGrabbedRef (464) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetShouldAttack (66) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: GetDayOfWeek (170) cannot be answered: not implemented; items calling it are false
+] Fallout conditions: IsRaining (62) cannot be answered: not implemented; items calling it are false
+] fnvconditionsall: pack against docmitchellref/player: 1814 lists, 2160 items evaluated, 325 true, 0 disposition failures, 14528 us (8.009 us per list)
+] Test harness: frame 120, console: fnvconditionsall "INFO" "SunnyRef" "player"
+] fnvconditionsall: info against sunnyref/player: 22471 lists, 40783 items evaluated, 898 true, 0 disposition failures, 6738 us (0.300 us per list)
+] Test harness: frame 130, console: fnvconditionstats
+] Fallout conditions: 47865 lists, 85056 items evaluated, 1.08432 us per list

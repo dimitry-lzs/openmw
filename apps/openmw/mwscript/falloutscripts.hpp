@@ -34,6 +34,7 @@ namespace MWWorld
 
 namespace MWScript
 {
+    class FalloutConditions;
     class FalloutScripts;
 
     /// What an FNV script sees at compile time. Every bare name in the source
@@ -137,6 +138,10 @@ namespace MWScript
 
         const MWWorld::ESMStore& getStore() const { return mStore; }
 
+        /// The condition (CTDA) evaluator, which reads this runtime's
+        /// globals and script variables.
+        FalloutConditions& getConditions();
+
         void clear();
 
         /// Compiled on first ask, then kept. Null when the script record is
@@ -190,6 +195,8 @@ namespace MWScript
         bool isPlayerRecord(const ESM::RefId& recordId);
 
         float getGlobal(std::string_view name) const;
+        /// nullopt when \a id is not a GLOB.
+        std::optional<float> getGlobal(const ESM::RefId& id) const;
         void setGlobal(std::string_view name, float value);
         char getGlobalType(std::string_view name) const;
 
@@ -241,6 +248,8 @@ namespace MWScript
         /// naming it has to be answered separately.
         std::vector<ESM::RefId> mPlayerRecords;
         bool mPlayerRecordsRead = false;
+
+        std::unique_ptr<FalloutConditions> mConditions;
 
         float mFrameDuration = 0.f;
         float mSinceCensus = 0.f;

@@ -206,6 +206,8 @@ add_component_dir (esm4
     actor
     alternatetexture
     cellgrid
+    condition
+    conditiontable
     common
     creaturemodel
     creaturetemplate

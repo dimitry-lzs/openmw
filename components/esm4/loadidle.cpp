@@ -80,7 +80,13 @@ void ESM4::IdleAnimation::load(ESM4::Reader& reader)
             case ESM::fourCC("MODB"):
                 reader.get(mBoundRadius);
                 break;
-            case ESM::fourCC("CTDA"): // formId
+            case ESM::fourCC("CTDA"):
+            {
+                Condition condition;
+                if (condition.load(reader))
+                    mConditions.push_back(condition);
+                break;
+            }
             case ESM::fourCC("CTDT"):
             case ESM::fourCC("CIS1"):
             case ESM::fourCC("CIS2"):

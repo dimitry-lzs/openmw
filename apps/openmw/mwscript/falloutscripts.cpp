@@ -1,5 +1,7 @@
 #include "falloutscripts.hpp"
 
+#include "falloutconditions.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <sstream>
@@ -165,6 +167,13 @@ namespace MWScript
     }
 
     FalloutScripts::~FalloutScripts() = default;
+
+    FalloutConditions& FalloutScripts::getConditions()
+    {
+        if (mConditions == nullptr)
+            mConditions = std::make_unique<FalloutConditions>(*this);
+        return *mConditions;
+    }
 
     void FalloutScripts::clear()
     {
@@ -343,6 +352,8 @@ namespace MWScript
             cell = reference->mParent;
         else if (const ESM4::ActorCharacter* actor = mStore.get<ESM4::ActorCharacter>().searchStatic(formId))
             cell = actor->mParent;
+        else if (const ESM4::ActorCreature* creature = mStore.get<ESM4::ActorCreature>().searchStatic(formId))
+            cell = creature->mParent; // ACRE: Cheyenne, Rex, ...
         if (cell.empty())
         {
             Log(Debug::Warning) << "Fallout script: " << recordId << " is not a placed reference the store knows";
@@ -706,6 +717,16 @@ namespace MWScript
         if (const ESM4::GlobalVariable* global = mStore.get<ESM4::GlobalVariable>().search(id))
             return global->mValue;
         return 0.f;
+    }
+
+    std::optional<float> FalloutScripts::getGlobal(const ESM::RefId& id) const
+    {
+        const auto found = mGlobals.find(id);
+        if (found != mGlobals.end())
+            return found->second;
+        if (const ESM4::GlobalVariable* global = mStore.get<ESM4::GlobalVariable>().search(id))
+            return global->mValue;
+        return std::nullopt;
     }
 
     void FalloutScripts::setGlobal(std::string_view name, float value)

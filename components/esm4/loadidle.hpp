@@ -29,9 +29,12 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include <components/esm/defs.hpp>
 #include <components/esm/formid.hpp>
+
+#include "condition.hpp"
 #include <components/esm/path.hpp>
 
 namespace ESM4
@@ -53,6 +56,9 @@ namespace ESM4
         ESM::FormId mPrevious;
 
         float mBoundRadius;
+
+        /// When the idle may be chosen (CTDA, in record order).
+        std::vector<Condition> mConditions;
 
         void load(ESM4::Reader& reader);
         // void save(ESM4::Writer& writer) const;

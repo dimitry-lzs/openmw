@@ -76,6 +76,8 @@ namespace MWClass
     public:
         const ESM4::Npc* mTraits;
         const ESM4::Npc* mBaseData;
+        const ESM4::Npc* mFactions; // the record whose faction list applies
+        const ESM4::Npc* mInventoryRecord; // the record whose CNTO list applies
         const ESM4::Race* mRace;
         bool mIsFemale;
 
@@ -118,6 +120,8 @@ namespace MWClass
                                 << ESM::RefId(base->mId) << ")";
 
         data->mBaseData = chooseTemplate(npcRecs, ESM4::Npc::Template_UseBaseData);
+        data->mFactions = chooseTemplate(npcRecs, ESM4::Npc::Template_UseFactions);
+        data->mInventoryRecord = chooseTemplate(npcRecs, ESM4::Npc::Template_UseInventory);
 
         if (data->mBaseData == nullptr)
             Log(Debug::Warning) << "Base data is not found for ESM4 NPC base record: \"" << base->mEditorId << "\" ("
@@ -201,6 +205,21 @@ namespace MWClass
         return getCustomData(ptr).mTraits;
     }
 
+    const ESM4::Npc* ESM4Npc::getBaseDataRecord(const MWWorld::Ptr& ptr)
+    {
+        return getCustomData(ptr).mBaseData;
+    }
+
+    const ESM4::Npc* ESM4Npc::getFactionsRecord(const MWWorld::Ptr& ptr)
+    {
+        return getCustomData(ptr).mFactions;
+    }
+
+    const ESM4::Npc* ESM4Npc::getInventoryRecord(const MWWorld::Ptr& ptr)
+    {
+        return getCustomData(ptr).mInventoryRecord;
+    }
+
     const ESM4::Race* ESM4Npc::getRace(const MWWorld::Ptr& ptr)
     {
         return getCustomData(ptr).mRace;
@@ -257,8 +276,8 @@ namespace MWClass
                 data.mCreatureStats.getAiSequence().stack(aiWander, ptr, /*cancelOther*/ false);
             }
             else
-                Log(Debug::Verbose) << "ESM4 AI: " << ptr.getCellRef().getRefId()
-                                    << " has no wander-like package (of " << data.mAiPackages.size() << ")";
+                Log(Debug::Verbose) << "ESM4 AI: " << ptr.getCellRef().getRefId() << " has no wander-like package (of "
+                                    << data.mAiPackages.size() << ")";
         }
         return data.mCreatureStats;
     }

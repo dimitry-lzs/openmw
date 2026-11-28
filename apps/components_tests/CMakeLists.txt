@@ -77,6 +77,7 @@ file(GLOB UNITTEST_SRC_FILES
 
     esm4/includes.cpp
     esm4/testalternatetexture.cpp
+    esm4/testcondition.cpp
     esm4/testcreaturemodel.cpp
     esm4/testcreaturetemplate.cpp
     esm4/testlevelledpick.cpp

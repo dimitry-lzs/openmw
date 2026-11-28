@@ -50,7 +50,7 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
                 if (subHdr.dataSize == sizeof(PKDT)) // TES4: flags u4, type i4
                     reader.get(mData);
                 else if (subHdr.dataSize == 12) // FO3/FNV: flags u4, type u1, pad u1, fallout
-                {                               // behavior flags u2, type-specific flags u2, pad u2
+                { // behavior flags u2, type-specific flags u2, pad u2
                     reader.get(mData.flags);
                     std::uint8_t type = 0;
                     reader.get(type);
@@ -107,18 +107,9 @@ void ESM4::AIPackage::load(ESM4::Reader& reader)
             }
             case ESM::fourCC("CTDA"):
             {
-                if (subHdr.dataSize != sizeof(CTDA))
-                {
-                    reader.skipSubRecordData(); // FIXME: FO3
-                    break;
-                }
-
-                CTDA condition;
-                reader.get(condition);
-                // FIXME: how to "unadjust" if not FormId?
-                // adjustFormId(condition.param1);
-                // adjustFormId(condition.param2);
-                mConditions.push_back(condition);
+                Condition condition;
+                if (condition.load(reader))
+                    mConditions.push_back(condition);
 
                 break;
             }

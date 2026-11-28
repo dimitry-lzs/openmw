@@ -584,7 +584,9 @@ namespace MWWorld
                 index,
             std::size_t& collisions)
         {
-            if constexpr (HasRecordId<T> && ESM::isESM4Rec(T::sRecordId) && HasEditorId<T>)
+            // INFO has no editor id; its loader fills the field with the FormId.
+            if constexpr (HasRecordId<T> && ESM::isESM4Rec(T::sRecordId)
+                && HasEditorId<T> && !std::is_same_v<T, ESM4::DialogInfo>)
             {
                 for (const T& record : store)
                 {

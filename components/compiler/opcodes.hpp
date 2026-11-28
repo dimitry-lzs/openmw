@@ -601,6 +601,10 @@ namespace Compiler
         const int opcodeGetVar = 0x2000181;
         const int opcodeScriptStats = 0x2000182;
         const int opcodeActivate = 0x2000183;
+        // conditions (CTDA)
+        const int opcodeConditions = 0x3000420;
+        const int opcodeConditionStats = 0x3000421;
+        const int opcodeConditionsAll = 0x3000422;
     }
 
     namespace User

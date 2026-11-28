@@ -88,17 +88,13 @@ void ESM4::DialogInfo::load(ESM4::Reader& reader)
             case ESM::fourCC("NAM3"):
                 reader.getZString(mEdits);
                 break; // not in TES4
-            case ESM::fourCC("CTDA"): // FIXME: how to detect if 1st/2nd param is a formid?
+            case ESM::fourCC("CTDA"):
             {
-                if (subHdr.dataSize == 24) // TES4
-                    reader.get(&mTargetCondition, 24);
-                else if (subHdr.dataSize == 20) // FO3
-                    reader.get(&mTargetCondition, 20);
-                else if (subHdr.dataSize == 28)
+                if (subHdr.dataSize <= 28) // TES4, FO3, FONV
                 {
-                    reader.get(mTargetCondition); // FO3/FONV
-                    if (mTargetCondition.reference)
-                        reader.adjustFormId(mTargetCondition.reference);
+                    Condition condition;
+                    if (condition.load(reader))
+                        mConditions.push_back(condition);
                 }
                 else // TES5
                 {

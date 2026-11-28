@@ -122,6 +122,8 @@ namespace ESM4
         std::vector<ESM::FormId> mAIPackages;
         ActorBaseConfig mBaseConfig;
         ActorFaction mFaction;
+        std::vector<ActorFaction> mFactions; // every SNAM, in record order
+        ESM::FormId mVoiceType; // VTCK
         Data mData;
         ESM::FormId mCombatStyle;
         ESM::FormId mSoundBase;
