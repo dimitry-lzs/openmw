@@ -1,0 +1,33 @@
+function                       SCPT  stage   INFO    all
+removefromfaction               218      7    349    574
+addreputation                    50     77    371    498
+addtofaction                    184      5    183    372
+setenemy                        159     27    184    370
+setreputation                   127      8    120    255
+getreputation                   184      0     18    202
+getinfaction                     59      2     85    146
+getreputationthreshold           85      0     45    130
+sendassaultalarm                 80      0     13     93
+setally                          28     15     38     81
+setfactionrank                    2      6     26     34
+removefromallfactions             1      0     18     19
+setpcenemyoffaction              11      0      8     19
+removereputation                  0      0     11     11
+getfactionrelation                9      0      0      9
+sendtrespassalarm                 6      0      0      6
+addreputationexact                2      2      1      5
+getpcenemyoffaction               5      0      0      5
+clearfactionplayerenemyflag       3      0      1      4
+getactorfactionplayerenemy        3      0      0      3
+GetInFaction                   3535  {'INFO': 3464, 'QUST': 66, 'IDLE': 3, 'PERK': 2}
+GetReputationThreshold         1598  {'INFO': 1565, 'QUST': 1, 'PACK': 15, 'MESG': 17}
+GetFactionRank                   64  {'TERM': 55, 'INFO': 4, 'IDLE': 5}
+GetReputation                    14  {'INFO': 14}
+GetFactionRelation               11  {'INFO': 6, 'PACK': 5}
+GetFactionRankDifference          2  {'INFO': 2}
+GetMajorCrimeCount                2  {'INFO': 2}
+GetPCEnemyofFaction               2  {'IDLE': 2}
+GetActorFactionPlayerEnemy        2  {'PACK': 2}
+GetFactionCombatReaction          1  {'PACK': 1}
+  GetReputationThreshold second parameter: {0: 400, 1: 557, 2: 639, 3: 2}
+  GetReputation second parameter: {0: 2, 1: 9, 2: 3}

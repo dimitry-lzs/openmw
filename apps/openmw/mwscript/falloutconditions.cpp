@@ -16,6 +16,7 @@
 #include <components/esm4/loadrace.hpp>
 #include <components/esm4/loadscpt.hpp>
 #include <components/esm4/loadtact.hpp>
+#include <components/falloutfaction/factions.hpp>
 #include <components/misc/rng.hpp>
 
 #include "../mwbase/environment.hpp"
@@ -32,6 +33,7 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
 
+#include "falloutconditionsfactions.hpp"
 #include "falloutconditionsintegration.hpp"
 #include "falloutqueries.hpp"
 #include "falloutscripts.hpp"
@@ -147,32 +149,6 @@ namespace MWScript
             if (isEsm4Npc(ptr))
                 return MWClass::ESM4Npc::getTraitsRecord(ptr);
             return nullptr;
-        }
-
-        const std::vector<ESM4::ActorFaction>* factionsOf(const Call& call, const MWWorld::Ptr& ptr)
-        {
-            if (isPlayer(ptr))
-            {
-                const ESM4::Npc* record = playerRecord(call);
-                return record == nullptr ? nullptr : &record->mFactions;
-            }
-            if (isEsm4Npc(ptr))
-            {
-                const ESM4::Npc* record = MWClass::ESM4Npc::getFactionsRecord(ptr);
-                return record == nullptr ? nullptr : &record->mFactions;
-            }
-            if (isEsm4Creature(ptr))
-                return &ptr.get<ESM4::Creature>()->mBase->mFactions;
-            return nullptr;
-        }
-
-        /// The base record's rank in \a faction, or -1 when it is not listed.
-        int factionRank(const std::vector<ESM4::ActorFaction>& factions, const ESM::RefId& faction)
-        {
-            for (const ESM4::ActorFaction& entry : factions)
-                if (ESM::RefId::formIdRefId(ESM::FormId::fromUint32(entry.faction)) == faction)
-                    return entry.rank;
-            return -1;
         }
 
         /// A script local by its SLSD index, which is what the conditions
@@ -333,20 +309,79 @@ namespace MWScript
             return boolean(sex && *sex == call.intParam(0));
         }
 
+        // Factions and reputation: falloutconditionsfactions.cpp.
+        namespace CF = ConditionFactions;
+
         std::optional<double> fnGetInFaction(const Call& call)
         {
-            const std::vector<ESM4::ActorFaction>* factions = factionsOf(call, call.mRunOn);
-            if (factions == nullptr)
-                return 0.0;
-            return boolean(factionRank(*factions, call.form(0)) >= 0);
+            return CF::getInFaction(call.mRunOn, call.form(0));
         }
 
         std::optional<double> fnGetFactionRank(const Call& call)
         {
-            const std::vector<ESM4::ActorFaction>* factions = factionsOf(call, call.mRunOn);
-            if (factions == nullptr)
-                return -1.0;
-            return factionRank(*factions, call.form(0));
+            return CF::getFactionRank(call.mRunOn, call.form(0));
+        }
+
+        std::optional<double> fnSameFaction(const Call& call)
+        {
+            return CF::sameFaction(call.mRunOn, call.reference(0));
+        }
+
+        std::optional<double> fnGetFactionRankDifference(const Call& call)
+        {
+            return CF::getFactionRankDifference(call.mRunOn, call.form(0), call.reference(1));
+        }
+
+        std::optional<double> fnGetPCInFaction(const Call& call)
+        {
+            return CF::getPCInFaction(call.form(0));
+        }
+
+        std::optional<double> fnSameFactionAsPC(const Call& call)
+        {
+            return CF::sameFactionAsPC(call.mRunOn);
+        }
+
+        template <std::uint32_t flag>
+        std::optional<double> fnGetPlayerFlag(const Call& call)
+        {
+            return CF::getPlayerFlag(call.form(0), flag);
+        }
+
+        std::optional<double> fnGetFactionCombatReaction(const Call& call)
+        {
+            return CF::getFactionCombatReaction(call.form(0), call.form(1));
+        }
+
+        std::optional<double> fnGetFactionRelation(const Call& call)
+        {
+            return CF::getFactionRelation(call.mRunOn, call.reference(0));
+        }
+
+        std::optional<double> fnGetActorFactionPlayerEnemy(const Call& call)
+        {
+            return CF::getActorFactionPlayerEnemy(call.mRunOn);
+        }
+
+        template <bool major>
+        std::optional<double> fnGetCrimeCount(const Call& call)
+        {
+            return CF::getCrimeCount(call.mRunOn, major);
+        }
+
+        std::optional<double> fnGetReputation(const Call& call)
+        {
+            return CF::getReputation(call.form(0), call.intParam(1));
+        }
+
+        std::optional<double> fnGetReputationPct(const Call& call)
+        {
+            return CF::getReputationPct(call.form(0), call.intParam(1));
+        }
+
+        std::optional<double> fnGetReputationThreshold(const Call& call)
+        {
+            return CF::getReputationThreshold(call.form(0), call.intParam(1));
         }
 
         std::optional<double> fnGetIsId(const Call& call)
@@ -637,29 +672,39 @@ namespace MWScript
             { 24, A::Engine, true, fnGetScale }, // GetScale
             { 32, A::Engine, true, fnGetInSameCell }, // GetInSameCell
             { 35, A::Engine, true, fnGetDisabled }, // GetDisabled
+            { 42, A::Factions, true, fnSameFaction }, // SameFaction
             { 46, A::Engine, true, fnGetDead }, // GetDead
             { 47, A::Engine, true, fnGetItemCount }, // GetItemCount
             { 53, A::Engine, false, fnGetScriptVariable }, // GetScriptVariable
             { 56, A::Quests, false, fnGetQuestRunning }, // GetQuestRunning
             { 58, A::Quests, false, fnGetStage }, // GetStage
             { 59, A::Quests, false, fnGetStageDone }, // GetStageDone
+            { 60, A::Factions, true, fnGetFactionRankDifference }, // GetFactionRankDifference
             { 64, A::Engine, true, fnGetIsCreature }, // GetIsCreature
             { 65, A::Engine, true, fnGetLockLevel }, // GetLockLevel
             { 67, A::Engine, true, fnGetInCell }, // GetInCell
             { 68, A::Engine, true, fnGetIsClass }, // GetIsClass
             { 69, A::Engine, true, fnGetIsRace }, // GetIsRace
             { 70, A::Engine, true, fnGetIsSex }, // GetIsSex
-            { 71, A::Engine, true, fnGetInFaction }, // GetInFaction
+            { 71, A::Factions, true, fnGetInFaction }, // GetInFaction
             { 72, A::Engine, true, fnGetIsId }, // GetIsID
-            { 73, A::Engine, true, fnGetFactionRank }, // GetFactionRank
+            { 73, A::Factions, true, fnGetFactionRank }, // GetFactionRank
             { 74, A::Engine, false, fnGetGlobalValue }, // GetGlobalValue
             { 77, A::Engine, false, fnGetRandomPercent }, // GetRandomPercent
             { 79, A::Engine, false, fnGetQuestVariable }, // GetQuestVariable
             { 80, A::ActorValues, true, fnGetLevel }, // GetLevel
             { 84, A::Engine, false, fnGetDeadCount }, // GetDeadCount
+            { 116, A::Factions, true, fnGetCrimeCount<false> }, // GetMinorCrimeCount
+            { 117, A::Factions, true, fnGetCrimeCount<true> }, // GetMajorCrimeCount
             { 131, A::Engine, false, fnGetPCIsSex }, // GetPCIsSex
+            { 132, A::Factions, false, fnGetPCInFaction }, // GetPCInFaction
+            { 133, A::Factions, true, fnSameFactionAsPC }, // SameFactionAsPC
             { 136, A::Engine, true, fnGetIsReference }, // GetIsReference
             { 170, A::Engine, false, fnGetDayOfWeek }, // GetDayOfWeek
+            { 193, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCExpelled> }, // GetPCExpelled
+            { 195, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCMurder> }, // GetPCFactionMurder
+            { 197, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCEnemy> }, // GetPCEnemyofFaction
+            { 199, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCAttacked> }, // GetPCFactionAttack
             { 277, A::ActorValues, true, fnGetBaseActorValue }, // GetBaseActorValue
             { 286, A::Engine, true, fnIsSneaking }, // IsSneaking
             { 287, A::Engine, true, fnIsRunning }, // IsRunning
@@ -672,14 +717,20 @@ namespace MWScript
             { 365, A::Engine, true, fnIsChild }, // IsChild
             { 372, A::Engine, true, fnIsInList }, // IsInList
             { 392, A::Engine, false, fnIsPC1stPerson }, // IsPC1stPerson
+            { 411, A::Factions, false, fnGetFactionCombatReaction }, // GetFactionCombatReaction
             { 420, A::Quests, false, fnGetObjectiveCompleted }, // GetObjectiveCompleted
             { 421, A::Quests, false, fnGetObjectiveDisplayed }, // GetObjectiveDisplayed
             { 427, A::Engine, true, fnGetIsVoiceType }, // GetIsVoiceType
             { 431, A::ActorValues, true, fnGetHealthPercentage }, // GetHealthPercentage
+            { 450, A::Factions, true, fnGetFactionRelation }, // GetFactionRelation
+            { 460, A::Factions, true, fnGetActorFactionPlayerEnemy }, // GetActorFactionPlayerEnemy
             { 495, A::ActorValues, true, fnGetPermanentActorValue }, // GetPermanentActorValue
             { 523, A::Engine, false, fnFalse }, // IsPS3
             { 524, A::Engine, false, fnTrue }, // IsWin32
             { 546, A::Quests, false, fnGetQuestCompleted }, // GetQuestCompleted
+            { 573, A::Factions, false, fnGetReputation }, // GetReputation
+            { 574, A::Factions, false, fnGetReputationPct }, // GetReputationPct
+            { 575, A::Factions, false, fnGetReputationThreshold }, // GetReputationThreshold
             { 586, A::Engine, false, fnFalse }, // IsHardcore
             { 619, A::Engine, false, fnFalse }, // IsAlwaysHardcore
         };
@@ -717,6 +768,8 @@ namespace MWScript
                 return "quests (integration)";
             case ConditionAnswerer::ActorValues:
                 return "actor values (integration)";
+            case ConditionAnswerer::Factions:
+                return "factions";
             case ConditionAnswerer::Nobody:
                 return "nobody yet";
         }

@@ -26,6 +26,7 @@
 
 #include "falloutactorvalueextensions.hpp"
 #include "falloutconditions.hpp"
+#include "falloutfactionextensions.hpp"
 #include <components/esm4/loadqust.hpp>
 
 #include "falloutquests.hpp"
@@ -420,6 +421,7 @@ namespace MWScript
             interpreter.installSegment5<OpConditionStats>(Compiler::FalloutDebug::opcodeConditionStats);
             interpreter.installSegment5<OpConditionsAll>(Compiler::FalloutDebug::opcodeConditionsAll);
             installFalloutActorValueDebugOpcodes(interpreter);
+            installFalloutFactionDebugOpcodes(interpreter);
             interpreter.installSegment5<OpQuestState>(Compiler::FalloutDebug::opcodeQuestState);
             interpreter.installSegment5<OpQuestSetStage>(Compiler::FalloutDebug::opcodeQuestSetStage);
             interpreter.installSegment5<OpQuestList>(Compiler::FalloutDebug::opcodeQuestList);

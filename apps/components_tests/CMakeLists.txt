@@ -87,6 +87,7 @@ file(GLOB UNITTEST_SRC_FILES
     esm4/testloadlvlc.cpp
     esm4/testloadnavm.cpp
     esm4/testloadpack.cpp
+    esm4/testloadfact.cpp
     esm4/testloadqust.cpp
     esm4/testloadrefr.cpp
     esm4/testprimitive.cpp
@@ -96,6 +97,9 @@ file(GLOB UNITTEST_SRC_FILES
 
     falloutav/testactorvalues.cpp
     falloutav/testactorvaluescorpus.cpp
+
+    falloutfaction/testfactions.cpp
+    falloutfaction/testfactionscorpus.cpp
 
     fx/lexer.cpp
     fx/technique.cpp

@@ -123,5 +123,65 @@ namespace Compiler
         extensions.registerFunction(
             "isincombat", 'l', "", Fallout::opcodeIsInCombat, Fallout::opcodeIsInCombatExplicit); // 13
         extensions.registerFunction("getbuttonpressed", 'l', "", Fallout::opcodeGetButtonPressed); // 2
+
+        // Factions and reputation. Counts are call sites in FalloutNV.esm's
+        // SCPT sources, stage and dialogue results (workspace
+        // tools/fnv-factions-census.py --calls); argument forms are the
+        // game's own command table.
+        using namespace Fallout;
+        extensions.registerInstruction("addtofaction", "cl", opcodeAddToFaction, opcodeAddToFactionExplicit); // 372
+        extensions.registerInstruction("addfac", "cl", opcodeAddToFaction, opcodeAddToFactionExplicit);
+        extensions.registerInstruction(
+            "removefromfaction", "c", opcodeRemoveFromFaction, opcodeRemoveFromFactionExplicit); // 574
+        extensions.registerInstruction("removefac", "c", opcodeRemoveFromFaction, opcodeRemoveFromFactionExplicit);
+        extensions.registerInstruction(
+            "removefromallfactions", "", opcodeRemoveFromAllFactions, opcodeRemoveFromAllFactionsExplicit); // 19
+        extensions.registerInstruction(
+            "setfactionrank", "cl", opcodeSetFactionRank, opcodeSetFactionRankExplicit); // 34
+        extensions.registerInstruction("modfactionrank", "cl", opcodeModFactionRank, opcodeModFactionRankExplicit);
+        extensions.registerFunction("getfactionrank", 'l', "c", opcodeGetFactionRank, opcodeGetFactionRankExplicit);
+        extensions.registerFunction("getinfaction", 'l', "c", opcodeGetInFaction, opcodeGetInFactionExplicit); // 146
+        extensions.registerFunction("getpcinfaction", 'l', "c", opcodeGetPCInFaction);
+        extensions.registerInstruction("setenemy", "cc/ll", opcodeSetEnemy); // 370
+        extensions.registerInstruction("setally", "cc/ll", opcodeSetAlly); // 81
+        extensions.registerFunction("getfactionreaction", 'l', "cc", opcodeGetFactionReaction);
+        extensions.registerInstruction("setfactionreaction", "ccl", opcodeSetFactionReaction);
+        extensions.registerInstruction("modfactionreaction", "ccl", opcodeModFactionReaction);
+        extensions.registerFunction(
+            "getfactionrelation", 'l', "c", opcodeGetFactionRelation, opcodeGetFactionRelationExplicit); // 9
+        extensions.registerFunction("getfactioncombatreaction", 'l', "cc", opcodeGetFactionCombatReaction);
+        extensions.registerFunction("samefaction", 'l', "c", opcodeSameFaction, opcodeSameFactionExplicit);
+        extensions.registerFunction("samefactionaspc", 'l', "", opcodeSameFactionAsPC, opcodeSameFactionAsPCExplicit);
+        extensions.registerFunction("getfactionrankdifference", 'l', "cc", opcodeGetFactionRankDifference,
+            opcodeGetFactionRankDifferenceExplicit);
+        extensions.registerInstruction("setpcenemyoffaction", "cl", opcodeSetPCEnemyofFaction); // 19
+        extensions.registerFunction("getpcenemyoffaction", 'l', "c", opcodeGetPCEnemyofFaction); // 5
+        extensions.registerInstruction("clearfactionplayerenemyflag", "c", opcodeClearFactionPlayerEnemyFlag); // 4
+        extensions.registerInstruction("setpcexpelled", "cl", opcodeSetPCExpelled);
+        extensions.registerFunction("getpcexpelled", 'l', "c", opcodeGetPCExpelled);
+        extensions.registerInstruction("setpcfactionattack", "cl", opcodeSetPCFactionAttack);
+        extensions.registerFunction("getpcfactionattack", 'l', "c", opcodeGetPCFactionAttack);
+        extensions.registerInstruction("setpcfactionmurder", "cl", opcodeSetPCFactionMurder);
+        extensions.registerFunction("getpcfactionmurder", 'l', "c", opcodeGetPCFactionMurder);
+        extensions.registerFunction("getactorfactionplayerenemy", 'l', "", opcodeGetActorFactionPlayerEnemy,
+            opcodeGetActorFactionPlayerEnemyExplicit); // 3
+        extensions.registerFunction("getactorcrimeplayerenemy", 'l', "", opcodeGetActorCrimePlayerEnemy,
+            opcodeGetActorCrimePlayerEnemyExplicit);
+        extensions.registerFunction(
+            "getmajorcrimecount", 'l', "", opcodeGetMajorCrimeCount, opcodeGetMajorCrimeCountExplicit);
+        extensions.registerFunction(
+            "getminorcrimecount", 'l', "", opcodeGetMinorCrimeCount, opcodeGetMinorCrimeCountExplicit);
+        extensions.registerInstruction(
+            "sendassaultalarm", "/cc", opcodeSendAssaultAlarm, opcodeSendAssaultAlarmExplicit); // 93
+        extensions.registerInstruction(
+            "sendtrespassalarm", "c", opcodeSendTrespassAlarm, opcodeSendTrespassAlarmExplicit); // 6
+        extensions.registerInstruction("addreputation", "cll", opcodeAddReputation); // 498
+        extensions.registerInstruction("addreputationexact", "clf", opcodeAddReputationExact); // 5
+        extensions.registerInstruction("removereputation", "cll", opcodeRemoveReputation); // 11
+        extensions.registerInstruction("removereputationexact", "clf", opcodeRemoveReputationExact);
+        extensions.registerInstruction("setreputation", "clf", opcodeSetReputation); // 255
+        extensions.registerFunction("getreputation", 'f', "cl", opcodeGetReputation); // 202
+        extensions.registerFunction("getreputationpct", 'f', "cl", opcodeGetReputationPct);
+        extensions.registerFunction("getreputationthreshold", 'l', "cl", opcodeGetReputationThreshold); // 130
     }
 }

@@ -22,6 +22,7 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutactorvalueextensions.hpp"
+#include "falloutfactionextensions.hpp"
 #include "falloutinterpretercontext.hpp"
 #include "falloutqueries.hpp"
 #include "falloutquests.hpp"
@@ -676,6 +677,7 @@ namespace MWScript
         interpreter.installSegment5<OpGetRandomPercent>(Codes::opcodeGetRandomPercent);
 
         installFalloutActorValueOpcodes(interpreter);
+        installFalloutFactionOpcodes(interpreter);
         interpreter.installSegment5<OpSetStage>(Codes::opcodeSetStage);
         interpreter.installSegment5<OpGetStage>(Codes::opcodeGetStage);
         interpreter.installSegment5<OpGetStageDone>(Codes::opcodeGetStageDone);

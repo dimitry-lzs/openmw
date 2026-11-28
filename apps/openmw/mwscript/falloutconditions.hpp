@@ -31,6 +31,9 @@ namespace MWScript
         /// Actor values and level: wired to the actor values runtime at
         /// integration (falloutconditionsintegration.cpp).
         ActorValues,
+        /// Factions, reputation and crime: MWMechanics::FalloutFactions
+        /// (falloutconditionsfactions.cpp).
+        Factions,
         /// The engine has nothing to answer it with yet.
         Nobody,
     };
