@@ -11,9 +11,11 @@
 #include <components/compiler/extensions.hpp>
 #include <components/compiler/falloutextensions.hpp>
 #include <components/compiler/falloutfileparser.hpp>
+#include <components/compiler/falloutfragment.hpp>
 #include <components/compiler/scanner.hpp>
 #include <components/esm/refid.hpp>
 #include <components/esm4/loadglob.hpp>
+#include <components/esm4/loadqust.hpp>
 #include <components/esm4/loadscpt.hpp>
 #include <components/esm4/reader.hpp>
 #include <components/esm4/readerutils.hpp>
@@ -140,14 +142,24 @@ namespace
 
     /// Reads the scripts and, from the same pass, the editor ids and globals the
     /// context has to answer for.
-    std::vector<ESM4::Script> readScripts(const std::filesystem::path& path, CorpusContext& context)
+    std::vector<ESM4::Script> readScripts(
+        const std::filesystem::path& path, CorpusContext& context, std::vector<ESM4::Quest>* quests = nullptr)
     {
         std::vector<ESM4::Script> scripts;
         ESM4::Reader reader(Files::openBinaryInputFileStream(path), path, nullptr, nullptr);
         ESM4::ReaderUtils::readAll(
             reader,
-            [&scripts, &context](ESM4::Reader& r) {
+            [&scripts, &context, quests](ESM4::Reader& r) {
                 const std::uint32_t type = r.hdr().record.typeId;
+                if (type == ESM4::REC_QUST && quests != nullptr)
+                {
+                    r.getRecordData();
+                    ESM4::Quest quest;
+                    quest.load(r);
+                    context.addEditorId(quest.mEditorId);
+                    quests->push_back(std::move(quest));
+                    return true;
+                }
                 if (type == ESM4::REC_SCPT)
                 {
                     r.getRecordData();
@@ -310,6 +322,109 @@ namespace
         // float; the rest are one-off oddities in the sources themselves.
         EXPECT_LE(outcome.mFailed, 8u);
         EXPECT_GT(outcome.mCompiled + outcome.mDegraded, total * 99 / 100);
+    }
+
+    TEST(FalloutCorpusTest, shouldCompileEveryStageResultScript)
+    {
+        const auto path = findEsm("FalloutNV.esm");
+        if (!path)
+            GTEST_SKIP() << "OPENFALLOUT_DATA_DIR is not set to a directory holding FalloutNV.esm";
+
+        CorpusContext context;
+        std::vector<ESM4::Quest> quests;
+        const std::vector<ESM4::Script> scripts = readScripts(*path, context, &quests);
+        for (const ESM4::Script& script : scripts)
+            for (const ESM4::ScriptLocalVariableData& local : script.mScript.localVarData)
+                context.addDeclaredLocal(local.variableName,
+                    script.mScript.getVariableType(local) == ESM4::ScriptVariableType::Float ? 'f' : 'l');
+
+        Compiler::Extensions extensions;
+        Compiler::registerFalloutExtensions(extensions);
+        context.setExtensions(&extensions);
+        CountingErrorHandler errorHandler;
+
+        // workspace tools/fnv-quests-census.py: 436 quests, 1,028 stages, 969
+        // log entries, 735 with result script source, 694 compiled by the GECK
+        // (the other 41 hold only comments).
+        const std::map<std::string, int> missingFromScripts = context.getMissingFunctions();
+        std::size_t stages = 0, entries = 0, withSource = 0, withCompiled = 0;
+        std::size_t compiled = 0, degraded = 0, empty = 0;
+        std::vector<std::string> failures;
+        for (const ESM4::Quest& quest : quests)
+            for (const ESM4::QuestStage& stage : quest.mStages)
+            {
+                ++stages;
+                for (const ESM4::QuestLogEntry& entry : stage.mLogEntries)
+                {
+                    ++entries;
+                    withCompiled += !entry.mScript.compiledScript.empty();
+                    if (entry.mScript.scriptSource.empty())
+                        continue;
+                    ++withSource;
+
+                    auto missingCalls = [&context] {
+                        std::size_t count = 0;
+                        for (const auto& [name, calls] : context.getMissingFunctions())
+                            count += calls;
+                        return count;
+                    };
+                    const std::size_t missingBefore = missingCalls();
+                    errorHandler.reset();
+                    Compiler::FalloutFragment fragment;
+                    bool read = false;
+                    try
+                    {
+                        read = Compiler::compileFalloutFragment(
+                            entry.mScript.scriptSource, errorHandler, context, fragment);
+                    }
+                    catch (const std::exception&)
+                    {
+                        read = false;
+                    }
+                    if (!read || !errorHandler.isGood())
+                    {
+                        failures.push_back(quest.mEditorId + " stage " + std::to_string(stage.mIndex) + " line "
+                            + std::to_string(errorHandler.getFirstLoc().mLine + 1) + ": "
+                            + (errorHandler.getErrors().empty() ? "threw" : errorHandler.getErrors().front()));
+                        continue;
+                    }
+                    if (fragment.mProgram.mInstructions.empty())
+                        ++empty;
+                    else if (missingCalls() != missingBefore)
+                        ++degraded;
+                    else
+                        ++compiled;
+                }
+            }
+
+        std::cout << "\nStage result scripts (FalloutNV.esm): " << quests.size() << " quests, " << stages << " stages, "
+                  << entries << " log entries, " << withSource << " with source, " << withCompiled
+                  << " compiled by the GECK\n"
+                  << "  " << compiled << " compiled with every call implemented\n"
+                  << "  " << degraded << " compiled with at least one call unimplemented\n"
+                  << "  " << empty << " compiled to nothing (comments only)\n"
+                  << "  " << failures.size() << " could not be read\n";
+        for (const std::string& failure : failures)
+            std::cout << "    " << failure << "\n";
+        std::vector<std::pair<std::string, int>> missing;
+        for (const auto& [name, calls] : context.getMissingFunctions())
+        {
+            const auto before = missingFromScripts.find(name);
+            const int fromFragments = calls - (before == missingFromScripts.end() ? 0 : before->second);
+            if (fromFragments > 0)
+                missing.emplace_back(name, fromFragments);
+        }
+        std::sort(missing.begin(), missing.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+        std::cout << "  unimplemented calls in them, most used first:";
+        for (std::size_t i = 0; i < std::min<std::size_t>(15, missing.size()); ++i)
+            std::cout << " " << missing[i].first << " " << missing[i].second;
+        std::cout << "\n" << std::endl;
+
+        EXPECT_EQ(quests.size(), 436u);
+        EXPECT_EQ(stages, 1028u);
+        EXPECT_EQ(entries, 969u);
+        EXPECT_EQ(withCompiled, 694u);
+        EXPECT_LE(failures.size(), 5u);
     }
 
     TEST(FalloutCorpusTest, shouldCompileTheAddOnScriptsToo)

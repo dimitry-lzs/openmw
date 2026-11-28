@@ -20,6 +20,7 @@
 #include <components/misc/strings/lower.hpp>
 
 #include "../mwbase/environment.hpp"
+#include "../mwbase/windowmanager.hpp"
 #include "../mwbase/world.hpp"
 
 #include "../mwworld/cellstore.hpp"
@@ -30,6 +31,7 @@
 
 #include "falloutextensions.hpp"
 #include "falloutinterpretercontext.hpp"
+#include "falloutqueries.hpp"
 
 namespace MWScript
 {
@@ -174,6 +176,9 @@ namespace MWScript
         mByRecord.clear();
         mQuests.clear();
         mGlobals.clear();
+        // A new game or a loaded one: quests start over on the next update.
+        // Save games carry no script state yet, so both begin from the files.
+        mQuestStates.clear();
         mStats.mInstances = 0;
         mStats.mQuests = 0;
     }
@@ -272,6 +277,10 @@ namespace MWScript
             return mStore.searchScriptOf(ESM::RefId::formIdRefId(reference->mBaseObj));
         if (const ESM4::ActorCharacter* actor = mStore.get<ESM4::ActorCharacter>().searchStatic(*formId))
             return mStore.searchScriptOf(ESM::RefId::formIdRefId(actor->mBaseObj));
+        // A placed creature (ACRE) -- Victor, the bighorners -- is an actor
+        // reference of its own record type.
+        if (const ESM4::ActorCreature* creature = mStore.get<ESM4::ActorCreature>().searchStatic(*formId))
+            return mStore.searchScriptOf(ESM::RefId::formIdRefId(creature->mBaseObj));
 
         return {};
     }
@@ -343,6 +352,8 @@ namespace MWScript
             cell = reference->mParent;
         else if (const ESM4::ActorCharacter* actor = mStore.get<ESM4::ActorCharacter>().searchStatic(formId))
             cell = actor->mParent;
+        else if (const ESM4::ActorCreature* creature = mStore.get<ESM4::ActorCreature>().searchStatic(formId))
+            cell = creature->mParent;
         if (cell.empty())
         {
             Log(Debug::Warning) << "Fallout script: " << recordId << " is not a placed reference the store knows";
@@ -432,7 +443,8 @@ namespace MWScript
         instance.mQuest = questId;
         instance.mLocals.configure(*declarations);
         mQuests.emplace(questId, &instance);
-        mActive.push_back(&instance);
+        // Not in mActive: a quest script runs only while its quest runs, at
+        // its quest's delay, which runQuestScripts decides.
         ++mStats.mQuests;
         return &instance;
     }
@@ -601,8 +613,15 @@ namespace MWScript
             logCensus();
         }
 
+        if (!mQuestStates.isStarted())
+            startQuests();
+
+        // The game runs the scripts of the running quests first, then those
+        // of the references in the loaded cells.
+        runQuestScripts(duration);
+
         // A running block can create instances (Enable on a reference in an
-        // unvisited cell) and a quest instance appends to mActive, so the size
+        // unvisited cell), so the size
         // is taken first: this frame's work is what was active when it
         // started, and the rest waits for the next frame.
         const std::size_t count = mActive.size();
@@ -620,12 +639,9 @@ namespace MWScript
         if (instance.mDeleted)
             return;
 
+        // Quest scripts are dispatched by runQuestScripts, never from here.
         if (!instance.mQuest.empty())
-        {
-            // A quest script's GameMode block runs wherever the player is.
-            runBlock(instance, Compiler::FalloutBlockType::GameMode);
             return;
-        }
 
         if (instance.mTarget.isEmpty() || instance.mTarget.mRef->isDeleted())
             return;
@@ -656,6 +672,165 @@ namespace MWScript
 
         runBlock(instance, Compiler::FalloutBlockType::GameMode);
         updateTrigger(instance, MWBase::Environment::get().getWorld()->getPlayerPtr());
+    }
+
+    void FalloutScripts::startQuests()
+    {
+        // The store's order is a hash map's; the game runs quests in load
+        // order, which FormIds follow.
+        std::vector<const ESM4::Quest*> quests;
+        for (const ESM4::Quest& quest : mStore.get<ESM4::Quest>())
+            quests.push_back(&quest);
+        std::sort(quests.begin(), quests.end(),
+            [](const ESM4::Quest* left, const ESM4::Quest* right) { return left->mId < right->mId; });
+
+        mQuestStates.setResultScriptRunner(
+            [this](const ESM4::Quest& quest, std::size_t stageIndex, std::size_t entryIndex,
+                const ESM4::QuestLogEntry& entry) { runStageResultScript(quest, stageIndex, entryIndex, entry); });
+        mQuestStates.setNotifier([](QuestNotice notice, const ESM4::Quest& quest, std::string_view text) {
+            // The FNV HUD does not exist yet; Morrowind's message box is the
+            // nearest thing that puts the line on the screen.
+            std::string line;
+            switch (notice)
+            {
+                case QuestNotice::QuestStarted:
+                    line = "Quest: " + std::string(text);
+                    break;
+                case QuestNotice::QuestCompleted:
+                    line = "Quest completed: " + std::string(text);
+                    break;
+                case QuestNotice::QuestFailed:
+                    line = "Quest failed: " + std::string(text);
+                    break;
+                case QuestNotice::ObjectiveDisplayed:
+                    line = "New objective: " + std::string(text);
+                    break;
+                case QuestNotice::ObjectiveCompleted:
+                    line = "Objective completed: " + std::string(text);
+                    break;
+                case QuestNotice::LogEntryAdded:
+                    return; // the journal is read, not announced
+            }
+            if (MWBase::WindowManager* windows = MWBase::Environment::get().getWindowManager())
+                windows->messageBox(line);
+        });
+        mQuestStates.start(quests);
+
+        if (mNewGame)
+        {
+            // A new game starts at the date and hour the game's own calendar
+            // globals give (FalloutNV.esm: 12:00, day 18 of month 9, 2281,
+            // 5 days passed, time scale 30), not at the engine template's.
+            mNewGame = false;
+            std::ostringstream seeded;
+            for (const char* name : { "GameYear", "GameMonth", "GameDay", "GameDaysPassed", "GameHour", "TimeScale" })
+            {
+                const ESM::RefId id = mStore.searchByEditorId(name);
+                const ESM4::GlobalVariable* global
+                    = id.empty() ? nullptr : mStore.get<ESM4::GlobalVariable>().search(id);
+                if (global == nullptr)
+                    continue;
+                FalloutQueries::writeCalendarGlobal(name, global->mValue);
+                seeded << ' ' << name << '=' << global->mValue;
+            }
+            Log(Debug::Info) << "Fallout calendar for a new game:" << seeded.str();
+        }
+    }
+
+    std::string FalloutScripts::describe(const FalloutInstance& instance) const
+    {
+        if (!instance.mOrigin.empty())
+            return instance.mOrigin;
+        const ESM4::Script* script = mStore.get<ESM4::Script>().search(instance.mScript);
+        std::string name = script != nullptr ? script->mEditorId : instance.mScript.toDebugString();
+        if (!instance.mTarget.isEmpty() && instance.mQuest.empty())
+            name += " on " + ESM::RefId::formIdRefId(instance.mTarget.getCellRef().getRefNum()).toDebugString();
+        return name;
+    }
+
+    void FalloutScripts::runQuestScripts(float duration)
+    {
+        const auto start = std::chrono::steady_clock::now();
+        mQuestStates.collectDueScripts(duration, mDueQuests);
+        for (const ESM4::Quest* quest : mDueQuests)
+        {
+            const ESM::RefId id = ESM::RefId::formIdRefId(quest->mId);
+            // An earlier quest's script this frame may have stopped this one.
+            if (!mQuestStates.isRunning(id))
+                continue;
+            FalloutInstance* instance = getQuestInstance(id);
+            if (instance != nullptr)
+            {
+                // GetSecondsPassed in the block answers the time since the
+                // script last ran.
+                mQuestSeconds = mQuestStates.getSecondsSinceScriptRan(id);
+                if (runBlock(*instance, Compiler::FalloutBlockType::GameMode))
+                    ++mStats.mQuestScriptsRun;
+                mQuestSeconds = 0.f;
+            }
+            // After the run, as the game does: a SetQuestDelay in the script
+            // already sets the interval to the next run.
+            mQuestStates.scriptRan(id);
+        }
+        mStats.mQuestMicroseconds += static_cast<std::size_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count());
+    }
+
+    void FalloutScripts::runStageResultScript(
+        const ESM4::Quest& quest, std::size_t stageIndex, std::size_t entryIndex, const ESM4::QuestLogEntry& entry)
+    {
+        const auto key = std::make_tuple(quest.mId.toUint32(), stageIndex, entryIndex);
+        auto found = mFragments.find(key);
+        if (found == mFragments.end())
+        {
+            found = mFragments.emplace(key, Fragment{}).first;
+            Fragment& fragment = found->second;
+            const std::string name
+                = quest.mEditorId + " stage " + std::to_string(quest.mStages[stageIndex].mIndex) + " result script";
+            const Compiler::ContextOverride override(mErrorHandler, name);
+            mErrorHandler.reset();
+            try
+            {
+                fragment.mUsable = Compiler::compileFalloutFragment(
+                                       entry.mScript.scriptSource, mErrorHandler, mContext, fragment.mFragment)
+                    && mErrorHandler.isGood();
+            }
+            catch (const std::exception& error)
+            {
+                Log(Debug::Error) << "Fallout " << name << " threw while compiling: " << error.what();
+                fragment.mUsable = false;
+            }
+            if (fragment.mUsable)
+                ++mStats.mFragmentsCompiled;
+            else
+            {
+                ++mStats.mFragmentsFailed;
+                Log(Debug::Warning) << "Fallout " << name << " did not compile; it will not run";
+            }
+        }
+
+        const Fragment& fragment = found->second;
+        if (!fragment.mUsable || fragment.mFragment.mProgram.mInstructions.empty())
+            return;
+
+        // The game runs a stage's result script on the player, with no
+        // variables of its own: `RewardXP 500` rewards the player, and quest
+        // variables are named through the quest (`set VMQ01.bDone to 1`).
+        FalloutInstance instance;
+        instance.mOrigin = quest.mEditorId + " stage " + std::to_string(quest.mStages[stageIndex].mIndex) + " result";
+        instance.mTarget = MWBase::Environment::get().getWorld()->getPlayerPtr();
+        instance.mLocals.configure(fragment.mFragment.mLocals);
+        FalloutInterpreterContext context(*this, instance);
+        try
+        {
+            mInterpreter.run(fragment.mFragment.mProgram, context);
+            ++mStats.mBlocksRun;
+        }
+        catch (const std::exception& error)
+        {
+            Log(Debug::Error) << "Fallout " << quest.mEditorId << " stage " << quest.mStages[stageIndex].mIndex
+                              << " result script failed: " << error.what();
+        }
     }
 
     void FalloutScripts::updateTrigger(FalloutInstance& instance, const MWWorld::Ptr& player)
@@ -697,6 +872,9 @@ namespace MWScript
 
     float FalloutScripts::getGlobal(std::string_view name) const
     {
+        // The calendar is the engine's clock, which the sky follows.
+        if (const std::optional<float> calendar = FalloutQueries::readCalendarGlobal(name))
+            return *calendar;
         const ESM::RefId id = mStore.searchByEditorId(name);
         if (id.empty())
             return 0.f;
@@ -710,6 +888,8 @@ namespace MWScript
 
     void FalloutScripts::setGlobal(std::string_view name, float value)
     {
+        if (FalloutQueries::writeCalendarGlobal(name, value))
+            return;
         const ESM::RefId id = mStore.searchByEditorId(name);
         if (id.empty())
             return;
@@ -744,7 +924,9 @@ namespace MWScript
 
         Log(Debug::Info) << "Fallout scripts: " << mStats.mCompiled << " compiled, " << mStats.mFailed << " failed, "
                          << mStats.mInstances << " reference instances, " << mStats.mQuests << " quest instances, "
-                         << mStats.mBlocksRun << " blocks run, "
+                         << mStats.mBlocksRun << " blocks run, " << mStats.mQuestScriptsRun << " quest script runs ("
+                         << (mStats.mFrames == 0 ? 0 : mStats.mQuestMicroseconds / mStats.mFrames) << " us/frame), "
+                         << mStats.mFragmentsCompiled << " result scripts compiled, "
                          << (mStats.mFrames == 0 ? 0 : mStats.mMicroseconds / mStats.mFrames) << " us/frame over "
                          << mStats.mFrames << " frames";
 

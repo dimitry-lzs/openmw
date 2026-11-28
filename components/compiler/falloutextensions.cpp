@@ -38,5 +38,45 @@ namespace Compiler
         // GSGasStationDoorRef.Unlock. Lock takes an optional level.
         extensions.registerInstruction("unlock", "", Fallout::opcodeUnlock, Fallout::opcodeUnlockExplicit); // 57
         extensions.registerInstruction("lock", "/l", Fallout::opcodeLock, Fallout::opcodeLockExplicit); // 41
+
+        // Quests. Counts are call sites in FalloutNV.esm's SCPT sources, stage
+        // result scripts and dialogue result scripts together (workspace
+        // tools/fnv-quests-census.py --calls). Every call site the game ships
+        // passes every argument, so none is optional.
+        extensions.registerInstruction("setstage", "cl", Fallout::opcodeSetStage); // 1710
+        extensions.registerFunction("getstage", 'l', "c", Fallout::opcodeGetStage); // 450
+        extensions.registerFunction("getstagedone", 'l', "cl", Fallout::opcodeGetStageDone); // 226
+        extensions.registerInstruction("setobjectivedisplayed", "cll", Fallout::opcodeSetObjectiveDisplayed); // 2620
+        extensions.registerFunction("getobjectivedisplayed", 'l', "cl", Fallout::opcodeGetObjectiveDisplayed); // 972
+        extensions.registerInstruction("setobjectivecompleted", "cll", Fallout::opcodeSetObjectiveCompleted); // 2060
+        extensions.registerFunction("getobjectivecompleted", 'l', "cl", Fallout::opcodeGetObjectiveCompleted); // 981
+        extensions.registerInstruction("startquest", "c", Fallout::opcodeStartQuest); // 251
+        extensions.registerInstruction("stopquest", "c", Fallout::opcodeStopQuest); // 249
+        extensions.registerInstruction("completequest", "c", Fallout::opcodeCompleteQuest); // 110
+        extensions.registerFunction("getquestrunning", 'l', "c", Fallout::opcodeGetQuestRunning); // 162
+        extensions.registerFunction("getqr", 'l', "c", Fallout::opcodeGetQuestRunning); // 97
+        extensions.registerFunction("getquestcompleted", 'l', "c", Fallout::opcodeGetQuestCompleted); // 153
+        extensions.registerFunction("getqc", 'l', "c", Fallout::opcodeGetQuestCompleted); // 28
+        extensions.registerInstruction("setquestdelay", "cf", Fallout::opcodeSetQuestDelay); // 120
+        extensions.registerInstruction("completeallobjectives", "c", Fallout::opcodeCompleteAllObjectives); // 48
+        extensions.registerInstruction("resetquest", "c", Fallout::opcodeResetQuest); // 4
+        extensions.registerInstruction("forceactivequest", "c", Fallout::opcodeForceActiveQuest); // 7
+
+        // Queries the scripts of the quests running at the start branch on
+        // (tools/fnv-quests-census.py --startcalls: scripts of those quests
+        // using each). Unimplemented they answered 0 -- midnight, outdoors,
+        // never in combat, "button 0 pressed" -- and sent scripts the wrong way.
+        extensions.registerFunction("getcurrenttime", 'f', "", Fallout::opcodeGetCurrentTime); // 8
+        extensions.registerFunction("getdayofweek", 'l', "", Fallout::opcodeGetDayOfWeek); // 3
+        extensions.registerFunction(
+            "isininterior", 'l', "", Fallout::opcodeIsInInterior, Fallout::opcodeIsInInteriorExplicit); // 6
+        extensions.registerFunction(
+            "getinworldspace", 'l', "c", Fallout::opcodeGetInWorldspace, Fallout::opcodeGetInWorldspaceExplicit); // 9
+        extensions.registerFunction(
+            "getinsamecell", 'l', "c", Fallout::opcodeGetInSameCell, Fallout::opcodeGetInSameCellExplicit); // 4
+        extensions.registerFunction("getglobalvalue", 'f', "c", Fallout::opcodeGetGlobalValue); // 4
+        extensions.registerFunction(
+            "isincombat", 'l', "", Fallout::opcodeIsInCombat, Fallout::opcodeIsInCombatExplicit); // 13
+        extensions.registerFunction("getbuttonpressed", 'l', "", Fallout::opcodeGetButtonPressed); // 2
     }
 }

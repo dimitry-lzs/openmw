@@ -590,6 +590,37 @@ namespace Compiler
         const int opcodeMoveToExplicit = 0x22003;
         const int opcodeLock = 0x22004;
         const int opcodeLockExplicit = 0x22005;
+
+        // Quests: stages, objectives, running state (0x3000100-0x30001ff).
+        const int opcodeSetStage = 0x3000100;
+        const int opcodeGetStage = 0x3000101;
+        const int opcodeGetStageDone = 0x3000102;
+        const int opcodeSetObjectiveDisplayed = 0x3000103;
+        const int opcodeGetObjectiveDisplayed = 0x3000104;
+        const int opcodeSetObjectiveCompleted = 0x3000105;
+        const int opcodeGetObjectiveCompleted = 0x3000106;
+        const int opcodeStartQuest = 0x3000107;
+        const int opcodeStopQuest = 0x3000108;
+        const int opcodeCompleteQuest = 0x3000109;
+        const int opcodeGetQuestRunning = 0x300010a;
+        const int opcodeGetQuestCompleted = 0x300010b;
+        const int opcodeSetQuestDelay = 0x300010c;
+        const int opcodeCompleteAllObjectives = 0x300010d;
+        const int opcodeResetQuest = 0x300010e;
+        const int opcodeForceActiveQuest = 0x300010f;
+        // Queries quest scripts branch on, answered while unimplemented as 0.
+        const int opcodeGetCurrentTime = 0x3000110;
+        const int opcodeGetDayOfWeek = 0x3000111;
+        const int opcodeIsInInterior = 0x3000112;
+        const int opcodeIsInInteriorExplicit = 0x3000113;
+        const int opcodeGetInWorldspace = 0x3000114;
+        const int opcodeGetInWorldspaceExplicit = 0x3000115;
+        const int opcodeGetInSameCell = 0x3000116;
+        const int opcodeGetInSameCellExplicit = 0x3000117;
+        const int opcodeGetGlobalValue = 0x3000118;
+        const int opcodeIsInCombat = 0x3000119;
+        const int opcodeIsInCombatExplicit = 0x300011a;
+        const int opcodeGetButtonPressed = 0x300011b;
     }
 
     // Console-only debug access to the Fallout script runtime. Console
@@ -601,6 +632,10 @@ namespace Compiler
         const int opcodeGetVar = 0x2000181;
         const int opcodeScriptStats = 0x2000182;
         const int opcodeActivate = 0x2000183;
+        // Quests (0x3000400-0x300040f)
+        const int opcodeQuestState = 0x3000400;
+        const int opcodeQuestSetStage = 0x3000401;
+        const int opcodeQuestList = 0x3000402;
     }
 
     namespace User

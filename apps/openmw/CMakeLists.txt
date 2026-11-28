@@ -58,7 +58,7 @@ add_openmw_dir (mwscript
     guiextensions soundextensions skyextensions statsextensions containerextensions
     aiextensions controlextensions extensions globalscripts ref dialogueextensions
     animationextensions transformationextensions consoleextensions userextensions
-    falloutscripts falloutinterpretercontext falloutextensions falloutdebugextensions
+    falloutscripts falloutinterpretercontext falloutextensions falloutdebugextensions falloutquests falloutqueries
     )
 
 add_openmw_dir (mwlua

@@ -50,6 +50,57 @@ namespace ESM4
     };
 #pragma pack(pop)
 
+    /// One log entry of a quest stage (QSDT and what follows it up to the next
+    /// QSDT, INDX, QOBJ or QSTA): what happens when the stage is set.
+    struct QuestLogEntry
+    {
+        enum Flags
+        {
+            Flag_CompleteQuest = 0x01,
+            Flag_FailQuest = 0x02,
+        };
+
+        std::uint8_t mFlags = 0; // QSDT
+        /// CNAM: the journal text. Empty for the 477 of 969 entries in
+        /// FalloutNV.esm that write nothing to the journal.
+        std::string mLogText;
+        bool mHasLogText = false;
+        /// CTDA: the entry only happens when these hold for the player. 26
+        /// conditions on 20 entries in FalloutNV.esm.
+        std::vector<TargetCondition> mConditions;
+        /// The result script: a statement fragment with no scn and no blocks.
+        ScriptDefinition mScript;
+        ESM::FormId mNextQuest; // NAM0, 3 entries in FalloutNV.esm
+    };
+
+    struct QuestStage
+    {
+        /// INDX. The game keeps stage numbers in a byte: 0..255.
+        std::int16_t mIndex = 0;
+        std::vector<QuestLogEntry> mLogEntries;
+    };
+
+    struct QuestTarget
+    {
+        enum Flags
+        {
+            Flag_CompassMarkerIgnoresLocks = 0x01,
+        };
+
+        ESM::FormId mReference; // QSTA
+        std::uint8_t mFlags = 0;
+        /// CTDA after the QSTA: which of an objective's targets the compass
+        /// shows. 1,229 in FalloutNV.esm; stored, not evaluated here.
+        std::vector<TargetCondition> mConditions;
+    };
+
+    struct QuestObjective
+    {
+        std::int32_t mIndex = 0; // QOBJ
+        std::string mDisplayText; // NNAM
+        std::vector<QuestTarget> mTargets;
+    };
+
     struct Quest
     {
         // NOTE: these values are for TES4
@@ -68,11 +119,18 @@ namespace ESM4
         std::string mFileName; // texture file
         ESM::FormId mQuestScript;
 
-        QuestData mData;
+        QuestData mData{};
 
+        /// The quest's own conditions (CTDA before the first stage or objective).
         std::vector<TargetCondition> mTargetConditions;
 
-        ScriptDefinition mScript;
+        std::vector<QuestStage> mStages;
+        std::vector<QuestObjective> mObjectives;
+
+        /// \return the first stage numbered \a index, or null.
+        const QuestStage* findStage(int index) const;
+        /// \return the first objective numbered \a index, or null.
+        const QuestObjective* findObjective(int index) const;
 
         void load(ESM4::Reader& reader);
         // void save(ESM4::Writer& writer) const;
