@@ -128,7 +128,30 @@ bool Compiler::DeclarationParser::parseInt(int value, const TokenLoc& loc, Scann
         getErrorHandler().warning("Integer is used as a local variable name", loc);
         return parseName(loc.mLiteral, loc, scanner);
     }
+    if (skipFalloutTrailingText(loc, scanner))
+        return false;
     return Parser::parseInt(value, loc, scanner);
+}
+
+bool Compiler::DeclarationParser::parseFloat(float value, const TokenLoc& loc, Scanner& scanner)
+{
+    if (skipFalloutTrailingText(loc, scanner))
+        return false;
+    return Parser::parseFloat(value, loc, scanner);
+}
+
+bool Compiler::DeclarationParser::skipFalloutTrailingText(const TokenLoc& loc, Scanner& scanner)
+{
+    // The GECK reads the one word after the type and ignores the rest of the
+    // line (ScriptCompiler::CompileLine), so HD00LabScript's
+    // `short HDLab0  1= The laboratory is now "brewing" a drug` declares
+    // HDLab0. Morrowind keeps its error.
+    if (mState != State_End || getContext().getDialect() != Dialect::Fallout)
+        return false;
+    getErrorHandler().warning("Extra text after local variable declaration", loc);
+    SkipParser skip(getErrorHandler(), getContext());
+    scanner.scan(skip);
+    return true;
 }
 
 void Compiler::DeclarationParser::parseEOF(Scanner& scanner)

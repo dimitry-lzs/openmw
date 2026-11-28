@@ -63,6 +63,7 @@ add_openmw_dir (mwscript
     falloutconditions falloutconditionsintegration
     falloutactorvalueextensions
     falloutmessages falloutmessageextensions falloutnotification falloutconditionsmessages
+    falloutcommands falloutcommandextensions falloutconditionscommands
     falloutfactionextensions falloutconditionsfactions
     falloutinventoryextensions falloutconditionsinventory
     falloutdialogue falloutdialogueruntime falloutdialogueextensions falloutconditionsdialogue
@@ -119,6 +120,7 @@ add_openmw_dir (mwmechanics
     falloutactorvalues
     falloutfactions
     falloutinventory
+    falloutanimcommands
     )
 
 add_openmw_dir (mwstate

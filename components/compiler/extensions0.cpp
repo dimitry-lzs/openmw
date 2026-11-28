@@ -576,6 +576,10 @@ namespace Compiler
             extensions.registerInstruction("fnvdialogue", "ccc", FalloutDebug::opcodeDialogueExplain);
             extensions.registerInstruction("fnvsayto", "ccc", FalloutDebug::opcodeDialogueSayTo);
             extensions.registerInstruction("fnvbye", "", FalloutDebug::opcodeDialogueBye);
+            // World and actor commands: what a command changed, read back.
+            extensions.registerInstruction("fnvcommandstate", "c", FalloutDebug::opcodeCommandState);
+            extensions.registerInstruction("fnvcontrols", "", FalloutDebug::opcodeControls);
+            extensions.registerInstruction("fnvplaceatme", "ccl", FalloutDebug::opcodePlaceAtMe);
         }
     }
 

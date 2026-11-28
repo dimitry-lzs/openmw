@@ -25,6 +25,7 @@
 #include "../mwworld/esmstore.hpp"
 
 #include "falloutactorvalueextensions.hpp"
+#include "falloutcommandextensions.hpp"
 #include "falloutconditions.hpp"
 #include "falloutdialogueextensions.hpp"
 #include "falloutfactionextensions.hpp"
@@ -431,6 +432,7 @@ namespace MWScript
             installFalloutMessageDebugOpcodes(interpreter);
             installFalloutInventoryDebugOpcodes(interpreter);
             installFalloutDialogueDebugOpcodes(interpreter);
+            installFalloutCommandDebugOpcodes(interpreter);
         }
     }
 }

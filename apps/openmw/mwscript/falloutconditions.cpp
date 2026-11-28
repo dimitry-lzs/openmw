@@ -33,6 +33,7 @@
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
 
+#include "falloutconditionscommands.hpp"
 #include "falloutconditionsdialogue.hpp"
 #include "falloutconditionsfactions.hpp"
 #include "falloutconditionsintegration.hpp"
@@ -654,6 +655,46 @@ namespace MWScript
             return DialogueConditions::isTalking(call.scripts(), call.mRunOn);
         }
 
+        std::optional<double> fnGetPlayerControlsDisabled(const Call& call)
+        {
+            return ConditionCommands::getPlayerControlsDisabled(call.scripts(), call.intParam(0));
+        }
+
+        std::optional<double> fnGetOpenState(const Call& call)
+        {
+            return ConditionCommands::getOpenState(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnGetDestroyed(const Call& call)
+        {
+            return ConditionCommands::getDestroyed(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnGetIsGhost(const Call& call)
+        {
+            return ConditionCommands::getIsGhost(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnGetUnconscious(const Call& call)
+        {
+            return ConditionCommands::getUnconscious(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnIsLastIdlePlayed(const Call& call)
+        {
+            return ConditionCommands::isLastIdlePlayed(call.scripts(), call.mRunOn, call.form(0));
+        }
+
+        std::optional<double> fnGetPlayerTeammate(const Call& call)
+        {
+            return ConditionCommands::getPlayerTeammate(call.scripts(), call.mRunOn);
+        }
+
+        std::optional<double> fnGetPlayerTeammateCount(const Call& call)
+        {
+            return ConditionCommands::getPlayerTeammateCount(call.scripts());
+        }
+
         using A = ConditionAnswerer;
 
         // Sorted by index. Indices and names: ESM4::getConditionFunctions().
@@ -689,6 +730,7 @@ namespace MWScript
             { 79, A::Engine, false, fnGetQuestVariable }, // GetQuestVariable
             { 80, A::ActorValues, true, fnGetLevel }, // GetLevel
             { 84, A::Engine, false, fnGetDeadCount }, // GetDeadCount
+            { 98, A::Commands, false, fnGetPlayerControlsDisabled }, // GetPlayerControlsDisabled
             { 108, A::Inventory, true, fnGetWeaponAnimType }, // GetWeaponAnimType
             { 116, A::Factions, true, fnGetCrimeCount<false> }, // GetMinorCrimeCount
             { 117, A::Factions, true, fnGetCrimeCount<true> }, // GetMajorCrimeCount
@@ -697,12 +739,16 @@ namespace MWScript
             { 133, A::Factions, true, fnSameFactionAsPC }, // SameFactionAsPC
             { 136, A::Engine, true, fnGetIsReference }, // GetIsReference
             { 141, A::Dialogue, true, fnIsTalking }, // IsTalking
+            { 157, A::Commands, true, fnGetOpenState }, // GetOpenState
             { 170, A::Engine, false, fnGetDayOfWeek }, // GetDayOfWeek
             { 182, A::Inventory, true, fnGetEquipped }, // GetEquipped
             { 193, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCExpelled> }, // GetPCExpelled
             { 195, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCMurder> }, // GetPCFactionMurder
             { 197, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCEnemy> }, // GetPCEnemyofFaction
             { 199, A::Factions, false, fnGetPlayerFlag<FalloutFaction::Flag::PCAttacked> }, // GetPCFactionAttack
+            { 203, A::Commands, true, fnGetDestroyed }, // GetDestroyed
+            { 237, A::Commands, true, fnGetIsGhost }, // GetIsGhost
+            { 242, A::Commands, true, fnGetUnconscious }, // GetUnconscious
             { 277, A::ActorValues, true, fnGetBaseActorValue }, // GetBaseActorValue
             { 286, A::Engine, true, fnIsSneaking }, // IsSneaking
             { 287, A::Engine, true, fnIsRunning }, // IsRunning
@@ -722,6 +768,9 @@ namespace MWScript
             { 427, A::Engine, true, fnGetIsVoiceType }, // GetIsVoiceType
             { 431, A::ActorValues, true, fnGetHealthPercentage }, // GetHealthPercentage
             { 450, A::Factions, true, fnGetFactionRelation }, // GetFactionRelation
+            { 451, A::Commands, true, fnIsLastIdlePlayed }, // IsLastIdlePlayed
+            { 454, A::Commands, true, fnGetPlayerTeammate }, // GetPlayerTeammate
+            { 455, A::Commands, false, fnGetPlayerTeammateCount }, // GetPlayerTeammateCount
             { 460, A::Factions, true, fnGetActorFactionPlayerEnemy }, // GetActorFactionPlayerEnemy
             { 495, A::ActorValues, true, fnGetPermanentActorValue }, // GetPermanentActorValue
             { 500, A::Inventory, true, fnGetWeaponHealthPerc }, // GetWeaponHealthPerc
@@ -776,6 +825,8 @@ namespace MWScript
                 return "factions";
             case ConditionAnswerer::Dialogue:
                 return "dialogue";
+            case ConditionAnswerer::Commands:
+                return "world and actor commands";
             case ConditionAnswerer::Nobody:
                 return "nobody yet";
         }

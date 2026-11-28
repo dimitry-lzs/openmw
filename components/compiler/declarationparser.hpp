@@ -21,6 +21,10 @@ namespace Compiler
         char mType;
         bool mReference;
 
+        /// Fallout: a number after the declared name starts text the GECK
+        /// ignores. \return was it skipped?
+        bool skipFalloutTrailingText(const TokenLoc& loc, Scanner& scanner);
+
     public:
         DeclarationParser(ErrorHandler& errorHandler, const Context& context, Locals& locals);
 
@@ -42,6 +46,8 @@ namespace Compiler
         /// \return fetch another token?
 
         bool parseInt(int value, const TokenLoc& loc, Scanner& scanner) override;
+
+        bool parseFloat(float value, const TokenLoc& loc, Scanner& scanner) override;
         ///< Handle an int token.
         /// \return fetch another token?
 

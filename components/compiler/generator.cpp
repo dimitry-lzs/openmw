@@ -525,6 +525,11 @@ namespace Compiler::Generator
         code.push_back(segment5(Fallout::opcodeMissingFunctionValue));
     }
 
+    void falloutExpressionError(CodeContainer& code)
+    {
+        code.push_back(segment5(Fallout::opcodeExpressionError));
+    }
+
     void message(CodeContainer& code, Literals& literals, const std::string& message, int buttons)
     {
         assert(buttons >= 0);

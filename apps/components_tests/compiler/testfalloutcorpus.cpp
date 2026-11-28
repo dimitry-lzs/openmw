@@ -23,6 +23,7 @@
 #include <components/files/openfile.hpp>
 #include <components/misc/strings/algorithm.hpp>
 #include <components/misc/strings/lower.hpp>
+#include <components/toutf8/toutf8.hpp>
 
 #include <gtest/gtest.h>
 
@@ -147,7 +148,11 @@ namespace
         std::vector<ESM4::Quest>* quests = nullptr, std::vector<ESM4::DialogInfo>* infos = nullptr)
     {
         std::vector<ESM4::Script> scripts;
-        ESM4::Reader reader(Files::openBinaryInputFileStream(path), path, nullptr, nullptr);
+        // Text through the encoder the engine reads it with (its `encoding`
+        // default, win1252): Lucky38MrHouseTerminalCodeSCRIPT's comments carry
+        // a cp1252 apostrophe, which read as raw bytes ends the scanner's input.
+        static const ToUTF8::Utf8Encoder encoder(ToUTF8::calculateEncoding("win1252"));
+        ESM4::Reader reader(Files::openBinaryInputFileStream(path), path, nullptr, &encoder.getStatelessEncoder());
         ESM4::ReaderUtils::readAll(
             reader,
             [&scripts, &context, quests, infos](ESM4::Reader& r) {
@@ -205,6 +210,9 @@ namespace
                 return true;
             },
             [](ESM4::Reader&) {});
+        // The player's reference is built into the game, not a record of the
+        // files, and its compiler knows the name (FalloutScripts::resolveName).
+        context.addEditorId("PlayerREF");
         return scripts;
     }
 
@@ -323,11 +331,9 @@ namespace
         const Outcome outcome = compileAll(*path, true);
         const std::size_t total = outcome.mCompiled + outcome.mDegraded + outcome.mFailed;
 
-        // The bar this milestone clears, and the number the report states. The
-        // eight base-game scripts still out are named in the report: five write
-        // a member whose name starts with a digit, which the scanner reads as a
-        // float; the rest are one-off oddities in the sources themselves.
-        EXPECT_LE(outcome.mFailed, 8u);
+        // Every base-game script reads since the world-commands target closed
+        // the last grammar gaps (report fnv-commands).
+        EXPECT_EQ(outcome.mFailed, 0u);
         EXPECT_GT(outcome.mCompiled + outcome.mDegraded, total * 99 / 100);
     }
 
@@ -487,8 +493,11 @@ namespace
                 {
                     const std::string error
                         = errorHandler.getErrors().empty() ? "threw" : errorHandler.getErrors().front();
-                    if (++failures[error] == 1 && examples.size() < 20)
-                        examples.push_back(info.mEditorId + (script == &info.mScript ? " begin: " : " end: ") + error);
+                    ++failures[error];
+                    if (examples.size() < 40)
+                        examples.push_back(info.mEditorId + (script == &info.mScript ? " begin: " : " end: ") + error
+                            + " at " + std::to_string(errorHandler.getFirstLoc().mLine + 1) + ":"
+                            + std::to_string(errorHandler.getFirstLoc().mColumn));
                     continue;
                 }
                 if (fragment.mProgram.mInstructions.empty())
@@ -526,7 +535,7 @@ namespace
 
         EXPECT_EQ(infos.size(), 23247u);
         EXPECT_GT(total, 7000u);
-        EXPECT_LE(failed, total / 100);
+        EXPECT_EQ(failed, 0u);
     }
 
     TEST(FalloutCorpusTest, shouldCompileTheAddOnScriptsToo)

@@ -30,6 +30,9 @@ namespace Compiler
         /// Fallout only: mExplicit names a `ref` local, so the target has to be
         /// fetched at run time rather than named by a string literal.
         bool mExplicitIsLocal;
+        /// Fallout: an operand stood where an operator belongs. The GECK
+        /// compiles that, and the game stops the script on the line.
+        bool mStrayOperand = false;
 
         static int getPriority(char op);
 
@@ -50,6 +53,9 @@ namespace Compiler
         void pushIntegerLiteral(int value);
 
         void pushFloatLiteral(float value);
+
+        /// \return was the number taken as a stray operand (Fallout)?
+        bool pushStrayOperand(const TokenLoc& loc, int intValue, float floatValue, bool isInt);
 
         void pushBinaryOperator(char c);
 

@@ -25,6 +25,11 @@ namespace MWRender
         ESM4NpcAnimation(
             const MWWorld::Ptr& ptr, osg::ref_ptr<osg::Group> parentNode, Resource::ResourceSystem* resourceSystem);
 
+        /// Adds the kf file of an IDLE record as an animation source whose
+        /// sequence plays as \a group (PlayIdle, falloutanimcommands.cpp).
+        /// \return false when the file is missing or holds no sequence.
+        bool addScriptedIdleSource(VFS::Path::NormalizedView kf, const std::string& group);
+
     private:
         /// @param rigid Set to whether the part hangs off a bone as a whole (true) or is skinned (false).
         osg::ref_ptr<osg::Node> insertPart(

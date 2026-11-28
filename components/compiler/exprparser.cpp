@@ -48,6 +48,10 @@ namespace Compiler
 
             bool parseSpecial(int code, const TokenLoc& loc, Scanner& scanner) override
             {
+                // `Unknown SomeQuest.SomeVariable`: the member operator belongs
+                // to the argument, not to the expression around the call.
+                if (code == Scanner::S_member)
+                    return true;
                 scanner.putbackSpecial(code, loc);
                 return false;
             }
@@ -245,6 +249,26 @@ namespace Compiler
         Generator::pushFloat(mCode, mLiterals, value);
     }
 
+    bool ExprParser::pushStrayOperand(const TokenLoc& loc, int intValue, float floatValue, bool isInt)
+    {
+        // `If (getstage VMQYesMan01a 110 != 1)`: GetStage takes one argument,
+        // and the GECK keeps the 110 as an operand of its own (two INFO
+        // results). The game's evaluator then finds operands left over, fails
+        // the expression and stops the script (CExpression::Eval,
+        // ScriptRunner::EvaluateLine). An argument parser's next number is
+        // the next argument, so only a whole expression does this.
+        if (mArgument || getContext().getDialect() != Dialect::Fallout || !mExplicit.empty() || mOperands.empty())
+            return false;
+        getErrorHandler().warning("Operand where an operator belongs: the game stops the script here", loc);
+        mStrayOperand = true;
+        if (isInt)
+            pushIntegerLiteral(intValue);
+        else
+            pushFloatLiteral(floatValue);
+        mTokenLoc = loc;
+        return true;
+    }
+
     void ExprParser::pushBinaryOperator(char c)
     {
         while (!mOperators.empty() && getPriority(getOperator()) >= getPriority(c))
@@ -341,6 +365,8 @@ namespace Compiler
             mTokenLoc = loc;
             return true;
         }
+        else if (pushStrayOperand(loc, value, 0.f, true))
+            return true;
         else
         {
             scanner.putbackInt(value, loc);
@@ -363,6 +389,8 @@ namespace Compiler
             mTokenLoc = loc;
             return true;
         }
+        else if (pushStrayOperand(loc, 0, value, false))
+            return true;
         else
         {
             scanner.putbackFloat(value, loc);
@@ -780,6 +808,7 @@ namespace Compiler
         mExplicitIsLocal = false;
         mRefOp = false;
         mMemberOp = false;
+        mStrayOperand = false;
         Parser::reset();
     }
 
@@ -804,6 +833,12 @@ namespace Compiler
             pop();
 
         std::copy(mCode.begin(), mCode.end(), std::back_inserter(code));
+
+        if (mStrayOperand)
+        {
+            Generator::falloutExpressionError(code);
+            return mOperands.back();
+        }
 
         assert(mOperands.size() == 1);
         return mOperands[0];

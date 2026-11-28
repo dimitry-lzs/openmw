@@ -104,6 +104,10 @@ namespace Compiler
         /// no-op yields 0.
         void missingFunctionValue(CodeContainer& code, Literals& literals, const std::string& name);
 
+        /// An expression the original compiles but cannot evaluate: operands
+        /// left over. The script stops there, as the game's does.
+        void falloutExpressionError(CodeContainer& code);
+
         void report(CodeContainer& code, Literals& literals, const std::string& message);
 
         void fetchLocal(CodeContainer& code, char localType, int localIndex);

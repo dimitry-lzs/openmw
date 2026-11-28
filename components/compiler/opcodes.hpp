@@ -754,6 +754,61 @@ namespace Compiler
         const int opcodeAddItemHealthPercentExplicit = 0x22609;
         const int opcodeRemoveAllItems = 0x2260a;
         const int opcodeRemoveAllItemsExplicit = 0x2260b;
+        // World and actor commands (segment 5 0x3000c00-0x3000cff, segment 3
+        // 0x22c00-0x22cff).
+        // An expression with operands left over: the script stops there.
+        const int opcodeExpressionError = 0x3000c00;
+        const int opcodeAbs = 0x3000c01;
+        const int opcodeSetDestroyed = 0x3000c02;
+        const int opcodeSetDestroyedExplicit = 0x3000c03;
+        const int opcodeGetDestroyed = 0x3000c04;
+        const int opcodeGetDestroyedExplicit = 0x3000c05;
+        const int opcodeSetOpenState = 0x3000c06;
+        const int opcodeSetOpenStateExplicit = 0x3000c07;
+        const int opcodeGetOpenState = 0x3000c08;
+        const int opcodeGetOpenStateExplicit = 0x3000c09;
+        const int opcodePlayIdle = 0x3000c0a;
+        const int opcodePlayIdleExplicit = 0x3000c0b;
+        const int opcodePlaySound3D = 0x3000c0c;
+        const int opcodePlaySound3DExplicit = 0x3000c0d;
+        const int opcodeSetPlayerTeammate = 0x3000c0e;
+        const int opcodeSetPlayerTeammateExplicit = 0x3000c0f;
+        const int opcodeGetPlayerTeammate = 0x3000c10;
+        const int opcodeGetPlayerTeammateExplicit = 0x3000c11;
+        const int opcodeGetPlayerTeammateCount = 0x3000c12;
+        const int opcodeSetUnconscious = 0x3000c13;
+        const int opcodeSetUnconsciousExplicit = 0x3000c14;
+        const int opcodeGetUnconscious = 0x3000c15;
+        const int opcodeGetUnconsciousExplicit = 0x3000c16;
+        const int opcodeSetGhost = 0x3000c17;
+        const int opcodeSetGhostExplicit = 0x3000c18;
+        const int opcodeGetIsGhost = 0x3000c19;
+        const int opcodeGetIsGhostExplicit = 0x3000c1a;
+        const int opcodeGetIsID = 0x3000c1b;
+        const int opcodeGetIsIDExplicit = 0x3000c1c;
+        const int opcodeGetGameSetting = 0x3000c1d;
+        const int opcodeSwapTexture = 0x3000c1e;
+        // ... with optional arguments
+        const int opcodeDisablePlayerControls = 0x22c00;
+        const int opcodeDisablePlayerControlsExplicit = 0x22c01;
+        const int opcodeEnablePlayerControls = 0x22c02;
+        const int opcodeEnablePlayerControlsExplicit = 0x22c03;
+        const int opcodeGetPlayerControlsDisabled = 0x22c04;
+        const int opcodeGetPlayerControlsDisabledExplicit = 0x22c05;
+        const int opcodePlaceAtMe = 0x22c06;
+        const int opcodePlaceAtMeExplicit = 0x22c07;
+        const int opcodeRemoveMe = 0x22c08;
+        const int opcodeRemoveMeExplicit = 0x22c09;
+        const int opcodeMoveToMarkerWithFade = 0x22c0a;
+        const int opcodeMoveToMarkerWithFadeExplicit = 0x22c0b;
+        const int opcodePlayGroup = 0x22c0c;
+        const int opcodePlayGroupExplicit = 0x22c0d;
+        const int opcodeIsAnimPlaying = 0x22c0e;
+        const int opcodeIsAnimPlayingExplicit = 0x22c0f;
+        const int opcodePlaySound = 0x22c10;
+        const int opcodePlaySoundExplicit = 0x22c11;
+        const int opcodeShowMap = 0x22c12;
+        const int opcodeEnableFastTravel = 0x22c13;
     }
 
     // Console-only debug access to the Fallout script runtime. Console
@@ -800,6 +855,10 @@ namespace Compiler
         const int opcodeDialogueExplain = 0x3000433;
         const int opcodeDialogueSayTo = 0x3000434;
         const int opcodeDialogueBye = 0x3000435;
+        // World and actor commands (0x30004a0-0x30004af)
+        const int opcodeCommandState = 0x30004a0;
+        const int opcodeControls = 0x30004a1;
+        const int opcodePlaceAtMe = 0x30004a2;
     }
 
     namespace User

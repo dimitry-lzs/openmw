@@ -31,6 +31,7 @@
 #include <components/misc/strings/lower.hpp>
 #include <components/resource/facegenfilemanager.hpp>
 #include <components/resource/imagemanager.hpp>
+#include <components/resource/keyframemanager.hpp>
 #include <components/resource/resourcesystem.hpp>
 #include <components/resource/scenemanager.hpp>
 #include <components/sceneutil/attach.hpp>
@@ -65,6 +66,23 @@ namespace MWRender
 
         if (isFonv)
             addFonvAnimSources(model.value());
+    }
+
+    bool ESM4NpcAnimation::addScriptedIdleSource(VFS::Path::NormalizedView kf, const std::string& group)
+    {
+        if (hasAnimation(group))
+            return true;
+        if (!mResourceSystem->getVFS()->exists(kf))
+            return false;
+        // The kf's own sequence name is whatever its author called it; the
+        // group the script asks for is the record's.
+        const osg::ref_ptr<const SceneUtil::KeyframeHolder> keyframes = mResourceSystem->getKeyframeManager()->get(kf);
+        if (keyframes == nullptr || keyframes->mTextKeys.getGroups().empty())
+            return false;
+        std::map<std::string, std::string, std::less<>> renames;
+        for (const std::string& sequence : keyframes->mTextKeys.getGroups())
+            renames.emplace(sequence, group);
+        return addSingleAnimSource(kf, mPtr.getClass().getCorrectedModel(mPtr).value(), &renames) != nullptr;
     }
 
     void ESM4NpcAnimation::addFonvAnimSources(const std::string& baseModel)

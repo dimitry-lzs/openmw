@@ -41,6 +41,9 @@ namespace MWScript
         /// Topics and INFOs: the dialogue runtime
         /// (falloutconditionsdialogue.cpp).
         Dialogue,
+        /// World and actor commands: controls, destroyed and open state,
+        /// actor flags, last idle (falloutconditionscommands.cpp).
+        Commands,
         /// The engine has nothing to answer it with yet.
         Nobody,
     };
