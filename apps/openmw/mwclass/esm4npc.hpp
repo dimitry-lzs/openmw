@@ -102,6 +102,10 @@ namespace MWClass
         MWWorld::ContainerStore& getContainerStore(const MWWorld::Ptr& ptr) const override;
 
         static const ESM4::Npc* getTraitsRecord(const MWWorld::Ptr& ptr);
+        static const ESM4::Npc* getBaseDataRecord(const MWWorld::Ptr& ptr);
+        /// The record (the NPC's own or a template's) whose factions apply.
+        static const ESM4::Npc* getFactionsRecord(const MWWorld::Ptr& ptr);
+        static const ESM4::Npc* getInventoryRecord(const MWWorld::Ptr& ptr);
         static const ESM4::Race* getRace(const MWWorld::Ptr& ptr);
         static bool isFemale(const MWWorld::Ptr& ptr);
         static const std::vector<const ESM4::Armor*>& getEquippedArmor(const MWWorld::Ptr& ptr);

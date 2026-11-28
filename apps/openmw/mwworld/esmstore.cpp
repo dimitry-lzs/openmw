@@ -584,9 +584,10 @@ namespace MWWorld
                 index,
             std::size_t& collisions)
         {
-            // A game setting is not something a script can name.
+            // INFO has no editor id; its loader fills the field with the FormId. A game setting is not
+            // something a script can name.
             if constexpr (HasRecordId<T> && ESM::isESM4Rec(T::sRecordId)
-                && HasEditorId<T> && !std::is_same_v<T, ESM4::GameSetting>)
+                && HasEditorId<T> && !std::is_same_v<T, ESM4::DialogInfo> && !std::is_same_v<T, ESM4::GameSetting>)
             {
                 for (const T& record : store)
                 {

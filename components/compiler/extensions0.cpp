@@ -548,6 +548,9 @@ namespace Compiler
             extensions.registerFunction("fnvgetvar", 'f', "cc", FalloutDebug::opcodeGetVar);
             extensions.registerInstruction("fnvscriptstats", "", FalloutDebug::opcodeScriptStats);
             extensions.registerInstruction("fnvactivate", "c", FalloutDebug::opcodeActivate);
+            extensions.registerInstruction("fnvconditions", "ccc", FalloutDebug::opcodeConditions);
+            extensions.registerInstruction("fnvconditionstats", "", FalloutDebug::opcodeConditionStats);
+            extensions.registerInstruction("fnvconditionsall", "ccc", FalloutDebug::opcodeConditionsAll);
             extensions.registerInstruction("fnvav", "c", FalloutDebug::opcodeActorValues);
             extensions.registerInstruction("fnvavcall", "cccf", FalloutDebug::opcodeActorValueCall);
             extensions.registerInstruction("fnvquest", "c", FalloutDebug::opcodeQuestState);

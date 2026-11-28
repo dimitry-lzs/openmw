@@ -71,6 +71,7 @@ void ESM4::Creature::load(ESM4::Reader& reader)
             case ESM::fourCC("SNAM"):
                 reader.get(mFaction);
                 reader.adjustFormId(mFaction.faction);
+                mFactions.push_back(mFaction);
                 break;
             case ESM::fourCC("INAM"):
                 reader.getFormId(mDeathItem);
@@ -160,6 +161,9 @@ void ESM4::Creature::load(ESM4::Reader& reader)
             case ESM::fourCC("TPLT"):
                 reader.getFormId(mBaseTemplate);
                 break; // FO3
+            case ESM::fourCC("VTCK"): // FO3/FONV
+                reader.getFormId(mVoiceType);
+                break;
             case ESM::fourCC("CNAM"): // FO3
                 reader.getFormId(mClass);
                 break;
@@ -171,7 +175,6 @@ void ESM4::Creature::load(ESM4::Reader& reader)
             case ESM::fourCC("CSDT"):
             case ESM::fourCC("OBND"): // FO3
             case ESM::fourCC("EAMT"): // FO3
-            case ESM::fourCC("VTCK"): // FO3
             case ESM::fourCC("NAM4"): // FO3
             case ESM::fourCC("NAM5"): // FO3
             case ESM::fourCC("LNAM"): // FO3

@@ -79,8 +79,13 @@ void ESM4::Npc::load(ESM4::Reader& reader)
                 else
                     reader.get(mFaction);
                 reader.adjustFormId(mFaction.faction);
+                // One SNAM per faction: keep them all (mFaction is the last).
+                mFactions.push_back(mFaction);
                 break;
             }
+            case ESM::fourCC("VTCK"):
+                reader.getFormId(mVoiceType);
+                break;
             case ESM::fourCC("RNAM"):
                 reader.getFormId(mRace);
                 break;
@@ -307,7 +312,6 @@ void ESM4::Npc::load(ESM4::Reader& reader)
             case ESM::fourCC("TINI"):
             case ESM::fourCC("TINV"):
             case ESM::fourCC("VMAD"):
-            case ESM::fourCC("VTCK"):
             case ESM::fourCC("GNAM"):
             case ESM::fourCC("SHRT"):
             case ESM::fourCC("SPOR"):

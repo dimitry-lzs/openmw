@@ -29,7 +29,9 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
+#include "condition.hpp"
 #include "script.hpp" // TargetCondition
 #include <components/esm/defs.hpp>
 #include <components/esm/formid.hpp>
@@ -72,7 +74,9 @@ namespace ESM4
         std::uint8_t mNextSpeaker;
         std::uint16_t mInfoFlags; // see above enum
 
-        TargetCondition mTargetCondition;
+        /// Every CTDA, in record order (TES4, FO3 and FONV).
+        std::vector<Condition> mConditions;
+        TargetCondition mTargetCondition; // TES5 only
         ESM::FormId mParam3; // TES5 only
 
         ScriptDefinition mScript; // FIXME: ignoring the second one after the NEXT sub-record

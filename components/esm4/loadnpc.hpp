@@ -206,6 +206,8 @@ namespace ESM4
         std::vector<ESM::FormId> mAIPackages; // seems to be in priority order, 0 = highest priority
         ActorBaseConfig mBaseConfig; // union
         ActorFaction mFaction;
+        std::vector<ActorFaction> mFactions; // every SNAM, in record order
+        ESM::FormId mVoiceType; // VTCK
         Data mData;
         // FO3/FNV DATA, DNAM and AIDT; the flags say which of them the record carried
         Fo3Stats::NpcData mFo3Data;

@@ -123,6 +123,8 @@ namespace ESM4
         std::vector<ESM::FormId> mAIPackages;
         ActorBaseConfig mBaseConfig;
         ActorFaction mFaction;
+        std::vector<ActorFaction> mFactions; // every SNAM, in record order
+        ESM::FormId mVoiceType; // VTCK
         Data mData;
         // FO3/FNV DATA and AIDT, and the class CNAM names; the flags say which the record carried
         Fo3Stats::CreatureData mFo3Data;
