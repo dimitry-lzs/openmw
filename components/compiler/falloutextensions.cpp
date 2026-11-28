@@ -1,6 +1,7 @@
 #include "falloutextensions.hpp"
 
 #include "extensions.hpp"
+#include "falloutmessageextensions.hpp"
 #include "opcodes.hpp"
 
 namespace Compiler
@@ -123,5 +124,7 @@ namespace Compiler
         extensions.registerFunction(
             "isincombat", 'l', "", Fallout::opcodeIsInCombat, Fallout::opcodeIsInCombatExplicit); // 13
         extensions.registerFunction("getbuttonpressed", 'l', "", Fallout::opcodeGetButtonPressed); // 2
+
+        registerFalloutMessageExtensions(extensions);
     }
 }

@@ -166,7 +166,9 @@ namespace MWWorld
             Store<ESM4::StaticCollection>, Store<ESM4::Terminal>, Store<ESM4::TextureSet>, Store<ESM4::Tree>,
             Store<ESM4::Weapon>, Store<ESM4::World>,
             // Fallout actor values: class tag skills and attribute weights, and the formulas' settings
-            Store<ESM4::Class>, Store<ESM4::GameSetting>>;
+            Store<ESM4::Class>, Store<ESM4::GameSetting>,
+            // Fallout messages and notes: ShowMessage, AddNote
+            Store<ESM4::Message>, Store<ESM4::Note>>;
 
     private:
         static void logScriptStore(const Store<ESM4::Script>& scripts);

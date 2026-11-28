@@ -33,6 +33,7 @@
 
 #include "falloutextensions.hpp"
 #include "falloutinterpretercontext.hpp"
+#include "falloutmessages.hpp"
 #include "falloutqueries.hpp"
 
 namespace MWScript
@@ -177,6 +178,13 @@ namespace MWScript
         return *mConditions;
     }
 
+    FalloutMessageRuntime& FalloutScripts::getMessages()
+    {
+        if (mMessages == nullptr)
+            mMessages = std::make_unique<FalloutMessageRuntime>(*this);
+        return *mMessages;
+    }
+
     void FalloutScripts::clear()
     {
         mInstances.clear();
@@ -188,6 +196,8 @@ namespace MWScript
         // A new game or a loaded one: quests start over on the next update.
         // Save games carry no script state yet, so both begin from the files.
         mQuestStates.clear();
+        if (mMessages != nullptr)
+            mMessages->clear();
         mStats.mInstances = 0;
         mStats.mQuests = 0;
     }
@@ -636,6 +646,8 @@ namespace MWScript
         const std::size_t count = mActive.size();
         for (std::size_t i = 0; i < count && i < mActive.size(); ++i)
             runInstance(*mActive[i], duration);
+
+        getMessages().update(duration);
 
         ++mStats.mFrames;
         mStats.mMicroseconds += static_cast<std::size_t>(

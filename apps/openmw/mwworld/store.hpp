@@ -27,7 +27,9 @@
 #include <components/esm4/loadidle.hpp>
 #include <components/esm4/loadinfo.hpp>
 #include <components/esm4/loadland.hpp>
+#include <components/esm4/loadmesg.hpp>
 #include <components/esm4/loadnavm.hpp>
+#include <components/esm4/loadnote.hpp>
 #include <components/esm4/loadqust.hpp>
 #include <components/esm4/loadrefr.hpp>
 #include <components/esm4/loadscpt.hpp>
